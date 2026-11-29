@@ -11,12 +11,14 @@
 | Pymunk | 7.3.1 | MIT | 공 굴리기 물리 |
 | pathfinding | 1.0.23 | MIT | 경로 탐색 |
 | Howler.js | 2.2.4 | MIT | 브라우저 BGM 및 효과음 |
+| MediaPipe Tasks Vision (`@mediapipe/tasks-vision`) | 1.2.3 | Apache-2.0 | 손가락 사격의 손 인식 (브라우저에서 실행) |
 
 Python 패키지는 requirements.txt로 설치하며, 개발용 pytest와 httpx는 requirements-dev.txt에 기록합니다. 미고정 버전 및 전이 의존성의 정확한 라이선스는 실제 설치 환경에서 확인해야 합니다. Docker 이미지나 설치된 패키지 자체를 재배포할 때는 해당 구성 요소의 고지도 유지해야 합니다.
 
 ## 2. 저장소에 포함된 외부 파일
 
 - Howler.js: [MIT 라이선스 전문](../web/vendor/howler/LICENSE.md)을 유지합니다.
+- MediaPipe Tasks Vision 1.2.3과 Hand Landmarker 모델(`hand_landmarker.task`): `games/finger_shoot/client/vendor/`에 포함합니다. 모두 Google의 Apache-2.0 라이선스이며 [라이선스 전문](../games/finger_shoot/client/vendor/LICENSE-Apache-2.0.txt)과 [출처 안내](../games/finger_shoot/client/vendor/LICENSES.txt)를 함께 둡니다. 외부 CDN을 쓰지 않고 저장소에 포함해 오프라인에서도 동작합니다. 모델 파일의 라이선스는 Google 공식 모델 카드에서 한 번 더 확인해야 합니다.
 - 좀비 게임 그래픽: [ASSET-CREDITS.md](../games/monster_escape/client/ASSET-CREDITS.md).
 - 좀비 게임 음원: [LICENSE.md](../web/audio/zombie/LICENSE.md).
 - 외부 이미지와 음원은 각 출처의 CC0 1.0 조건에 따라 이용하며 출처를 자발적으로 기록합니다. 프로젝트 자체 라이선스와 외부 파일의 라이선스는 구분합니다.
