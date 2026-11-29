@@ -3,9 +3,13 @@ from games.color_hunt.manifest import GAME_ID as COLOR_HUNT_ID, GAME_INFO as COL
 from games.tilt_ball.manifest import GAME_ID as TILT_BALL_ID, GAME_INFO as TILT_BALL_INFO
 from games.monster_escape.manifest import GAME_ID as MONSTER_ESCAPE_ID, GAME_INFO as MONSTER_ESCAPE_INFO
 
+from games.finger_shoot.manifest import GAME_ID as FINGER_SHOOT_ID, GAME_INFO as FINGER_SHOOT_INFO
+
 GAME_REGISTRY = {
+    FINGER_SHOOT_ID: FINGER_SHOOT_INFO,
     RED_LIGHT_ID: RED_LIGHT_INFO,
     COLOR_HUNT_ID: COLOR_HUNT_INFO,
     TILT_BALL_ID: TILT_BALL_INFO,
     MONSTER_ESCAPE_ID: MONSTER_ESCAPE_INFO,
 }
+

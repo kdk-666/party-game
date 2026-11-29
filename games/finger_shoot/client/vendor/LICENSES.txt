@@ -1,0 +1,2 @@
+MediaPipe Tasks Vision (@mediapipe/tasks-vision 1.2.3) - Apache License 2.0 - https://github.com/google-ai-edge/mediapipe
+hand_landmarker.task (MediaPipe Hand Landmarker model) - Apache License 2.0 - https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker

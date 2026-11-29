@@ -1,0 +1,38 @@
+/* 손가락 사격 화면. 이미지 파일 없이 CSS와 canvas로만 그린다. */
+.fs-screen { position: fixed; inset: 0; z-index: 20; background: #0b0f16; color: #eef2f8; display: flex; flex-direction: column; font-family: sans-serif; }
+.fs-screen[hidden], .fs-screen [hidden] { display: none !important; }
+.fs-video { position: fixed; right: 0; bottom: 0; width: 48px; height: 36px; opacity: .05; pointer-events: none; z-index: 1; }   /* 완전히 숨기면 일부 폰이 영상 재생을 멈춘다. 영상은 캔버스에 직접 그린다 */
+
+/* 폰 */
+.fs-cam { position: relative; flex: 0 0 30%; background: #000; overflow: hidden; }
+.fs-ov { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.fs-status { position: absolute; left: 0; right: 0; bottom: 0; padding: 6px 10px; background: rgba(0,0,0,.55); text-align: center; font-size: 18px; font-weight: bold; }
+.fs-rank { position: absolute; top: 8px; right: 8px; padding: 6px 12px; border-radius: 14px; background: rgba(0,0,0,.6); font-size: 18px; font-weight: bold; }
+.fs-fieldbox { position: relative; flex: 1 1 auto; min-height: 0; }
+.fs-field { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.fs-hud { position: absolute; top: 6px; left: 8px; padding: 4px 10px; border-radius: 12px; background: rgba(0,0,0,.55); font-size: 15px; font-weight: bold; }
+
+/* 노트북 */
+.fs-hud.host { position: static; align-self: center; margin: 10px; font-size: 26px; padding: 6px 22px; }
+.fs-grid { flex: 1 1 auto; min-height: 0; display: grid; gap: 10px; padding: 10px; grid-template-columns: repeat(2, 1fr); grid-auto-rows: 1fr; }
+.fs-grid.n1 { grid-template-columns: 1fr; max-width: 60vh; margin: 0 auto; width: 100%; }
+.fs-grid.n2 { grid-template-columns: repeat(2, 1fr); }
+.fs-grid.n3, .fs-grid.n4 { grid-template-columns: repeat(2, 1fr); }
+.fs-panel { display: flex; flex-direction: column; min-height: 0; border-radius: 12px; overflow: hidden; background: #131a26; }
+.fs-panel .fs-field { position: static; flex: 1 1 auto; min-height: 0; }
+.fs-top { flex: 0 0 auto; display: flex; align-items: center; gap: 12px; padding: 8px 14px; background: #1c2536; }
+.fs-rankbig { font-size: 30px; color: #ffd166; min-width: 56px; }
+.fs-name { flex: 1; font-size: 20px; font-weight: bold; }
+.fs-name i, .fs-row i { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 6px; }
+.fs-hits { font-size: 22px; font-weight: bold; }
+
+/* 공통 */
+.fs-count { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 28vmin; font-weight: bold; color: #fff; text-shadow: 0 0 30px #000; pointer-events: none; animation: fs-pop .9s ease-out; }
+@keyframes fs-pop { from { transform: scale(1.6); opacity: .2; } to { transform: scale(1); opacity: 1; } }
+.fs-card { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(92vw, 560px); padding: 20px; border-radius: 16px; background: rgba(19,26,38,.97); box-shadow: 0 10px 40px #000; text-align: center; }
+.fs-card h2 { margin: 0 0 6px; }
+.fs-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; margin-top: 6px; border-radius: 10px; background: #1c2536; text-align: left; }
+.fs-row.me { outline: 2px solid #ffd166; }
+.fs-row b { width: 40px; color: #ffd166; }
+.fs-row span:nth-child(2) { flex: 1; }
+.fs-foot { margin: 12px 0 0; opacity: .7; font-size: 14px; }
