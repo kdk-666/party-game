@@ -27,6 +27,8 @@ MAX_SKULLS, MAX_GOLD = 2, 1             # 한꺼번에 화면에 나오는 개�
 GOLD_LIFE = (3.8, 5.0)
 SHOT_COOLDOWN = 0.45
 MIN_ANGLE, MAX_ANGLE = 5.0, 175.0
+MIN_SPAWN_ANGLE = 40.0      # 표적은 총에서 본 각도가 40~140도 안에서만 나온다 (아래쪽 구석은 손가락으로 겨누기 어렵다)
+MIN_SPAWN_ABOVE_GUN = 0.5   # 총보다 이만큼 이상 위에서만 나온다 (화면 맨 아래 띠 제외)
 
 
 def clamp_angle(angle):
@@ -120,13 +122,15 @@ class FingerShoot:
     def spawn_target(self):
         kind = self.pick_kind()
         r = random.uniform(*RADIUS) * (0.85 if kind == "gold" else 1.0)
-        for _ in range(12):
-            ang = math.radians(random.uniform(20, 160))
-            dist = random.uniform(0.45, 1.05)
-            x = GUN[0] + math.cos(ang) * dist
-            y = GUN[1] - math.sin(ang) * dist
-            x = max(r + 0.03, min(1 - r - 0.03, x))
-            y = max(r + 0.03, min(FIELD_H - 0.4, y))
+        # 손가락으로 겨누기 어려운 아래쪽 구석(총에서 거의 옆으로 보이는 자리)은 피한다:
+        # 총에서 본 각도가 MIN_SPAWN_ANGLE~(180-MIN_SPAWN_ANGLE) 안이고, 화면 아래쪽 띠에는 나오지 않는다.
+        for _ in range(60):
+            x = random.uniform(r + 0.04, 1 - r - 0.04)
+            y = random.uniform(r + 0.03, FIELD_H - MIN_SPAWN_ABOVE_GUN)
+            dist = math.hypot(x - GUN[0], GUN[1] - y)
+            ang = math.degrees(math.atan2(GUN[1] - y, x - GUN[0]))
+            if not (MIN_SPAWN_ANGLE <= ang <= 180 - MIN_SPAWN_ANGLE) or dist < 0.35:
+                continue
             if all(math.hypot(x - t["x"], y - t["y"]) > r + t["r"] + 0.04 for t in self.targets):
                 break
         else:

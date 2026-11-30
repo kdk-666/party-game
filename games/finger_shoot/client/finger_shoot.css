@@ -36,3 +36,9 @@
 .fs-row b { width: 40px; color: #ffd166; }
 .fs-row span:nth-child(2) { flex: 1; }
 .fs-foot { margin: 12px 0 0; opacity: .7; font-size: 14px; }
+
+.fs-dbg { position: absolute; left: 6px; top: 6px; padding: 2px 8px; border-radius: 8px; background: rgba(0,0,0,.6); color: #7CFC00; font: 12px monospace; }
+
+.fs-cam .fs-video.live { position: absolute; inset: 0; left: 0; top: 0; right: auto; bottom: auto; width: 100%; height: 100%; object-fit: cover; opacity: 1; z-index: 0; }
+.fs-cam .fs-ov { z-index: 1; }
+.fs-cam .fs-status, .fs-cam .fs-rank, .fs-cam .fs-dbg { z-index: 2; }

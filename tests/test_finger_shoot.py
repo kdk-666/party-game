@@ -185,3 +185,28 @@ def test_bots_avoid_skulls():
         g.time += 5
         g.update_bots(0.05)
     assert g.hits["나"] == 0
+
+
+def test_targets_avoid_hard_to_reach_lower_corners():
+    import math
+    g, _ = make()
+    for _ in range(500):
+        g.targets = []
+        for _ in range(fs.MAX_TARGETS):
+            g.spawn_target()
+        for t in g.targets:
+            ang = math.degrees(math.atan2(fs.GUN[1] - t["y"], t["x"] - fs.GUN[0]))
+            assert fs.MIN_SPAWN_ANGLE - 1e-6 <= ang <= 180 - fs.MIN_SPAWN_ANGLE + 1e-6
+            assert t["y"] <= fs.FIELD_H - fs.MIN_SPAWN_ABOVE_GUN + 1e-6
+            assert math.hypot(t["x"] - fs.GUN[0], fs.GUN[1] - t["y"]) >= 0.35 - 1e-6
+
+
+def test_enough_targets_still_spawn():
+    g, _ = make()
+    counts = []
+    for _ in range(100):
+        g.targets = []
+        for _ in range(fs.MAX_TARGETS):
+            g.spawn_target()
+        counts.append(len(g.targets))
+    assert min(counts) >= fs.MAX_TARGETS - 1          # 빈 자리를 못 찾아 표적이 거의 안 나오는 일이 없어야 한다

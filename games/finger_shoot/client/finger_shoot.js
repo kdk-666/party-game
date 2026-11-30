@@ -10,18 +10,123 @@ const FS_VENDOR = "/game-assets/finger_shoot/vendor/";
 function fsDist(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
 function fsExtended(lm, pip, tip) { return fsDist(lm[0], lm[tip]) > fsDist(lm[0], lm[pip]) * 1.08; }
 function fsCurled(lm, pip, tip) { return fsDist(lm[0], lm[tip]) < fsDist(lm[0], lm[pip]) * 1.05; }
-// "point"(검지로 가리킴) / "fist"(주먹) / "other"
+// 검지가 얼마나 펴졌는지: (뿌리~끝 직선거리) / (마디 세 개 길이의 합). 쭉 펴면 1에 가깝고, 구부릴수록 작아진다.
+// 손가락이 카메라 쪽을 향해 짧게 보여도 마디가 같이 짧아지므로 비율은 크게 변하지 않는다.
+function fsIndexRatio(lm) {
+  const total = fsDist(lm[5], lm[6]) + fsDist(lm[6], lm[7]) + fsDist(lm[7], lm[8]);
+  return total > 0 ? fsDist(lm[5], lm[8]) / total : 1;
+}
+const FS_POINT_MIN = 0.85, FS_BEND_MAX = 0.72, FS_AIM_FREEZE = 0.95;     // 0.95보다 덜 펴지면 조준을 고정한다        // 이보다 펴졌으면 조준, 이보다 구부러졌으면 발사
+// "point"(검지로 가리킴) / "fist"(검지를 구부림 = 방아쇠, 주먹도 포함) / "other"
 function fsClassify(lm) {
   const others = [[10, 12], [14, 16], [18, 20]].filter(([p, t]) => fsCurled(lm, p, t)).length;
-  if (fsExtended(lm, 6, 8) && others >= 2) return "point";
-  if (fsCurled(lm, 6, 8) && others >= 2) return "fist";
+  if (others < 2) return "other";                      // 나머지 세 손가락은 접은 채로
+  const r = fsIndexRatio(lm);
+  if (r > FS_POINT_MIN) return "point";
+  if (r < FS_BEND_MAX) return "fist";
   return "other";
 }
 // 검지 뿌리(5) -> 끝(8) 방향. 오른쪽 0도, 위쪽 90도
 function fsAimVector(lm) { return {x: lm[8].x - lm[5].x, y: -(lm[8].y - lm[5].y)}; }
 function fsAngleOf(v) { return Math.atan2(v.y, v.x) * 180 / Math.PI; }
 function fsClampAngle(a) { return Math.max(5, Math.min(175, a)); }
-if (typeof module !== "undefined") module.exports = {fsClassify, fsAimVector, fsAngleOf, fsClampAngle};
+// ---- 손 좌표 떨림 제거 (One Euro 필터) ----
+// 가만히 있을 때는 강하게 부드럽게(떨림 제거), 빨리 움직일 때는 약하게(늦어지지 않게) 걸어 준다.
+function fsAlpha(cutoff, dt) { const tau = 1 / (2 * Math.PI * cutoff); return 1 / (1 + tau / dt); }
+class FsOneEuro {
+  constructor(minCutoff, beta, dCutoff) { this.minCutoff = minCutoff; this.beta = beta; this.dCutoff = dCutoff; this.reset(); }
+  reset() { this.x = null; this.dx = 0; this.t = null; }
+  filter(v, t) {
+    if (this.t === null) { this.x = v; this.dx = 0; this.t = t; return v; }
+    const dt = Math.max((t - this.t) / 1000, 0.001);
+    const dxRaw = (v - this.x) / dt;
+    this.dx += fsAlpha(this.dCutoff, dt) * (dxRaw - this.dx);
+    const cutoff = this.minCutoff + this.beta * Math.abs(this.dx);
+    this.x += fsAlpha(cutoff, dt) * (v - this.x);
+    this.t = t;
+    return this.x;
+  }
+}
+class FsHandFilter {
+  constructor() { this.fx = Array.from({length: 21}, () => new FsOneEuro(1.2, 4, 1)); this.fy = Array.from({length: 21}, () => new FsOneEuro(1.2, 4, 1)); }
+  reset() { for (const f of this.fx) f.reset(); for (const f of this.fy) f.reset(); }
+  apply(lm, t) { return lm.map((p, i) => ({x: this.fx[i].filter(p.x, t), y: this.fy[i].filter(p.y, t), z: p.z})); }
+}
+// ---- 조준과 발사 판단 (화면과 상관없는 순수 계산이라 따로 시험할 수 있다) ----
+const FS_FIRE_RATIO = 0.78;        // 검지가 이만큼 이하로 펴져 있으면 구부린 것으로 본다 (발사)
+const FS_FIRE_DROP = 0.16;         // 또는 최근 0.6초 중 가장 펴졌을 때보다 이만큼 이상 줄어들면 발사 (살짝만 구부려도)
+const FS_STRAIGHT = 0.97;          // 이 이상이면 "쭉 편 상태": 발사 각도는 이 상태였던 때의 조준을 쓴다
+const FS_ARM_MS = 150, FS_FIRE_WINDOW_MS = 800, FS_COOLDOWN_MS = 500, FS_HOLD_MS = 300;
+// 조준 방향은 주로 "뿌리->첫마디(5->6)"로 잡는다. 이 방향은 손가락 끝을 구부려도 거의 변하지 않아서, 구부리는 동안 총이 따라 움직이지 않는다.
+// 쭉 펴졌을 때만 "뿌리->끝(5->8)"을 25% 섞어서 먼 곳을 더 정확히 겨눈다.
+function fsUnit(lm, a, b) { const x = lm[b].x - lm[a].x, y = -(lm[b].y - lm[a].y), n = Math.hypot(x, y) || 1; return {x: x / n, y: y / n}; }
+function fsAimDiv(lm) {          // 첫마디 방향과 끝 방향이 얼마나 벌어졌는지(도). 손가락이 구부러지기 시작하면 길이가 변하기 전에 먼저 커진다.
+  const a = fsUnit(lm, 5, 6), b = fsUnit(lm, 5, 8);
+  return Math.abs(Math.atan2(a.x * b.y - a.y * b.x, a.x * b.x + a.y * b.y)) * 180 / Math.PI;
+}
+function fsBlendedAim(lm, ratio) {
+  const u6 = fsUnit(lm, 5, 6), u8 = fsUnit(lm, 5, 8), w = 0.25 * Math.max(0, Math.min(1, (ratio - 0.85) / 0.15));
+  const x = (1 - w) * u6.x + w * u8.x, y = (1 - w) * u6.y + w * u8.y, n = Math.hypot(x, y) || 1;
+  return {x: x / n, y: y / n};
+}
+const FS_DIV_FREEZE = 6, FS_DIV_FIRE = 18;     // 최근 가장 곧았을 때보다 벌어진 각도가 이만큼 커지면: 조준 고정 / 발사
+class FsShooter {
+  constructor() { this.aim = 90; this.reset(); }
+  reset() {
+    this.hvec = null; this.history = []; this.lastPointAt = 0; this.pointSince = 0; this.armed = false;
+    this.lastFire = -1e9; this.holdUntil = 0; this.lenRef = 0; this.lastRatio = 1; this.lastBending = false;
+  }
+  // lm: 손 좌표(없으면 null), raw: 이번 프레임의 손 모양, state: 안정화된 손 모양, now: ms, canFire: 지금 발사해도 되는 때인지
+  // 반환: {fire: 발사 각도 또는 null, aimChanged: 조준 각도가 바뀌었는지}
+  update(lm, raw, state, now, canFire) {
+    let fire = null, aimChanged = false;
+    if (lm) {
+      const ratio = fsIndexRatio(lm), div = fsAimDiv(lm);
+      let dMin = div, best = 0;                                             // 최근 0.6초 중 가장 곧았을 때의 값
+      for (const h of this.history) if (now - h.t <= 600) { if (h.d < dMin) dMin = h.d; if (h.r > best) best = h.r; }
+      const divRise = div - dMin;
+      const bending = ratio < FS_AIM_FREEZE || divRise > FS_DIV_FREEZE;
+      if (raw === "point") {
+        if (now - this.lastPointAt > 400) { this.pointSince = now; this.lenRef = 0; }   // 새로 조준을 시작함
+        const len = fsDist(lm[5], lm[8]), dtp = Math.min(Math.max(now - this.lastPointAt, 0), 500);
+        this.lenRef = this.lenRef ? Math.max(len, this.lenRef * Math.exp(-0.25 * dtp / 1000)) : len;
+        const u = fsBlendedAim(lm, ratio);
+        this.hvec = this.hvec ? {x: this.hvec.x * 0.35 + u.x * 0.65, y: this.hvec.y * 0.35 + u.y * 0.65} : u;
+        const a = fsClampAngle(fsAngleOf(this.hvec));
+        this.history.push({t: now, a, r: ratio, d: div});
+        while (this.history.length && now - this.history[0].t > 1500) this.history.shift();
+        // 구부리는 징후가 보이면 화면의 총을 고정한다 (쏜 직후 잠깐도 고정)
+        const frozen = bending || len < this.lenRef * 0.88 || now < this.holdUntil;
+        if (!frozen && a !== this.aim) { this.aim = a; aimChanged = true; }
+        this.lastPointAt = now; this.lastRatio = ratio; this.lastBending = bending;
+        if (now - this.pointSince >= FS_ARM_MS) this.armed = true;                        // 조준을 잠깐 유지하면 발사 준비
+      }
+      // 발사: 깊게 구부렸거나, 최근에 가장 펴졌을 때보다 많이 줄었거나, 끝마디 방향이 많이 벌어졌거나, 주먹.
+      // 인식이 느려도 놓치지 않게 한 번만 보여도 인정한다.
+      const bent = ratio < FS_FIRE_RATIO || (best > 0 && best - ratio > FS_FIRE_DROP) || divRise > FS_DIV_FIRE || state === "fist";
+      if (bent) fire = this.tryFire(now, canFire);
+    } else if (this.armed && now - this.lastPointAt < 300 && this.lastBending) {
+      fire = this.tryFire(now, canFire);        // 구부리는 순간 손을 놓친 경우(구부린 손가락은 인식이 잘 안 된다)
+    }
+    return {fire, aimChanged};
+  }
+  tryFire(now, canFire) {
+    if (!canFire || !this.armed || now - this.lastPointAt >= FS_FIRE_WINDOW_MS || now - this.lastFire < FS_COOLDOWN_MS) return null;
+    // 발사 각도: 구부리기 시작하기 전(가장 곧았던 때)의 조준에서 조금 더 거슬러 올라간 값
+    const h = this.history;
+    if (!h.length) return null;
+    let dMin = Infinity;
+    for (const e of h) if (now - e.t <= 800 && e.d < dMin) dMin = e.d;
+    let idx = h.length - 1;
+    for (let i = h.length - 1; i >= 0; i--) if (h[i].d <= dMin + 3 && h[i].r >= FS_STRAIGHT) { idx = i; break; }
+    let pick = h[idx];
+    for (let j = idx; j >= 0; j--) if (h[j].t <= h[idx].t - 60) { pick = h[j]; break; }
+    this.armed = false; this.lastFire = now; this.holdUntil = now + FS_HOLD_MS;
+    this.aim = pick.a; const rad = pick.a * Math.PI / 180; this.hvec = {x: Math.cos(rad), y: Math.sin(rad)};   // 총도 쏜 각도로 맞춘다
+    return pick.a;
+  }
+}
+if (typeof module !== "undefined") module.exports = {FsShooter, fsBlendedAim, fsAimDiv, FsHandFilter, FsOneEuro, fsIndexRatio, fsClassify, fsAimVector, fsAngleOf, fsClampAngle};
 
 function setupFingerShoot(ws, role, getName, preparationGuide) {
   const isHost = role === "host";
@@ -43,9 +148,14 @@ function setupFingerShoot(ws, role, getName, preparationGuide) {
   const grid = root.querySelector(".fs-grid"), camBox = root.querySelector(".fs-cam");
   const statusEl = root.querySelector(".fs-status"), rankEl = root.querySelector(".fs-rank");
   const myCanvas = root.querySelector(".fs-field"), ovCanvas = root.querySelector(".fs-ov");
+  let dbgEl = null;
+  if (!isHost && /[?&]fsdebug=1/.test(location.search) && camBox) {
+    dbgEl = document.createElement("div"); dbgEl.className = "fs-dbg"; camBox.appendChild(dbgEl);
+  }
   const BULLET_SPEED = 5;                            // 총알 속도 (화면 가로 길이/초)
   const bullets = [];                                // {name, angle, t, dist, hit}
 
+  let snapAt = 0;                                    // 마지막 상태를 받은 시각 (표적 시간 보간용)
   let names = [], timeLimit = 45, phase = "idle", snap = null, running = false;
   let panels = {};                                   // host: 이름 -> {cv, rank, hits}
   const fx = [];                                     // 명중 효과 {x, y, t, color}
@@ -93,8 +203,11 @@ function setupFingerShoot(ws, role, getName, preparationGuide) {
     // 표적
     if (snap) for (const t of snap.targets) {
       if (t.by && t.by.includes(name)) continue;       // 내가 이미 맞힌 표적은 내 화면에서 사라진다
-      const pop = Math.min(1, t.age / 0.15), r = t.r * s * (0.4 + 0.6 * pop), cx = X(t.x), cy = Y(t.y);
-      const left = Math.max(0, 1 - t.age / t.life);
+      // 서버 상태는 초당 20번만 오므로, 그 사이의 시간은 여기서 직접 계산해서 링과 나타나는 효과가 부드럽게 움직이게 한다
+      const age = t.age + (now - snapAt) / 1000;
+      if (age >= t.life) continue;
+      const pop = Math.min(1, age / 0.15), r = t.r * s * (0.4 + 0.6 * pop), cx = X(t.x), cy = Y(t.y);
+      const left = Math.max(0, 1 - age / t.life);
       g.globalAlpha = Math.min(1, left * 4);
       if (t.kind === "skull") drawSkull(g, cx, cy, r);
       else {
@@ -153,12 +266,55 @@ function setupFingerShoot(ws, role, getName, preparationGuide) {
     }
   }
 
+  // 느린 폰 자동 경량화: 손 인식에 걸리는 시간(ms)이 길면 화면 갱신을 줄이고 인식용 영상을 작게 만든다.
+  // 주소 끝에 ?fsdebug=1 을 붙이면 카메라 왼쪽 위에 인식 시간과 단계가 보인다.
+  const perf = {ema: 0, level: 0, fps: 0, n: 0, t0: performance.now(), delegate: "CPU", count: 0, trial: false, cpuMs: 0, locked: false, wantGpu: false};
+  const DEBUG = /[?&]fsdebug=1/.test(location.search);
+  // CPU로 시작해서 느리면(70ms 이상) GPU를 시험해 보고, 더 빠르면 GPU를 쓴다. 결과는 폰에 저장해서 다음 판부터 바로 쓴다.
+  const DELEGATE_KEY = "fsDelegate";
+  // 준비 단계는 항상 빠른 CPU로 끝낸다. GPU는 초기화에 몇 초 이상 걸릴 수 있어서, 준비가 끝난 뒤 뒤에서 조용히 바꿔 끼운다.
+  function startDelegate() {
+    const q = (location.search.match(/[?&]fsdelegate=(gpu|cpu)/i) || [])[1];
+    if (q) { perf.locked = true; perf.wantGpu = q.toUpperCase() === "GPU"; return "CPU"; }
+    let saved = null;
+    try { saved = localStorage.getItem(DELEGATE_KEY); } catch (e) {}
+    if (saved === "GPU" || saved === "CPU") { perf.locked = true; perf.wantGpu = saved === "GPU"; }
+    return "CPU";
+  }
+  function onSwitched(m) {
+    perf.count = 0; perf.ema = 0;
+    if (!m.ok) { perf.locked = true; perf.trial = false; try { localStorage.setItem(DELEGATE_KEY, "CPU"); } catch (e) {} return; }
+    perf.delegate = m.delegate;
+    if (!perf.trial) perf.locked = true;                 // 되돌린 경우: 더 시험하지 않는다
+  }
+  function maybeTryGpu() {
+    if (perf.locked || !hand.worker) return;
+    perf.count++;
+    if (perf.count < 20) return;
+    if (!perf.trial && perf.delegate === "CPU") {
+      if (perf.ema < 70) { perf.locked = true; try { localStorage.setItem(DELEGATE_KEY, "CPU"); } catch (e) {} return; }   // 이미 충분히 빠르다
+      perf.cpuMs = perf.ema; perf.trial = true;
+      hand.worker.postMessage({type: "switch", delegate: "GPU"});
+    } else if (perf.trial && perf.delegate === "GPU") {
+      perf.trial = false;
+      if (perf.ema < perf.cpuMs * 0.8) { perf.locked = true; try { localStorage.setItem(DELEGATE_KEY, "GPU"); } catch (e) {} }
+      else { try { localStorage.setItem(DELEGATE_KEY, "CPU"); } catch (e) {} hand.worker.postMessage({type: "switch", delegate: "CPU"}); }
+    }
+  }
+  function updatePerf(ms) {
+    perf.ema = perf.ema ? perf.ema * 0.9 + ms * 0.1 : ms;
+    maybeTryGpu();
+    perf.level = perf.ema > 160 ? 2 : perf.ema > 90 ? 1 : 0;
+    perf.n++;
+    const t = performance.now();
+    if (t - perf.t0 > 1000) { perf.fps = perf.n; perf.n = 0; perf.t0 = t; }
+  }
   let lastDraw = 0;
   function frame() {
     if (!running) return;
     requestAnimationFrame(frame);
     const now = performance.now();
-    if (now - lastDraw < 30) return;                 // 화면 그리기는 초당 약 30번으로 제한 (손 인식에 CPU를 남긴다)
+    if (now - lastDraw < (isHost ? 33 : perf.level >= 2 ? 66 : perf.level === 1 ? 45 : perf.ema > 0 && perf.ema < 60 ? 15 : 30)) return;                 // 화면 그리기는 초당 약 30번으로 제한 (손 인식에 CPU를 남긴다)
     lastDraw = now;
     while (fx.length && now - fx[0].t > 700) fx.shift();
     while (bullets.length && now - bullets[0].t > 2000) bullets.shift();
@@ -169,6 +325,11 @@ function setupFingerShoot(ws, role, getName, preparationGuide) {
       }
     } else {
       drawField(myCanvas, hand.aim, colorOf(getName()), getName());
+      const sk = hand.skel;                           // 뼈대는 화면을 그릴 때마다 손의 이동 방향으로 조금 앞서 그린다
+      if (sk) {
+        const age = Math.min(now - sk.t, 250) / 1000, lim = (v) => Math.max(-0.25, Math.min(0.25, v));
+        drawHandOverlay(sk.lm, sk.state, lim(sk.vx * age), lim(sk.vy * age));
+      }
     }
   }
 
@@ -195,10 +356,11 @@ function setupFingerShoot(ws, role, getName, preparationGuide) {
     countEl.hidden = false; countEl.textContent = d.n;
     countEl.style.animation = "none"; void countEl.offsetWidth; countEl.style.animation = "";
     show();
+    if (!isHost && hand.video && hand.video.parentNode !== camBox) { hand.video.classList.add("live"); camBox.prepend(hand.video); }   // 카메라 화면은 인식 속도와 상관없이 부드러운 실시간 영상으로 보여 준다
   }
   function onState(d) {
     if (phase !== "play") { phase = "play"; countEl.hidden = true; }
-    snap = d;
+    snap = d; snapAt = performance.now();
     const now = performance.now(), me = isHost ? null : getName();
     for (const e of d.events || []) {
       lastShot[e.name] = {angle: e.angle, t: now, hit: e.type === "hit"};
@@ -245,9 +407,9 @@ function setupFingerShoot(ws, role, getName, preparationGuide) {
   // 손 인식은 Web Worker(hand_worker.js)에서 돌린다. 화면 그리기와 통신이 인식 때문에 멈추지 않는다.
   // 인식에 보낸 프레임을 따로 찍어 두었다가(snap) 결과가 오면 그 프레임 위에 뼈대를 그린다 -> 항상 위치가 맞는다.
   const hand = {video: null, stream: null, worker: null, ready: null, tracking: false, busy: false, id: 0,
-                snap: document.createElement("canvas"), aim: 90, vec: null,
+                snap: document.createElement("canvas"), aim: 90, vec: null, shooter: new FsShooter(), filter: new FsHandFilter(), lostN: 0, lenRef: 0, holdUntil: 0, next: null, grabbing: false, inflight: null, pre: null, skel: null, skelPrev: null,
                 state: "none", pointSince: 0, lastPointAt: 0, armed: false, cand: null, cnt: 0, lastFire: 0, history: [], lastAimSend: 0, lastVideoTime: -1};
-  const LABEL = {none: "손을 보여 주세요 🖐", other: "검지로 가리켜 보세요 ☝️", point: "조준 중", fist: "발사! ✊"};
+  const LABEL = {none: "손을 보여 주세요 🖐", other: "검지로 가리켜 보세요 ☝️", point: "조준 중", fist: "발사! 🔫"};
   const POINT_MIN_MS = 150, AIM_LOOKBACK_MS = 200, COOLDOWN_MS = 500;
 
   // 모델과 손 인식 엔진을 미리 불러온다 (카메라 권한이 필요 없으므로 설명 화면에서 미리 시작해 대기 시간을 줄인다)
@@ -260,12 +422,16 @@ function setupFingerShoot(ws, role, getName, preparationGuide) {
       const timer = setTimeout(() => reject(new Error("timeout")), 90000);
       w.onmessage = (e) => {
         const m = e.data;
-        if (m.type === "ready") { clearTimeout(timer); resolve(); }
+        if (m.type === "ready") {
+          clearTimeout(timer); perf.delegate = m.delegate || "CPU"; resolve();
+          if (perf.wantGpu) { perf.wantGpu = false; w.postMessage({type: "switch", delegate: "GPU"}); }      // 저장된 GPU 선택은 준비가 끝난 뒤 뒤에서 적용
+        }
         else if (m.type === "error") { clearTimeout(timer); reject(new Error(m.message)); }
         else if (m.type === "result") onDetect(m);
+        else if (m.type === "switched") onSwitched(m);
       };
       w.onerror = (e) => { clearTimeout(timer); reject(new Error(e.message || "worker error")); };
-      w.postMessage({type: "init"});
+      w.postMessage({type: "init", delegate: startDelegate()});
     });
     hand.ready.catch(() => {});
     return hand.ready;
@@ -306,25 +472,27 @@ function setupFingerShoot(ws, role, getName, preparationGuide) {
 
   function startTracking() { if (hand.tracking) return; hand.tracking = true; hand.busy = false; requestAnimationFrame(trackLoop); }
   function stopTracking() {
-    hand.tracking = false; hand.busy = false;
+    hand.tracking = false; hand.busy = false; hand.grabbing = false; clearTimeout(hand.pre);
+    if (hand.next) { try { hand.next.bmp.close(); } catch (e) {} hand.next = null; }
+    hand.skel = null; hand.skelPrev = null; hand.filter.reset(); hand.lostN = 0; hand.shooter.reset();
     if (hand.stream) hand.stream.getTracks().forEach((t) => t.stop());
     if (hand.video) { hand.video.srcObject = null; hand.video.remove(); }
+    if (ovCanvas) ovCanvas.getContext("2d").clearRect(0, 0, ovCanvas.width, ovCanvas.height);
     if (hand.worker) { try { hand.worker.postMessage({type: "close"}); hand.worker.terminate(); } catch (e) {} }
     hand.stream = null; hand.video = null; hand.worker = null; hand.ready = null; hand.vec = null; hand.history = [];
   }
 
   // 카메라 영상 위에 인식된 손(뼈대와 조준선)을 그려서, 손이 잘 잡히는지 눈으로 확인할 수 있게 한다
   const BONES = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
-  function drawHandOverlay(lm, state) {
+  function drawHandOverlay(lm, state, dx, dy) {
     if (!ovCanvas) return;
     const cw = ovCanvas.clientWidth, ch = ovCanvas.clientHeight, dpr = Math.min(window.devicePixelRatio || 1, 1.5);
     if (ovCanvas.width !== Math.round(cw * dpr) || ovCanvas.height !== Math.round(ch * dpr)) { ovCanvas.width = Math.round(cw * dpr); ovCanvas.height = Math.round(ch * dpr); }
     const g = ovCanvas.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, cw, ch);
     const vw = hand.snap.width || 480, vh = hand.snap.height || 360;
     const sc = Math.max(cw / vw, ch / vh), ox = (cw - vw * sc) / 2, oy = (ch - vh * sc) / 2;   // 화면을 꽉 채우도록 확대(cover)
-    try { g.drawImage(hand.snap, ox, oy, vw * sc, vh * sc); } catch (e) {}
     if (!lm) return;
-    const P = (p) => [ox + p.x * vw * sc, oy + p.y * vh * sc];
+    const P = (p) => [ox + (p.x + dx) * vw * sc, oy + (p.y + dy) * vh * sc];
     const color = state === "point" ? "#3ddc84" : state === "fist" ? "#ff5252" : "#ffd54f";
     g.strokeStyle = color; g.lineWidth = 3; g.lineCap = "round";
     for (const [a, b] of BONES) { const [x1, y1] = P(lm[a]), [x2, y2] = P(lm[b]); g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); }
@@ -336,21 +504,47 @@ function setupFingerShoot(ws, role, getName, preparationGuide) {
     }
   }
 
-  // 새 영상 프레임을 찍어서 Worker에 보낸다 (한 번에 하나만. 결과가 와야 다음 프레임을 보낸다)
+  // 영상 프레임을 찍어서 Worker에 보낸다. 한 번에 하나만 인식시키되, 다음 프레임은 결과가 올 즈음에 미리 찍어 둔다.
+  // (예전에는 결과가 온 뒤에야 찍어서, 인식 시간에 찍는 시간이 매번 더해졌다)
+  function grab() {
+    const v = hand.video;
+    if (!v || v.readyState < 2 || !v.videoWidth) return null;
+    // 느린 폰은 인식용 영상을 줄여서 보낸다 (모델은 어차피 작은 크기로 줄여서 쓴다)
+    const maxW = perf.level >= 2 ? 224 : (perf.level === 0 && perf.ema < 55 ? v.videoWidth : 320),   // 빠른 폰은 원래 해상도로 보내서 더 정확하게
+           k = Math.min(1, maxW / v.videoWidth);
+    const sw = Math.round(v.videoWidth * k), sh = Math.round(v.videoHeight * k);
+    if (hand.snap.width !== sw || hand.snap.height !== sh) { hand.snap.width = sw; hand.snap.height = sh; }
+    hand.snap.getContext("2d").drawImage(v, 0, 0, sw, sh);
+    const ts = performance.now(), w = hand.worker;
+    hand.lastVideoTime = v.currentTime;
+    hand.grabbing = true;
+    return createImageBitmap(hand.snap).then((bmp) => { hand.grabbing = false; return {bmp, ts, w}; }, (e) => { hand.grabbing = false; throw e; });
+  }
+  function sendFrame(f) {
+    if (!hand.tracking || f.w !== hand.worker) { f.bmp.close(); return; }
+    const id = ++hand.id;
+    hand.inflight = {id, ts: f.ts}; hand.busy = true;
+    f.w.postMessage({type: "detect", id, ts: f.ts, bitmap: f.bmp}, [f.bmp]);
+    clearTimeout(hand.pre);
+    hand.pre = setTimeout(prefetch, Math.max(0, (perf.ema || 60) - 40));     // 결과가 오기 약 40ms 전에 다음 프레임을 준비한다
+  }
+  function prefetch() {
+    if (!hand.tracking || !hand.busy || hand.next || hand.grabbing) return;
+    const p = grab();
+    if (!p) return;
+    p.then((f) => {
+      if (!hand.tracking) { f.bmp.close(); return; }
+      if (hand.busy) hand.next = f; else sendFrame(f);
+    }).catch(() => {});
+  }
   function trackLoop() {
     if (!hand.tracking || !hand.video) return;
     requestAnimationFrame(trackLoop);
-    const v = hand.video;
-    if (hand.busy || v.readyState < 2 || v.currentTime === hand.lastVideoTime || !v.videoWidth) return;
-    hand.lastVideoTime = v.currentTime;
-    if (hand.snap.width !== v.videoWidth || hand.snap.height !== v.videoHeight) { hand.snap.width = v.videoWidth; hand.snap.height = v.videoHeight; }
-    hand.snap.getContext("2d").drawImage(v, 0, 0);
-    hand.busy = true;
-    const id = ++hand.id, ts = performance.now(), w = hand.worker;
-    createImageBitmap(hand.snap).then((bmp) => {
-      if (!hand.tracking || w !== hand.worker) { bmp.close(); return; }
-      w.postMessage({type: "detect", id, ts, bitmap: bmp}, [bmp]);
-    }).catch(() => { hand.busy = false; });
+    if (hand.busy || hand.grabbing || hand.video.currentTime === hand.lastVideoTime) return;
+    if (hand.next) { const f = hand.next; hand.next = null; sendFrame(f); return; }
+    const p = grab();
+    if (!p) return;
+    p.then(sendFrame).catch(() => {});
   }
 
   // 손 모양이 프레임마다 깜빡이지 않게: 같은 모양이 몇 번 연속으로 나와야 바뀐 것으로 본다.
@@ -366,32 +560,33 @@ function setupFingerShoot(ws, role, getName, preparationGuide) {
   // Worker가 손 인식 결과를 돌려주면 호출된다
   function onDetect(m) {
     hand.busy = false;
-    if (!hand.tracking || m.id !== hand.id) return;
-    const lm = m.lm, now = performance.now();
+    const fr = hand.inflight;
+    updatePerf(m.ms || 0);
+    if (DEBUG && dbgEl) dbgEl.textContent = perf.delegate + " " + Math.round(perf.ema) + "ms · " + perf.fps + "fps · 단계 " + perf.level + (perf.trial ? " (시험중)" : "");
+    if (!hand.tracking || !fr || m.id !== fr.id) return;
+    if (hand.next) { const nf = hand.next; hand.next = null; sendFrame(nf); }   // 미리 찍어 둔 다음 프레임을 바로 보낸다
+    const now = performance.now();
+    let lm = m.lm;
+    if (lm) { lm = hand.filter.apply(lm, (fr && fr.ts) || now); hand.lostN = 0; }      // 좌표 떨림 제거
+    else if (++hand.lostN >= 3) hand.filter.reset();                                     // 손을 놓쳤다가 다시 잡으면 필터를 새로 시작한다
     const raw = lm ? fsClassify(lm) : "none";
     const state = stabilize(raw);                       // 화면 표시와 발사 판정에는 안정화된 모양을 쓴다 (프레임당 한 번만 호출)
+    const res = hand.shooter.update(lm, raw, state, now, phase === "play");
+    hand.aim = hand.shooter.aim;
+    if (res.fire !== null) send({type: "fs_shoot", data: {angle: res.fire}});
+    if (phase === "play" && (res.aimChanged || res.fire !== null) && now - hand.lastAimSend > 100) { hand.lastAimSend = now; send({type: "fs_aim", data: {angle: hand.aim}}); }
+    // 뼈대는 손이 움직이던 방향으로 조금 앞서 그려서(최대 0.25초) 덜 늦어 보이게 한다. 조준 각도에는 예측을 쓰지 않는다.
     if (lm) {
-      if (raw === "point") {
-        const dir = fsAimVector(lm), n = Math.hypot(dir.x, dir.y) || 1, u = {x: dir.x / n, y: dir.y / n};
-        hand.vec = hand.vec ? {x: hand.vec.x * 0.6 + u.x * 0.4, y: hand.vec.y * 0.6 + u.y * 0.4} : u;
-        hand.aim = fsClampAngle(fsAngleOf(hand.vec));
-        hand.history.push({t: now, a: hand.aim});
-        while (hand.history.length && now - hand.history[0].t > 1500) hand.history.shift();
-        if (now - hand.lastPointAt > 400) hand.pointSince = now;      // 새로 조준을 시작함
-        hand.lastPointAt = now;
-        if (now - hand.pointSince >= POINT_MIN_MS) hand.armed = true;  // 조준을 잠깐 유지하면 발사 준비
-        if (phase === "play" && now - hand.lastAimSend > 100) { hand.lastAimSend = now; send({type: "fs_aim", data: {angle: hand.aim}}); }
+      const cx = (lm[0].x + lm[5].x + lm[9].x + lm[13].x + lm[17].x) / 5, cy = (lm[0].y + lm[5].y + lm[9].y + lm[13].y + lm[17].y) / 5, tcap = (fr && fr.ts) || now;
+      let vx = 0, vy = 0;
+      const pv = hand.skelPrev;
+      if (pv && tcap - pv.t > 20 && tcap - pv.t < 600) {
+        const k = 1000 / (tcap - pv.t), o = hand.skel || {vx: 0, vy: 0};
+        vx = o.vx * 0.5 + (cx - pv.cx) * k * 0.5; vy = o.vy * 0.5 + (cy - pv.cy) * k * 0.5;
       }
-      // 조준 후 0.8초 안에 주먹이 되면 발사. 중간에 손 모양이 한두 번 애매해도 놓치지 않는다.
-      // 주먹 쥘 때 손이 틀어지므로, 손가락이 접히기 직전(마지막 조준 0.1초 전)의 각도를 쓴다.
-      if (state === "fist" && hand.armed && now - hand.lastPointAt < 800 && now - hand.lastFire > COOLDOWN_MS && phase === "play") {
-        let pick = hand.history[0];
-        for (const h of hand.history) if (h.t <= hand.lastPointAt - 100) pick = h;
-        hand.armed = false;
-        if (pick) { hand.lastFire = now; send({type: "fs_shoot", data: {angle: pick.a}}); }
-      }
-    }
-    drawHandOverlay(lm, state);
+      hand.skelPrev = {cx, cy, t: tcap};
+      hand.skel = {lm, state, t: tcap, vx, vy};
+    } else { hand.skel = null; hand.skelPrev = null; drawHandOverlay(null, state, 0, 0); }
     const color = state === "point" ? "#3ddc84" : state === "fist" ? "#ff5252" : state === "other" ? "#ffd54f" : "rgba(0,0,0,.55)";
     statusEl.style.background = color; statusEl.style.color = state === "none" ? "#fff" : "#111";
     if (state !== hand.state) { hand.state = state; statusEl.textContent = LABEL[state]; }
