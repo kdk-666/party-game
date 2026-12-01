@@ -1,0 +1,32 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Motion Party · 출격 비행 v34</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#10232d;color:#effaff;font:15px system-ui}header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 16px;background:#142c39}strong{margin-right:auto}select,button{background:#23424e;color:white;border:1px solid #58818c;border-radius:5px;padding:6px}button{cursor:pointer}main{position:relative;flex:1;min-height:0}body{height:100vh;display:flex;flex-direction:column}canvas,#views{position:absolute;width:100%;height:100%;inset:0}#views{display:grid;pointer-events:none}.view{position:relative;border:1px solid #abc6c852}.view span{position:absolute;top:12px;left:14px;background:#122936cf;padding:5px 9px;border-radius:3px}.view b{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);color:white;text-shadow:0 0 3px black}footer{display:flex;gap:18px;flex-wrap:wrap;padding:8px 16px;font-size:13px}output{color:#9ef8d8}
+
+body{height:100dvh;margin:0;overflow:hidden}header{font-size:12px;padding:3px 8px;gap:6px}header strong,header label:not(:has(#fx)),#bench{display:none}
+footer{font-size:11px;padding:2px 8px}main{touch-action:none}.view span{top:5px;left:6px;font-size:13px}
+#gate{position:absolute;inset:0;z-index:3;background:#10232dec;display:grid;place-content:center;gap:12px;text-align:center;padding:15px}
+#gate[hidden],#pad[hidden]{display:none}#gate h1,#gate p{margin:0}#gate button{font-size:16px}#pad{position:absolute;left:18px;bottom:12px;width:88px;height:88px;border:1px solid #eee9;border-radius:50%;touch-action:none;background:#14364555}#knob{position:absolute;left:28px;top:28px;width:30px;height:30px;border-radius:50%;background:#efffffaa;pointer-events:none}
+#cockpit{position:absolute;inset:auto 0 0;height:17%;pointer-events:none;background:linear-gradient(170deg,#78919a,#2e444f 35%,#13242c 75%);clip-path:polygon(0 0,14% 72%,40% 94%,47% 75%,50% 55%,53% 75%,60% 94%,86% 72%,100% 0,100% 17%,88% 83%,70% 100%,30% 100%,12% 83%,0 17%)}
+.view b{color:#c3ffe7}
+#airspeed{position:absolute;bottom:3%;left:28%;z-index:1;pointer-events:none;line-height:1;font:bold clamp(13px,3.3vh,23px) monospace;color:#abffeb;text-shadow:0 1px 4px black}#airspeed small{font-size:.58em}#gate{overflow-y:auto}
+#airspeed{left:28%;bottom:5.3%;background:#091b20;border:1px solid #59736d;border-radius:3px;padding:2px 6px;color:#abffe1}.view b{visibility:hidden}#airspeed{bottom:4%;left:28.3%;background:linear-gradient(#061113,#183332);box-shadow:inset 1px 2px 3px #020708,0 1px 0 #708181}body.blackout::after{content:"";position:fixed;inset:0;background:black;z-index:100;pointer-events:none}
+body.lamps-only header,body.lamps-only footer,body.lamps-only #views,body.lamps-only #pad{visibility:hidden}
+body.lamps-only{background:black}body.lamps-only #airspeed{background:transparent;border-color:transparent;box-shadow:none}
+header,footer,#pad,#views{opacity:var(--intro-ui,1)} body{background:#000}header strong,header label,header #reset,header #bench,footer,#gate label{display:none}header{position:absolute;right:0;top:0;z-index:2;background:transparent;padding:3px}#views{pointer-events:none}#zero{
+  position:absolute;right:max(18px,env(safe-area-inset-right));bottom:calc(26px + env(safe-area-inset-bottom));
+  z-index:2;min-width:96px;min-height:58px;padding:7px 13px;border:2px solid #516570;border-radius:9px;
+  color:#c2ffec;font:bold 14px system-ui;letter-spacing:.04em;touch-action:manipulation;
+  background:radial-gradient(circle at 8px 8px,#71848a 1px,transparent 2px),
+    radial-gradient(circle at calc(100% - 8px) calc(100% - 8px),#71848a 1px,transparent 2px),
+    linear-gradient(#31424b,#17272e 48%,#102027);
+  box-shadow:inset 0 1px #83949a,inset 0 -3px #091317,0 3px 5px #02090d;
+  text-shadow:0 0 6px #5bc9ac85;opacity:var(--intro-ui,0)
+}
+#zero::before{content:"";display:block;margin:0 auto 5px;width:17px;height:3px;background:#82edce;box-shadow:0 0 5px #57dfb4}
+#zero:active{transform:translateY(2px);background-color:#102a2a}
+#zero[data-set="yes"]::before{background:#fff4b5;box-shadow:0 0 8px #ffd474}
+#zero:focus-visible{outline:2px solid #d7fff5;outline-offset:2px}
+body:not(.flight-started) main,body:not(.flight-started) header{visibility:hidden}
+</style><header><button id="sound">소리</button><button id="controls">조종 전환</button></header>
+<main><canvas></canvas><output id="airspeed" aria-label="현재 속도"></output><div id="views"></div><div id="pad" hidden aria-label="터치 조종간"><i id="knob"></i></div><button id="zero" hidden aria-label="현재 자세로 영점 보정">영점 보정</button></main><footer><span id="inputMode">준비</span> <output id="fps"></output><output id="status"></output></footer><script type="importmap">{"imports":{"three":"./vendor/three.module.js","quarks.core":"./vendor/quarks/quarks.core.esm.js"}}</script><script type="module" src="./flight.js"></script></html>

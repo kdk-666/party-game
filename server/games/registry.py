@@ -5,7 +5,10 @@ from games.monster_escape.manifest import GAME_ID as MONSTER_ESCAPE_ID, GAME_INF
 
 from games.finger_shoot.manifest import GAME_ID as FINGER_SHOOT_ID, GAME_INFO as FINGER_SHOOT_INFO
 
+from games.ring_flight.manifest import GAME_ID as FLIGHT_ID, GAME_INFO as FLIGHT_INFO
+
 GAME_REGISTRY = {
+    FLIGHT_ID: FLIGHT_INFO,
     FINGER_SHOOT_ID: FINGER_SHOOT_INFO,
     RED_LIGHT_ID: RED_LIGHT_INFO,
     COLOR_HUNT_ID: COLOR_HUNT_INFO,
