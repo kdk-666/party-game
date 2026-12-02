@@ -146,11 +146,14 @@ function frame(t){
   });
   requestAnimationFrame(frame);
 }
-let authority=null,lastState=0,displayedHits=0,audio=null,disposed=false;
+let authority=null,lastState=0,displayedHits=0,audio=null,disposed=false,remoteMode=false;
 const observer=new ResizeObserver(resize);
 observer.observe(canvas);
 resize();
 window.flightView={
+  prepareRemote(){
+    if (!remoteMode) { remoteMode=true; controls.startRemote(); }
+  },
   async prepare(){
     await controls.startTilt();
     if(!controls.active && !controls.waiting())controls.startTouch();
@@ -159,6 +162,11 @@ window.flightView={
     if(!courseLoaded){
       loadCourse(course);
       if(!controls.active && !controls.waiting())controls.startTouch();
+    }
+    // Predict from the server's current attitude when input is on a separate phone.
+    if (remoteMode) {
+      controls.turn=T.MathUtils.clamp(-state.bank/.56,-1,1);
+      controls.climb=T.MathUtils.clamp(state.pitch/1.08,-1,1);
     }
     const smooth=authority && performance.now()-lastState<250 && state.finish===null;
     for(const axis of axes){

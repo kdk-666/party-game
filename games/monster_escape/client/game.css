@@ -8,6 +8,38 @@
 .me-panel p { margin: 10px 0; color: #d8e7df; }
 .me-board { width: min(100%, 57vh); margin: 0 auto; border: 4px solid #738d81; border-radius: 14px; overflow: hidden; box-shadow: 0 10px 26px #06121b80; }
 .me-panel canvas { display: block; width: 100%; height: auto; }
+.me-player.me-remote .me-panel { max-width: 860px; }
+.me-player.me-remote .me-board { width: min(100%, 72vh); }
+.me-player.me-remote .me-timer-stack { display: flex; flex-direction: column; align-items: center; }
+.me-player.me-remote [data-remote-jumps]:not([hidden]) { display: flex; align-items: center; justify-content: center; gap: 5px; color: #f9e0a8; font-weight: 700; line-height: 20px; white-space: nowrap; }
+.me-player.me-remote [data-remote-jumps][hidden] { display: none; }
+.me-jump-label { color: #ddd4c3; font-size: 13px; }
+.me-jump-pips { display: inline-flex; gap: 3px; }
+.me-jump-pips i { width: 11px; height: 11px; box-sizing: border-box; border: 1px solid #a29372; border-radius: 50%; background: #242c2a; }
+.me-jump-pips i.is-available { background: #f3d18b; border-color: #f3d18b; box-shadow: 0 0 5px #f3d18b70; }
+.me-player.me-remote [data-remote-count] { font-size: 16px; color: #fff1c9; font-variant-numeric: tabular-nums; }
+.me-player.me-remote [data-remote-recharge] { color: #e8c97b; font-size: 12px; font-variant-numeric: tabular-nums; }
+/* 원격 노트북: 경기장과 시간을 중앙에, 부가 정보는 양옆에 작게 배치한다. */
+@media (min-width: 701px) and (orientation: landscape) {
+  .me-player.me-remote .me-panel {
+    width: 100%; max-width: none; height: 100vh; box-sizing: border-box; padding: 8px 12px;
+    display: grid; grid-template-columns: minmax(100px, 1fr) min(calc(100vh - 72px), calc(100vw - 224px)) minmax(100px, 1fr);
+    grid-template-rows: 56px minmax(0, 1fr); gap: 0; align-items: start;
+  }
+  .me-player.me-remote .me-board { grid-column: 2; grid-row: 2; box-sizing: border-box; width: 100%; align-self: start; }
+  .me-player.me-remote .me-panel > header { grid-column: 2; grid-row: 1; justify-content: center; align-self: center; }
+  .me-player.me-remote .me-heading { display: none; }
+  .me-player.me-remote .me-panel [data-time] { padding: 0; font-size: clamp(20px, 3vw, 28px); }
+  .me-player.me-remote .me-audio { grid-column: 1; grid-row: 1; justify-content: flex-start; align-self: center; }
+  .me-player.me-remote .me-audio button { width: 36px; height: 36px; padding: 0; border-radius: 50%; font-size: 17px; }
+  .me-player.me-remote .me-audio button[aria-pressed="false"] { opacity: .45; }
+  .me-player.me-remote .me-panel > [data-status] { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); }
+  .me-player.me-remote .me-panel > [data-status].me-connection-error { position: fixed; z-index: 4; top: 12%; left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 32px); height: auto; margin: 0; padding: 12px 18px; overflow: visible; clip-path: none; border: 1px solid #e2b66f; border-radius: 10px; background: #20282e; color: #fff; font-size: 14px; }
+  .me-player.me-remote .me-map-strip { grid-column: 3; grid-row: 1; margin: 0; padding-left: 10px; align-self: center; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 2px 8px; text-align: right; }
+  .me-player.me-remote .me-map-strip [data-map-name] { flex-basis: 100%; font-size: 12px; }
+  .me-player.me-remote .me-map-strip [data-survivors], .me-player.me-remote [data-remote-jumps] { font-size: 12px; }
+  .me-player.me-remote .me-spectator { grid-column: 3; grid-row: 2; align-self: center; }
+}
 .me-control { padding: 4px 0 20px; }
 .me-control p { font-size: 13px; }
 .me-control-row { display: flex; align-items: center; justify-content: center; gap: clamp(20px, 8vw, 48px); }

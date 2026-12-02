@@ -95,7 +95,9 @@ function setupGameGuide(ws, getName) {
     if (requiresHook && !hook) { hint.textContent = '센서 준비 화면을 불러오지 못했어요. 새로고침해 주세요.'; return; }
     preparing = true; preparationError = ''; readyButton.disabled = true;
     if (hook) {
-      readyButton.textContent = '센서 확인 중...'; hint.textContent = '휴대폰을 편하게 잡고 센서 권한을 허용해 주세요.';
+      const laptopCamera = typeof window !== 'undefined' && window.REMOTE_CONTROLLER_MODE === true && gameId === 'finger_shoot';
+      readyButton.textContent = laptopCamera ? '카메라 확인 중...' : '센서 확인 중...';
+      hint.textContent = laptopCamera ? '노트북 카메라 권한을 허용해 주세요. 손 인식 모델을 불러오고 있어요.' : '휴대폰을 편하게 잡고 센서 권한을 허용해 주세요.';
       let result;
       try { result = await hook(); }
       catch (error) { result = {ok: false, message: '센서를 확인하지 못했어요. 다시 시도해 주세요.'}; }

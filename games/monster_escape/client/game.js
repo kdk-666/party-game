@@ -172,9 +172,10 @@ if (typeof module !== 'undefined') module.exports = { monsterEscapeSpectator, mo
 
 function setupMonsterEscape(ws, role, getName) {
   const host = role === 'host';
+  const remote = !host && !!window.REMOTE_CONTROLLER_MODE;
   const root = document.createElement('section');
-  root.className = host ? 'me-screen me-host' : 'me-screen me-player'; root.hidden = true;
-  root.innerHTML = '<div class="me-panel"><header><div class="me-heading"><span class="me-kicker">SURVIVAL · 탈출 작전</span><h1>🧟 좀비 피하기</h1></div><strong data-time>준비 중</strong></header>' +
+  root.className = host ? 'me-screen me-host' : 'me-screen me-player' + (remote ? ' me-remote' : ''); root.hidden = true;
+  root.innerHTML = '<div class="me-panel"><header><div class="me-heading"><span class="me-kicker">SURVIVAL · 탈출 작전</span><h1>🧟 좀비 피하기</h1></div><div class="me-timer-stack"><strong data-time>준비 중</strong><span class="me-jump-hud" data-remote-jumps hidden role="group"><span class="me-jump-label">벽 넘기</span><span class="me-jump-pips" aria-hidden="true">' + '<i data-remote-pip></i>'.repeat(MONSTER_ESCAPE_JUMP_LIMIT) + '</span><b data-remote-count></b><small data-remote-recharge hidden></small></span></div></header>' +
     '<div class="me-audio"><button type="button" data-music>음악</button><button type="button" data-effects>효과음</button></div><p data-status>좀비를 피해 살아남으세요!</p><div class="me-map-strip"><strong data-map-name></strong><span data-survivors></span></div><div class="me-board"><canvas width="600" height="600" aria-label="좀비와 참가자의 위치가 표시된 경기장"></canvas></div>' +
     '<div class="me-control"><p>벽을 바라보고 벽 넘기 버튼을 눌러요</p><div class="me-control-row">' +
       '<div class="me-jump-area"><button type="button" class="me-jump" data-jump disabled aria-label="벽 넘기">' +
@@ -191,6 +192,7 @@ function setupMonsterEscape(ws, role, getName) {
       '<p class="me-finale-next">잠시 후 점수 화면으로 이동합니다</p></div></div>';
   document.body.appendChild(root);
   const canvas = root.querySelector('canvas'), ctx = canvas.getContext('2d');
+  if (remote) { canvas.width = 900; canvas.height = 900; }
   // 별도 마스크에 어둠을 그려서, 원본 경기장에는 영향을 주지 않는다.
   const sightMask = document.createElement('canvas'); sightMask.width = canvas.width; sightMask.height = canvas.height;
   const sightCtx = sightMask.getContext('2d');
@@ -244,6 +246,7 @@ function setupMonsterEscape(ws, role, getName) {
   const stick = root.querySelector('.me-stick'), knob = root.querySelector('.me-knob');
   const jumpButton = root.querySelector('[data-jump]'), jumpCount = root.querySelector('[data-jump-count]'), jumpHint = root.querySelector('[data-jump-hint]');
   const control = root.querySelector('.me-control'), status = root.querySelector('[data-status]'), clock = root.querySelector('[data-time]'), mapName = root.querySelector('[data-map-name]');
+  const remoteJumps = root.querySelector('[data-remote-jumps]'), remoteCount = root.querySelector('[data-remote-count]'), remoteRecharge = root.querySelector('[data-remote-recharge]'), remotePips = root.querySelectorAll('[data-remote-pip]');
   const tracks = {
     normal: {file: 'void-estate.ogg', group: 'music', loop: true, html5: true, volume: .26},
     heart: {file: 'heart.mp3', group: 'effects', loop: true, volume: .35},
@@ -297,7 +300,7 @@ function setupMonsterEscape(ws, role, getName) {
   root.querySelector('.me-audio').hidden = host;
   for (const [group, selector, label] of [['music','[data-music]','음악'],['effects','[data-effects]','효과음']]) {
     const button = root.querySelector(selector);
-    function refresh() { const muted = audio?.isMuted(group); button.textContent = label + (muted ? ' 끔' : ' 켬'); button.setAttribute('aria-pressed', String(!muted)); }
+    function refresh() { const muted = audio?.isMuted(group), description = label + (muted ? ' 끔' : ' 켬'); button.textContent = remote ? (group === 'music' ? '♫' : '🔊') : description; button.title = description; button.setAttribute('aria-label', description); button.setAttribute('aria-pressed', String(!muted)); }
     refresh();
     button.addEventListener('click', () => { if (!audio) return; audio.enable(); audio.setMuted(group, !audio.isMuted(group)); refresh(); if (snapshot && playing) syncAudio(snapshot); });
   }
@@ -309,7 +312,7 @@ function setupMonsterEscape(ws, role, getName) {
     const me = data.players[getName()];
     const eliminated = !host && !!me && !me.alive;
     watched = eliminated ? monsterEscapeSpectator(data.players, getName(), watched, step) : null;
-    control.hidden = host || eliminated;
+    control.hidden = host || remote || eliminated;
     spectator.hidden = !eliminated || !!data.ending || !watched;
     const count = Object.values(data.players).filter(p => p.alive && p.connected).length;
     watchPrev.disabled = watchNext.disabled = count < 2;
@@ -328,7 +331,7 @@ function setupMonsterEscape(ws, role, getName) {
       finale.querySelector(`[data-finale-${field}]`).textContent = view[field];
     finale.hidden = false;
   }
-  control.hidden = host;
+  control.hidden = host || remote;
   let snapshot = null, previous = null, receivedAt = 0, frame = null, playing = false, direction = {x: 0, y: 0}, pointer = null;
   const INTERPOLATION_MS = 100; // 서버가 보내는 0.1초 간격 사이를 화면에서만 부드럽게 잇는다.
   function displayed(now) { return monsterEscapeInterpolate(previous, snapshot, (now - receivedAt) / INTERPOLATION_MS); }
@@ -341,7 +344,7 @@ function setupMonsterEscape(ws, role, getName) {
   function startRendering() { if (frame === null) frame = requestAnimationFrame(render); }
   function stopRendering() { if (frame !== null) cancelAnimationFrame(frame); frame = null; }
   function send() {
-    if (playing && !host && ws.readyState === WebSocket.OPEN)
+    if (playing && !host && !remote && ws.readyState === WebSocket.OPEN)
       ws.send(JSON.stringify({type: 'me_move', data: direction}));
   }
   const timer = setInterval(() => { if (pointer !== null) send(); }, 100);
@@ -357,7 +360,7 @@ function setupMonsterEscape(ws, role, getName) {
   stick.addEventListener('pointermove', e => { if (e.pointerId === pointer) { e.preventDefault(); update(e); } });
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) stick.addEventListener(type, e => { if (e.pointerId === pointer) reset(); });
   function requestJump() {
-    if (!playing || host || jumpButton.disabled || ws.readyState !== WebSocket.OPEN) return;
+    if (!playing || host || remote || jumpButton.disabled || ws.readyState !== WebSocket.OPEN) return;
     jumpHint.textContent = '얇은 벽 가까이서 눌러요';
     jumpButton.disabled = true;  // 다음 서버 상태에서 남은 횟수를 다시 확인한다.
     ws.send(JSON.stringify({type: 'me_jump', data: {}}));
@@ -371,7 +374,7 @@ function setupMonsterEscape(ws, role, getName) {
   jumpButton.addEventListener('click', e => { if (e.detail === 0) requestJump(); });  // 키보드·보조기기
   window.addEventListener('blur', reset);
   document.addEventListener('visibilitychange', () => { if (document.hidden) reset(); });
-  ws.addEventListener('close', () => { resetAudio(); reset(); playing = false; finale.hidden = true; stopRendering(); if (!root.hidden) status.textContent = '서버 연결이 끊겼어요.'; });
+  ws.addEventListener('close', () => { resetAudio(); reset(); playing = false; finale.hidden = true; stopRendering(); if (!root.hidden) { status.textContent = '서버 연결이 끊겼어요.'; if (remote) status.classList.add('me-connection-error'); } });
   function draw(snapshot) {
     if (!snapshot || !ctx) return;
     const viewName = watched ?? getName();
@@ -530,12 +533,12 @@ function setupMonsterEscape(ws, role, getName) {
   ws.addEventListener('message', event => {
     const msg = JSON.parse(event.data), data = msg.data || {};
     if (msg.type === 'round_start' || msg.type === 'return_lobby' || msg.type === 'match_cancelled' || msg.type === 'match_error') {
-      resetAudio(); watched = null; spectator.hidden = true; control.hidden = host;
+      resetAudio(); watched = null; spectator.hidden = true; control.hidden = host || remote;
       reset(); playing = false; root.hidden = true; finale.hidden = true; snapshot = null; previous = null; zombieDirections = []; zombieMovedAt = []; playerMovedAt = {}; playerDeathAt = {}; stopRendering();
     } else if (msg.type === 'me_intro') {
-      resetAudio(); watched = null; spectator.hidden = true; control.hidden = host;
+      resetAudio(); watched = null; spectator.hidden = true; control.hidden = host || remote;
       root.hidden = false; finale.hidden = true; playing = false; jumpButton.disabled = true; jumpCount.textContent = `${MONSTER_ESCAPE_JUMP_LIMIT} / ${MONSTER_ESCAPE_JUMP_LIMIT}`; jumpHint.textContent = '얇은 벽 앞에서 사용'; clock.style.color = ''; clock.textContent = '곧 시작!'; status.textContent = '좀비를 피해 살아남으세요!';
-      mapName.textContent = data.map_name || ''; root.querySelector('[data-survivors]').textContent = ''; root.querySelector('.me-charge').style.setProperty('--charge', '100%');
+      mapName.textContent = data.map_name || ''; root.querySelector('[data-survivors]').textContent = ''; remoteJumps.hidden = true; root.querySelector('.me-charge').style.setProperty('--charge', '100%');
       snapshot = {map: data.map, players: {}, monsters: []}; previous = null; draw(snapshot);
     } else if (msg.type === 'me_state') {
       root.hidden = false;
@@ -557,6 +560,15 @@ function setupMonsterEscape(ws, role, getName) {
       const me = data.players[getName()]; playing = !data.ending && (host || !!(me && me.alive && me.connected));
       if (!host && me) {
         const left = me.jumps_left ?? 0;
+        remoteJumps.hidden = !remote || !me.alive;
+        if (remote) {
+          const seconds = me.jump_recharge_in == null ? null : Math.ceil(me.jump_recharge_in);
+          remotePips.forEach((pip, index) => pip.classList.toggle('is-available', index < left));
+          remoteCount.textContent = `${left}/${MONSTER_ESCAPE_JUMP_LIMIT}`;
+          remoteRecharge.hidden = seconds == null;
+          remoteRecharge.textContent = seconds == null ? '' : `충전 ${seconds}초`;
+          remoteJumps.setAttribute('aria-label', `벽 넘기 ${left} / ${MONSTER_ESCAPE_JUMP_LIMIT}회${seconds == null ? '' : `, 다음 충전까지 ${seconds}초`}`);
+        }
         jumpCount.textContent = `${left} / ${MONSTER_ESCAPE_JUMP_LIMIT}`;
         const charge = me.jump_recharge_in == null ? (left >= MONSTER_ESCAPE_JUMP_LIMIT ? 1 : 0) : Math.max(0, Math.min(1, 1 - me.jump_recharge_in / 15));
         root.querySelector('.me-charge').style.setProperty('--charge', `${charge * 100}%`);
@@ -579,6 +591,10 @@ function setupMonsterEscape(ws, role, getName) {
         status.textContent = data.ending === 'last_survivor' ? '마지막 생존자가 결정됐어요!' : data.ending === 'time_limit' ? '제한 시간이 끝났어요!' : '모든 플레이어가 탈락했어요.';
       } else if (!host && me && !me.alive) status.textContent = '탈락했어요 · 관전 중';
       else status.textContent = '좀비를 피해 도망가요!';
+      if (remote && !window.remoteControllerConnected && !data.ending) {
+        status.textContent = '휴대폰 연결이 끊겼어요. 노트북을 새로고침하고 다시 연결해 주세요.';
+        status.classList.add('me-connection-error');
+      } else if (remote) status.classList.remove('me-connection-error');
     } else if (msg.type === 'me_over') {
       spectator.hidden = true;
       reset(); playing = false; jumpButton.disabled = true; stopRendering(); if (snapshot) draw(snapshot); clock.style.color = ''; clock.textContent = '게임 종료';
@@ -591,7 +607,7 @@ function setupMonsterEscape(ws, role, getName) {
       }
       showFinale(data);
     } else if (msg.type === 'round_result' || msg.type === 'match_over' || msg.type === 'game_cancelled') {
-      resetAudio(); watched = null; spectator.hidden = true; control.hidden = host;
+      resetAudio(); watched = null; spectator.hidden = true; control.hidden = host || remote;
       reset(); playing = false; root.hidden = true; finale.hidden = true; stopRendering();
     }
   });

@@ -2,6 +2,7 @@
 import json
 import logging
 import os
+import time
 from pathlib import Path
 
 import qrcode
@@ -9,16 +10,22 @@ import qrcode.image.svg
 
 from fastapi import HTTPException
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from games.red_light.game import RedLight
+from games.tilt_ball.game import TiltBall
+from games.monster_escape.game import MonsterEscape
+from games.ring_flight.game import RingFlight
+from games.color_hunt.game import ColorHunt
+from games.finger_shoot.game import FingerShoot
 from server.game_pages import render_game_page as build_game_page
 from server.games.registry import GAME_REGISTRY
 from server.match import Match
 from server.preparation import GamePreparation
 from server.standings import build_standings
 from server.tilt_test import install_tilt_test
+from server.remote_pairing import router as remote_pairing_router, issue_binding, remove_owner, remote_motion_ready, broadcast_color_event, prepare_color_mode
 
 class PublicStaticFiles(StaticFiles):
     async def get_response(self, path, scope):
@@ -32,6 +39,8 @@ class PublicStaticFiles(StaticFiles):
 
 
 app = FastAPI()
+if os.environ.get('PARTY_REMOTE_EXPERIMENT') == '1':
+    app.include_router(remote_pairing_router)
 install_tilt_test(app)
 WEB = Path(__file__).resolve().parent.parent / "web"
 GAMES = Path(__file__).resolve().parent.parent / "games"
@@ -58,6 +67,42 @@ async def send_all(sockets, msg):
             pass
 
 
+async def relay_remote_tilt(owner, x, y):
+    if owner not in players or game is None or not game.running:
+        return
+    if isinstance(game, TiltBall):
+        await game.on_message(players[owner], 'tilt', {'x': x, 'y': y})
+    elif isinstance(game, MonsterEscape):
+        await game.on_message(players[owner], 'me_move', {'x': x, 'y': y})
+    elif isinstance(game, RingFlight):
+        await game.on_message(players[owner], 'flight_input', {'turn': x, 'climb': -y, 'token': game.token})
+
+
+async def relay_remote_jump(owner):
+    if owner in players and isinstance(game, MonsterEscape) and game.running:
+        await game.on_message(players[owner], 'me_jump', {})
+
+
+async def relay_remote_shoot(owner):
+    current = game
+    if owner not in players or not isinstance(current, FingerShoot) or not current.running or preparation is not None:
+        return
+    name = players[owner]
+    last = current.aim_updated_at.get(name)
+    if last is not None and 0 <= time.monotonic() - last <= 1.5:
+        current.shoot(name, current.aims[name])
+
+
+async def relay_remote_motion(owner, value):
+    if owner in players and isinstance(game, RedLight) and game.running and preparation is None:
+        await game.on_motion(players[owner], value)
+
+
+async def relay_remote_photo(owner, data):
+    if owner in players and isinstance(game, ColorHunt) and game.running and preparation is None:
+        await game.on_photo(players[owner], data)
+
+
 async def to_hosts(msg):
     await send_all(hosts, msg)
 
@@ -66,7 +111,25 @@ async def to_everyone(msg):
     if msg.get("type") == "game_over":
         msg["ranking"] = msg.get("data", {}).get("rankings", [])
 
-    await send_all(hosts + list(players), msg)
+    if os.environ.get('PARTY_REMOTE_EXPERIMENT') == '1':
+        current_game = game
+        deadline = current_game.round_deadline if isinstance(current_game, ColorHunt) and msg.get('type') == 'ch_round' else None
+        async def send_laptops():
+            if isinstance(current_game, ColorHunt):
+                if not hasattr(current_game, '_remote_broadcast_lock'):
+                    current_game._remote_broadcast_lock = asyncio.Lock()
+                # Keep laptop messages ordered even if a phone submits during a slow send.
+                async with current_game._remote_broadcast_lock:
+                    await send_all(hosts + list(players), msg)
+            else:
+                await send_all(hosts + list(players), msg)
+        if msg.get('type') == 'round_start':
+            await asyncio.gather(send_laptops(), prepare_color_mode((msg.get('data') or {}).get('game_id'), set(players)))
+        else:
+            # A slow host/laptop must not hold up delivery to the paired phone.
+            await asyncio.gather(send_laptops(), broadcast_color_event(msg, deadline))
+    else:
+        await send_all(hosts + list(players), msg)
 
 
 def test_mode_enabled():
@@ -336,16 +399,31 @@ async def ws_player(ws: WebSocket):
                     })
                 else:
                     players[ws] = name
-                    await ws.send_json({
-                        "type": "join_ok",
-                        "data": {"name": name}
-                    })
+                    data = {"name": name}
+                    if os.environ.get('PARTY_REMOTE_EXPERIMENT') == '1':
+                        async def handle_remote_input(x, y):
+                            await relay_remote_tilt(ws, x, y)
+                        async def handle_remote_jump():
+                            await relay_remote_jump(ws)
+                        async def handle_remote_motion(value):
+                            await relay_remote_motion(ws, value)
+                        async def handle_remote_photo(data):
+                            await relay_remote_photo(ws, data)
+                        async def handle_remote_shoot():
+                            await relay_remote_shoot(ws)
+                        data['remote_bind_key'] = issue_binding(ws, handle_remote_input, handle_remote_jump, handle_remote_motion, handle_remote_photo, name, handle_remote_shoot)
+                    await ws.send_json({"type": "join_ok", "data": data})
                     await send_lobby()
             elif msg["type"] == "photo" and ws in players:
                 if game is not None and hasattr(game, "on_photo"):
                     await game.on_photo(players[ws], msg.get("data"))
             elif msg["type"] == "ready":
                     await handle_ready(ws, msg.get("data"))
+            elif msg["type"] == "remote_motion_query" and ws in players and os.environ.get('PARTY_REMOTE_EXPERIMENT') == '1':
+                data = msg.get('data')
+                ident = data.get('id') if isinstance(data, dict) else None
+                if type(ident) is int and 0 <= ident <= 2147483647:
+                    await ws.send_json({'type':'remote_motion_status', 'data':{'id':ident, 'ready':remote_motion_ready(ws)}})
             elif msg["type"] == "motion" and ws in players:
                 if preparation is not None:
                     continue
@@ -357,6 +435,7 @@ async def ws_player(ws: WebSocket):
                 # 위에서 처리하지 않은 메시지는 지금 진행 중인 게임이 직접 처리한다
                 await game.on_message(players[ws], msg["type"], msg.get("data"))
     except WebSocketDisconnect:
+        await remove_owner(ws)
         name = players.pop(ws, None)
         print('연결 끊김:', name, '| 남은 참가자:', list(players.values()), flush=True)
 
@@ -395,7 +474,13 @@ def host_page():
 
 @app.get("/play")
 def player_page():
-    return build_game_page("player", GAME_REGISTRY, GAMES, WEB)
+    page = build_game_page("player", GAME_REGISTRY, GAMES, WEB)
+    if os.environ.get('PARTY_REMOTE_EXPERIMENT') == '1':
+        source = page.body.decode('utf-8')
+        source = source.replace('<script src="/static/guide.js"></script>',
+                                '<script>window.REMOTE_CONTROLLER_MODE = true;</script>\n<script src="/static/guide.js"></script>', 1)
+        return HTMLResponse(source + '\n<script src="/static/remote-play.js"></script>')
+    return page
 
 
 app.mount("/static", PublicStaticFiles(directory=WEB), name="static")

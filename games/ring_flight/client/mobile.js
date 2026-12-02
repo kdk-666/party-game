@@ -71,10 +71,11 @@ export function mobileControls(){
   pad.onpointerdown=e=>{if(pointer!==null)return;pointer=e.pointerId;pad.setPointerCapture(pointer);drag(e);};
   pad.onpointermove=drag;
   pad.onlostpointercapture=()=>{pointer=null;neutral();el('knob').style.transform='';};
-  document.addEventListener('visibilitychange',()=>{if(document.hidden)startTouch();});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden && mode!=='remote')startTouch();});
+  state.startRemote=()=>{stop();state.active=true;mode='remote';document.body.classList.add('remote-mode');};
   state.startTilt=startTilt;
   state.startTouch=startTouch;
   state.waiting=()=>mode==='pending';
-  state.stop=()=>{stop();clearTimeout(feedbackTimer);};
+  state.stop=()=>{stop();document.body?.classList?.remove('remote-mode');clearTimeout(feedbackTimer);};
   return state;
 }

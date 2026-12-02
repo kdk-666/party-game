@@ -130,12 +130,14 @@ if (typeof module !== "undefined") module.exports = {FsShooter, fsBlendedAim, fs
 
 function setupFingerShoot(ws, role, getName, preparationGuide) {
   const isHost = role === "host";
+  const remote = !isHost && window.REMOTE_CONTROLLER_MODE === true;
   let root = document.getElementById("fs-screen");
   if (!root) {
     root = document.createElement("div");
     root.id = "fs-screen"; root.className = "fs-screen"; root.hidden = true;
     document.body.appendChild(root);
   }
+  root.classList.toggle('fs-remote', remote);
   const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
   const send = (obj) => { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(obj)); };
 
@@ -406,7 +408,7 @@ function setupFingerShoot(ws, role, getName, preparationGuide) {
   // ---------- 폰: 카메라와 손 인식 ----------
   // 손 인식은 Web Worker(hand_worker.js)에서 돌린다. 화면 그리기와 통신이 인식 때문에 멈추지 않는다.
   // 인식에 보낸 프레임을 따로 찍어 두었다가(snap) 결과가 오면 그 프레임 위에 뼈대를 그린다 -> 항상 위치가 맞는다.
-  const hand = {video: null, stream: null, worker: null, ready: null, tracking: false, busy: false, id: 0,
+  const hand = {video: null, stream: null, pendingStream: null, epoch: 0, worker: null, ready: null, tracking: false, busy: false, id: 0,
                 snap: document.createElement("canvas"), aim: 90, vec: null, shooter: new FsShooter(), filter: new FsHandFilter(), lostN: 0, lenRef: 0, holdUntil: 0, next: null, grabbing: false, inflight: null, pre: null, skel: null, skelPrev: null,
                 state: "none", pointSince: 0, lastPointAt: 0, armed: false, cand: null, cnt: 0, lastFire: 0, history: [], lastAimSend: 0, lastVideoTime: -1};
   const LABEL = {none: "손을 보여 주세요 🖐", other: "검지로 가리켜 보세요 ☝️", point: "조준 중", fist: "발사! 🔫"};
@@ -439,15 +441,20 @@ function setupFingerShoot(ws, role, getName, preparationGuide) {
 
   async function prepareCamera() {
     if (hand.stream && hand.tracking) return {ok: true};
-    let stream = null;
+    let stream = null, cancelled = false;
+    const epoch = hand.epoch;
     try {
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return {ok: false, message: "이 브라우저에서 카메라를 쓸 수 없어요. HTTPS 주소로 접속했는지 확인해 주세요."};
       // 모델 불러오기와 카메라 켜기를 동시에 한다 (느린 폰에서 대기 시간이 절반 가까이 줄어든다)
       const camP = navigator.mediaDevices.getUserMedia({
-        video: {facingMode: "environment", width: {ideal: 480}, height: {ideal: 360}}, audio: false});
-      camP.then((st) => { stream = st; }, () => {});
+        video: {facingMode: remote ? "user" : "environment", width: {ideal: 480}, height: {ideal: 360}}, audio: false});
+      camP.then((st) => {
+        if (cancelled || epoch !== hand.epoch) st.getTracks().forEach(t => t.stop());
+        else { stream = st; hand.pendingStream = st; }
+      }, () => {});
       await Promise.all([warmup(), camP]);
-      hand.stream = stream;
+      if (epoch !== hand.epoch) throw new Error('cancelled');
+      hand.pendingStream = null; hand.stream = stream;
       const v = document.createElement("video");
       v.setAttribute("playsinline", ""); v.muted = true; v.srcObject = stream;
       v.className = "fs-video"; document.body.appendChild(v);   // 거의 안 보이게 두고, 영상은 캔버스에 직접 그린다
@@ -456,11 +463,13 @@ function setupFingerShoot(ws, role, getName, preparationGuide) {
       await Promise.race([v.play(), timeout(8000, "play")]);
       // 첫 영상 프레임이 실제로 들어오는지 확인한다 (가끔 카메라가 켜졌다고 하고 영상이 안 오는 폰이 있다)
       await Promise.race([new Promise((res) => { const chk = () => (v.readyState >= 2 && v.videoWidth ? res() : setTimeout(chk, 100)); chk(); }), timeout(8000, "noframe")]);
+      if (epoch !== hand.epoch) throw new Error('cancelled');
       startTracking();
       return {ok: true};
     } catch (e) {
-      if (stream && !hand.stream) stream.getTracks().forEach((t) => t.stop());
-      stopTracking();
+      cancelled = true;
+      if (stream && stream !== hand.stream) stream.getTracks().forEach((t) => t.stop());
+      if (epoch === hand.epoch) stopTracking();
       const denied = e && (e.name === "NotAllowedError" || e.name === "SecurityError");
       const noFrame = e && (e.message === "play" || e.message === "noframe");
       return {ok: false, message: denied ? "카메라 권한이 거부됐어요. 설정에서 허용한 뒤 다시 시도해 주세요."
@@ -472,6 +481,9 @@ function setupFingerShoot(ws, role, getName, preparationGuide) {
 
   function startTracking() { if (hand.tracking) return; hand.tracking = true; hand.busy = false; requestAnimationFrame(trackLoop); }
   function stopTracking() {
+    hand.epoch++;
+    if (hand.pendingStream) hand.pendingStream.getTracks().forEach(t => t.stop());
+    hand.pendingStream = null;
     hand.tracking = false; hand.busy = false; hand.grabbing = false; clearTimeout(hand.pre);
     if (hand.next) { try { hand.next.bmp.close(); } catch (e) {} hand.next = null; }
     hand.skel = null; hand.skelPrev = null; hand.filter.reset(); hand.lostN = 0; hand.shooter.reset();
@@ -514,7 +526,10 @@ function setupFingerShoot(ws, role, getName, preparationGuide) {
            k = Math.min(1, maxW / v.videoWidth);
     const sw = Math.round(v.videoWidth * k), sh = Math.round(v.videoHeight * k);
     if (hand.snap.width !== sw || hand.snap.height !== sh) { hand.snap.width = sw; hand.snap.height = sh; }
-    hand.snap.getContext("2d").drawImage(v, 0, 0, sw, sh);
+    const ctx = hand.snap.getContext('2d');
+    if (remote) { ctx.save(); ctx.translate(sw, 0); ctx.scale(-1, 1); }
+    ctx.drawImage(v, 0, 0, sw, sh);
+    if (remote) ctx.restore();
     const ts = performance.now(), w = hand.worker;
     hand.lastVideoTime = v.currentTime;
     hand.grabbing = true;
@@ -574,7 +589,7 @@ function setupFingerShoot(ws, role, getName, preparationGuide) {
     const res = hand.shooter.update(lm, raw, state, now, phase === "play");
     hand.aim = hand.shooter.aim;
     if (res.fire !== null) send({type: "fs_shoot", data: {angle: res.fire}});
-    if (phase === "play" && (res.aimChanged || res.fire !== null) && now - hand.lastAimSend > 100) { hand.lastAimSend = now; send({type: "fs_aim", data: {angle: hand.aim}}); }
+    if (phase === "play" && (res.aimChanged || res.fire !== null || (remote && lm && state === 'point')) && now - hand.lastAimSend > (remote ? 200 : 100)) { hand.lastAimSend = now; send({type: "fs_aim", data: {angle: hand.aim}}); }
     // 뼈대는 손이 움직이던 방향으로 조금 앞서 그려서(최대 0.25초) 덜 늦어 보이게 한다. 조준 각도에는 예측을 쓰지 않는다.
     if (lm) {
       const cx = (lm[0].x + lm[5].x + lm[9].x + lm[13].x + lm[17].x) / 5, cy = (lm[0].y + lm[5].y + lm[9].y + lm[13].y + lm[17].y) / 5, tcap = (fr && fr.ts) || now;

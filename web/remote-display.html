@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>원격 화면 실험</title>
+<style>body{font:18px sans-serif;max-width:38rem;margin:3rem auto;padding:0 1rem;color:#233} code{display:block;overflow-wrap:anywhere;padding:1rem;background:#eef} #direction{font-size:2rem;color:#136} a{color:#146}</style></head>
+<body><h1>노트북 화면 연결 실험</h1><p>휴대폰 카메라로 QR 코드를 스캔하면 자동으로 연결됩니다. QR 코드는 2분 동안 한 번만 사용할 수 있습니다.</p>
+<img id="qr" width="260" height="260" alt="휴대폰 연결 QR 코드" hidden>
+<p>QR 코드가 안 되면 아래 주소와 코드를 직접 입력하세요.</p><p><a id="controller-link" href="remote-controller" target="_blank" rel="noopener">휴대폰 컨트롤러 열기</a></p><p id="address"></p><code id="code">코드를 기다리는 중...</code><p id="status" role="status">서버에 연결하는 중...</p><p id="input-indicator">마지막 입력: <strong id="direction">없음</strong></p><p>연결이 끊기거나 코드가 만료되면 이 화면을 새로고침하세요.</p>
+<script>
+const scheme = location.protocol === 'https:' ? 'wss:' : 'ws:';
+const base = location.pathname.replace(/\/remote-display$/, '');
+const ws = new WebSocket(scheme + '//' + location.host + base + '/ws/remote-display');
+const status = document.querySelector('#status');
+let paired = false, bound = window.parent === window;
+document.querySelector('#address').textContent = location.origin + base + '/remote-controller';
+ws.onopen = () => { if (window.parent !== window) window.parent.postMessage({source:'remote-controller', type:'display_ready'}, location.origin); };
+window.addEventListener('message', event => {
+  if (event.origin !== location.origin || event.source !== window.parent || !event.data || ws.readyState !== WebSocket.OPEN) return;
+  if (event.data.type === 'bind_remote') ws.send(JSON.stringify({type:'bind', key:event.data.key}));
+  else if (event.data.type === 'set_remote_game' && bound) ws.send(JSON.stringify({type:'set_game', game:event.data.game}));
+});
+ws.onmessage = async e => { const m = JSON.parse(e.data); if (window.parent !== window && ['direct_bound','bind_error','controller_connected','controller_disconnected','control','tilt','motion_status'].includes(m.type)) { window.parent.postMessage({source:'remote-controller', type:m.type, direction:m.data && m.data.direction, x:m.data && m.data.x, y:m.data && m.data.y, ready:m.data && m.data.ready}, location.origin); } if (m.type === 'pairing_code') { document.querySelector('#code').textContent = m.data.code; status.textContent = '휴대폰 연결을 기다리고 있어요.'; const url = location.origin + base + '/remote-controller#' + encodeURIComponent(m.data.code); try { const response = await fetch(base + '/remote-pair-qr', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({url})}); if (!response.ok) throw new Error('QR error'); const qr = document.querySelector('#qr'); const blob = await response.blob(); if (!paired && ws.readyState === WebSocket.OPEN) { qr.src = URL.createObjectURL(blob); qr.hidden = !bound; } } catch (_) { if (!paired) status.textContent = 'QR을 만들지 못했어요. 주소와 코드를 직접 입력해 주세요.'; } } else if (m.type === 'direct_bound') { bound = true; document.querySelector('#input-indicator').hidden = true; const qr = document.querySelector('#qr'); if (qr.src && !paired) qr.hidden = false; } else if (m.type === 'bind_error') { status.textContent = '참가자 연결에 실패했어요. 노트북 화면을 새로고침해 주세요.'; } else if (m.type === 'controller_connected') { paired = true; status.textContent = '휴대폰이 연결됐어요.'; document.querySelector('#code').textContent = '연결 완료'; document.querySelector('#qr').hidden = true; } else if (m.type === 'controller_disconnected') { status.textContent = '휴대폰 연결이 끊어졌어요. 새로고침해 다시 연결하세요.'; document.querySelector('#direction').textContent = '없음'; } else if (m.type === 'control') { document.querySelector('#direction').textContent = {up:'위',down:'아래',left:'왼쪽',right:'오른쪽',stop:'정지'}[m.data.direction] || '없음'; } else if (m.type === 'tilt') { document.querySelector('#direction').textContent = '기울기 조작 중'; } };
+ws.onclose = () => { if (window.parent !== window) window.parent.postMessage({source:'remote-controller', type:'controller_disconnected'}, location.origin); document.querySelector('#qr').hidden = true; status.textContent = '서버 연결이 끊겼어요. 새로고침해 주세요.'; };
+</script></body></html>

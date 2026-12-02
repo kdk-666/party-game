@@ -3,6 +3,7 @@ services:
     build: .
     environment:
       PARTY_TEST_MODE: ${PARTY_TEST_MODE:-0}
+      PARTY_REMOTE_EXPERIMENT: ${PARTY_REMOTE_EXPERIMENT:-0}
     expose:
       - "8000"
 

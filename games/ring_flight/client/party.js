@@ -1,16 +1,18 @@
 function setupRingFlight(ws, role, getName, guide) {
   const host = role === 'host';
+  const remote = !host && !!window.REMOTE_CONTROLLER_MODE;
   const panel = document.createElement('section');
   panel.style.cssText = 'position:fixed;inset:0;z-index:35;background:#0c1a26;color:#e0ffff;padding:1rem;overflow:auto;font:18px system-ui';
   panel.hidden = true;
   document.body.append(panel);
-  let frame, token, audio, course;
+  let frame, token, audio, course, remoteWarning;
 
   function stop() {
     token = null;
     frame?.contentWindow?.flightView?.dispose();
     frame?.remove();
     frame = null;
+    remoteWarning = null;
     audio?.stopAll();
     audio = null;
     panel.replaceChildren();
@@ -26,6 +28,13 @@ function setupRingFlight(ws, role, getName, guide) {
     frame.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;border:0';
     frame.src = '/game-assets/ring_flight/index.html';
     panel.append(frame);
+    if (remote) {
+      remoteWarning = document.createElement('p');
+      remoteWarning.textContent = '휴대폰 연결이 끊겼어요. 노트북을 새로고침하고 다시 연결해 주세요.';
+      remoteWarning.style.cssText = 'position:absolute;z-index:2;top:12%;left:50%;transform:translateX(-50%);max-width:calc(100% - 32px);padding:12px 18px;border:1px solid #e2b66f;border-radius:10px;background:#20282e;color:#fff;font:14px system-ui;text-align:center';
+      remoteWarning.hidden = true;
+      panel.append(remoteWarning);
+    }
     audio = PartyAudio('/game-assets/ring_flight/audio/', Object.fromEntries(
       ['engine','rail','wind'].map(name => [name,{file:name+'.wav',group:'effects',loop:true}])
     ));
@@ -34,8 +43,10 @@ function setupRingFlight(ws, role, getName, guide) {
   guide?.register('ring_flight', async () => {
     const view = frame?.contentWindow?.flightView;
     if (!view) return {ok:false,message:'조종석을 불러오는 중이거나 WebGL을 실행할 수 없어요. 잠시 뒤 다시 눌러 주세요.'};
+    if (remote && !window.remoteControllerConnected) return {ok:false,message:'먼저 휴대폰 컨트롤러를 연결해 주세요.'};
     audio.enable();
-    await view.prepare();
+    if (remote) view.prepareRemote();
+    else await view.prepare();
     return {ok:true};
   });
 
@@ -104,9 +115,11 @@ function setupRingFlight(ws, role, getName, guide) {
       else {
         const view=frame?.contentWindow?.flightView;
         const pilot=data.players[getName()];
+        if (remoteWarning && pilot) remoteWarning.hidden = window.remoteControllerConnected || pilot.finish != null;
         if (!view || !pilot) return;
+        if (remote) view.prepareRemote();
         const input=view.sync(pilot,audio,course);
-        if (!pilot.left && pilot.finish==null && ws.readyState===WebSocket.OPEN)
+        if (!remote && !pilot.left && pilot.finish==null && ws.readyState===WebSocket.OPEN)
           ws.send(JSON.stringify({type:'flight_input',data:{...input,token}}));
       }
     } else if (type==='flight_over') {

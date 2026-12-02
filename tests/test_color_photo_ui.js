@@ -5,9 +5,9 @@ const path = require('path');
 const vm = require('vm');
 const source = fs.readFileSync(path.join(__dirname, '..', 'games', 'color_hunt', 'client', 'colorhunt.js'), 'utf8');
 
-function createHarness(fileOnly = false, role = 'player') {
+function createHarness(fileOnly = false, role = 'player', mode = '') {
   let nodes = {}, now = 100000, imageCount = 0, shouldThrow = false;
-  const listeners = {}, sent = [], images = [], revoked = [], cameraStreams = [];
+  const listeners = {}, documentListeners = {}, sent = [], images = [], revoked = [], cameraStreams = [];
   function element(id) {
     let html = '';
     return {
@@ -28,7 +28,8 @@ function createHarness(fileOnly = false, role = 'player') {
   nodes['ch-screen'] = root;
   const document = {
     querySelector() { return {}; }, documentElement: { style: {} },
-    head: { appendChild() {} }, body: { appendChild() {} }, addEventListener() {},
+    head: { appendChild() {} }, body: { appendChild() {} }, visibilityState:'visible',
+    addEventListener(type, fn) { (documentListeners[type] || (documentListeners[type] = [])).push(fn); },
     getElementById(id) { return nodes[id] || null; },
     createElement(tag) {
       if (tag === 'canvas') return {
@@ -62,6 +63,7 @@ function createHarness(fileOnly = false, role = 'player') {
   };
   const context = {
     document, navigator, console, Math, JSON, Promise, Image: FakeImage, URL,
+    window: {COLOR_REMOTE_PHONE: mode === 'phone', REMOTE_CONTROLLER_MODE: mode === 'remote', remoteControllerConnected:true},
     Date: { now: () => now }, WebSocket: { OPEN: 1 },
     setInterval() { return 1; }, clearInterval() {},
   };
@@ -83,10 +85,33 @@ function createHarness(fileOnly = false, role = 'player') {
   }
   return { round, event, close, takePhoto, sent, images, revoked, cameraStreams,
     node: id => nodes[id] || null, advance: ms => { now += ms; },
+    hidePage() { document.visibilityState='hidden'; for (const fn of documentListeners.visibilitychange || []) fn(); },
     failSend: value => { shouldThrow = value; } };
 }
 
 async function main() {
+  // The remote laptop never opens a camera; the phone's capture is private and stops when hidden or switched.
+  {
+    const h=createHarness(false,'player','remote'); h.round(1);
+    assert(!h.node('ch-cam-btn')); assert(h.node('ch-screen').innerHTML.includes('휴대폰 카메라'));
+    h.event('ch_submitted',{names:['민지'],round_token:'token-1'});
+    assert(h.node('ch-area').innerHTML.includes('제출 완료')); assert.strictEqual(h.cameraStreams.length,0);
+  }
+  {
+    const h=createHarness(false,'player','phone'); h.round(1); await h.node('ch-cam-btn').onclick();
+    assert.strictEqual(h.cameraStreams[0].track.stops,0); h.hidePage();
+    assert.strictEqual(h.cameraStreams[0].track.stops,1); assert(h.node('ch-cam-btn'));
+    await h.node('ch-cam-btn').onclick(); h.event('round_start');
+    assert.strictEqual(h.cameraStreams[1].track.stops,1);
+  }
+  // A fresh server clock may shorten but never lengthen the phone's deadline.
+  {
+    const h=createHarness(false,'player','phone'); h.round(1); h.advance(2000);
+    h.event('ch_clock',{round_token:'token-1',seconds:3});
+    h.event('ch_clock',{round_token:'token-1',seconds:20});
+    h.advance(3000); await h.node('ch-cam-btn').onclick();
+    assert.strictEqual(h.cameraStreams.length,0);
+  }
   // 정상 제출은 라운드 토큰을 보내고, 서버 확인을 받은 뒤 완료를 표시한다.
   {
     const h = createHarness();

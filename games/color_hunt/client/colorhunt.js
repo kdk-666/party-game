@@ -4,6 +4,7 @@ function setupColorHuntUI(ws, role, getName) {
 // 컬러헌트 화면. 호스트(노트북)와 플레이어(폰)가 같은 파일을 쓴다.
 // 사용법: setupColorHunt(ws, "host" 또는 "player", () => 내 닉네임)
 function setupColorHunt(ws, role, getName) {
+  const remotePlayer = role === 'player' && typeof window !== 'undefined' && !!window.REMOTE_CONTROLLER_MODE;
   // 밝은 모드 고정 (CSS와 이중으로 선언해서 브라우저별 강제 다크모드를 막는다)
   if (!document.querySelector('meta[name="color-scheme"]')) {
     const meta = document.createElement("meta");
@@ -19,9 +20,10 @@ function setupColorHunt(ws, role, getName) {
     root.hidden = true;
     document.body.appendChild(root);
   }
+  if (remotePlayer) root.className = 'ch-screen ch-remote';
   const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
   const rgbCss = (c) => c ? "rgb(" + c[0] + "," + c[1] + "," + c[2] + ")" : "#eee";
-  let timerId = null, deadline = 0, submitted = false, photoData = null, round = null;
+  let timerId = null, deadline = 0, submitted = false, photoData = null, round = null, lastPhoneConnected = null;
   let pendingToken = null;
 
   // 색은 CSS 배경이 아니라 <canvas>(그림)로 그린다. 브라우저의 강제 다크모드는 그림의 색은 바꾸지 않는다.
@@ -51,7 +53,12 @@ function setupColorHunt(ws, role, getName) {
       const remaining = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
       const el = document.getElementById("ch-time");
       if (el) el.textContent = remaining;
+      if (remotePlayer && !submitted && remaining > 0 && lastPhoneConnected !== !!window.remoteControllerConnected) {
+        lastPhoneConnected = !!window.remoteControllerConnected;
+        setMsg(lastPhoneConnected ? '휴대폰에서 촬영을 기다리고 있어요.' : '휴대폰 연결이 끊겼어요. 연결을 확인해 주세요.');
+      }
       if (remaining === 0) {
+        if (remotePlayer && !submitted) setMsg('촬영 시간이 끝났어요.');
         stopCamera();
         clearInterval(timerId);
         timerId = null;
@@ -189,13 +196,16 @@ function setupColorHunt(ws, role, getName) {
 
   function showRound(d) {
     stopCamera();
-    round = d; submitted = false; pendingToken = null; photoData = null;
+    round = d; submitted = false; pendingToken = null; photoData = null; lastPhoneConnected = null;
     root.hidden = false;
     const head = '<p class="ch-note">컬러헌트 ' + d.index + ' / ' + d.total + ' · 남은 시간 <b id="ch-time"></b>초</p>' +
       '<p class="ch-big">' + esc(d.color_name) + ' 색을 찾아라!</p>' +
       '<canvas class="ch-swatch" data-color="' + d.hex + '"></canvas>';
     if (role === "host") {
       root.innerHTML = head + '<p class="ch-note">폰으로 이 색과 비슷한 물건을 찍어요</p><div id="ch-who"></div>';
+    } else if (remotePlayer) {
+      root.innerHTML = head + '<div id="ch-area"><p class="ch-note">휴대폰 카메라로 물건을 찍어 보내세요.</p></div>' +
+        '<p id="ch-msg" class="ch-note" role="status">휴대폰에서 촬영을 기다리고 있어요.</p>';
     } else {
       root.innerHTML = head +
         '<div id="ch-area"><button id="ch-cam-btn" class="ch-btn">📷 카메라 켜기</button></div>' +
@@ -272,7 +282,18 @@ function setupColorHunt(ws, role, getName) {
   if (role === "player") {
     let hiddenAt = null;
     document.addEventListener("visibilitychange", () => {
-      if (document.visibilityState === "hidden") hiddenAt = Date.now();
+      if (document.visibilityState === "hidden") {
+        hiddenAt = Date.now();
+        if (typeof window !== 'undefined' && window.COLOR_REMOTE_PHONE && stream) {
+          stopCamera();
+          const area = document.getElementById('ch-area'), token = round && round.round_token;
+          if (isCurrentRound(token, area)) {
+            area.innerHTML = '<button id="ch-cam-btn" class="ch-btn">📷 카메라 다시 켜기</button>';
+            document.getElementById('ch-cam-btn').onclick = startCapture;
+            setMsg('화면이 가려져 카메라를 껐어요. 다시 켜 주세요.');
+          }
+        }
+      }
     });
     ws.addEventListener("close", (e) => {
       stopCamera();
@@ -293,16 +314,29 @@ function setupColorHunt(ws, role, getName) {
   ws.addEventListener("message", (event) => {
     const msg = JSON.parse(event.data), d = msg.data || {};
     if (msg.type === "ch_round") showRound(d);
+    else if (msg.type === 'ch_clock' && round && d.round_token === round.round_token && Number.isFinite(d.seconds)) {
+      // A poll carries a fresh server deadline; never lengthen a running timer.
+      deadline = Math.min(deadline, Date.now() + Math.max(0, d.seconds) * 1000);
+    }
     else if (msg.type === "ch_submitted" && round && d.round_token === round.round_token) {
       if (role === "host") {
         const who = document.getElementById("ch-who");
         if (who) who.textContent = "제출: " + d.names.join(", ");
+      } else if (remotePlayer && d.names.includes(getName())) {
+        submitted = true;
+        const area = document.getElementById('ch-area');
+        if (area) area.innerHTML = '<p class="ch-big">제출 완료 ✓</p>';
+        setMsg('다른 사람을 기다리고 있어요');
       } else if (pendingToken === d.round_token && d.names.includes(getName())) {
         pendingToken = null;
         const area = document.getElementById("ch-area");
         if (area) area.innerHTML = '<p class="ch-big">제출 완료 ✓</p>';
         setMsg("다른 사람을 기다리고 있어요");
       }
+    } else if (remotePlayer && msg.type === 'ch_photo_error' && round && d.name === getName() && d.round_token === round.round_token) {
+      setMsg('사진을 읽지 못했어요. 휴대폰에서 다시 찍어 주세요.');
+    } else if (remotePlayer && msg.type === 'ch_photo_rejected' && round && d.name === getName() && d.round_token === round.round_token) {
+      setMsg('시간이 지나 사진을 제출하지 못했어요.');
     } else if (msg.type === "ch_photo_error" && role === "player" && d.name === getName() &&
                round && d.round_token === round.round_token && pendingToken === d.round_token) {
       submitted = false; pendingToken = null; photoData = null;

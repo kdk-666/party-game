@@ -1,0 +1,420 @@
+"""Experimental pairing and input preview, independent of the game lobby."""
+import asyncio
+from dataclasses import dataclass
+from io import BytesIO
+import math
+import secrets
+import time
+from pathlib import Path
+from urllib.parse import urlsplit
+
+import qrcode
+from fastapi import APIRouter, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi.responses import FileResponse, Response, JSONResponse
+
+from server.pairing import PairingCodes
+
+
+@dataclass(eq=False)
+class DisplaySession:
+    socket: WebSocket
+    active: bool = True
+    controller: WebSocket | None = None
+    owner: WebSocket | None = None
+    input_handler: object = None
+    jump_handler: object = None
+    shoot_handler: object = None
+    motion_handler: object = None
+    photo_handler: object = None
+    owner_name: str | None = None
+    game: str | None = None
+    last_input: float | None = None
+    motion_ready: bool = False
+    motion_last_status: float | None = None
+    color_delivery_ready: bool = False
+    color_forced: bool = False
+    last_color_token: str | None = None
+    color_poll_token: str | None = None
+
+
+router = APIRouter()
+codes = PairingCodes()
+binding_keys = {}
+sessions = set()
+color_round = None
+color_round_deadline = None
+color_run_id = 0
+COLOR_EVENTS = {'ch_round', 'ch_submitted', 'ch_photo_error', 'ch_photo_rejected', 'ch_round_result', 'ch_over', 'round_result', 'game_cancelled', 'match_cancelled', 'match_error'}
+
+
+async def send_color_event(session, event, run_id=None, round_token=None):
+    if (not session.active or not session.color_delivery_ready or session.controller is None
+            or session.game != 'color_hunt' or session.photo_handler is None or session.owner_name is None):
+        return
+    if event.get('type') == 'ch_round':
+        token = event.get('data', {}).get('round_token')
+        if token == session.last_color_token:
+            return
+        session.last_color_token = token
+    try:
+        await session.controller.send_json({'type':'color_event', 'data':event, 'run':color_run_id if run_id is None else run_id, 'round_token':round_token})
+    except (RuntimeError, WebSocketDisconnect):
+        pass
+
+
+async def send_current_color_round(session):
+    if color_round is None or color_round_deadline is None:
+        return
+    remaining = max(0.0, color_round_deadline - time.monotonic())
+    if remaining <= 0:
+        return
+    event = {'type':'ch_round', 'data':{**color_round['data'], 'seconds':remaining}}
+    await send_color_event(session, event)
+
+
+async def announce_current_game(session):
+    # Serialize game-mode changes with pairing and catch any change that arrived
+    # while the previous mode was being sent to the phone.
+    if not session.color_delivery_ready or session.controller is None:
+        return
+    session.color_delivery_ready = False
+    try:
+        while session.active and session.controller is not None and session.game is not None:
+            game = session.game
+            data = {'game': game}
+            if game == 'color_hunt' and session.owner_name is not None:
+                data['name'] = session.owner_name
+            await session.controller.send_json({'type':'game_mode', 'data':data})
+            if session.game == game:
+                break
+        session.color_delivery_ready = True
+        if session.game == 'color_hunt':
+            await send_current_color_round(session)
+    except (RuntimeError, WebSocketDisconnect):
+        pass
+
+
+async def prepare_color_mode(game_id, owners):
+    global color_round, color_round_deadline, color_run_id
+    if game_id == 'color_hunt':
+        color_round = color_round_deadline = None
+        color_run_id += 1
+    targets = [s for s in list(sessions) if s.active and s.owner in owners and s.owner is not None]
+    async def prepare(session):
+        if game_id != 'color_hunt':
+            session.color_forced = False
+            if session.game == 'color_hunt':
+                session.game = None  # Prevent a late color poll from reopening the previous game.
+            return
+        session.color_forced = True
+        if session.game == 'color_hunt':
+            return
+        session.game = 'color_hunt'
+        session.last_color_token = None
+        was_ready = session.motion_ready
+        session.motion_ready = False
+        session.motion_last_status = None
+        if was_ready:
+            await asyncio.gather(announce_current_game(session), notify_motion_ready(session, False))
+        else:
+            await announce_current_game(session)
+    await asyncio.gather(*(prepare(s) for s in targets))
+
+
+async def broadcast_color_event(event, deadline=None):
+    global color_round, color_round_deadline, color_run_id
+    kind = event.get('type')
+    if kind not in COLOR_EVENTS:
+        return
+    old_token = color_round['data'].get('round_token') if color_round else None
+    if kind == 'ch_round':
+        if color_run_id == 0:
+            color_run_id = 1
+        color_round = {'type':'ch_round', 'data':dict(event['data'])}
+        color_round_deadline = deadline if deadline is not None else time.monotonic() + event['data']['seconds']
+    elif kind in {'ch_round_result', 'ch_over', 'round_result', 'game_cancelled', 'match_cancelled', 'match_error'}:
+        color_round = None
+        color_round_deadline = None
+    targets = [s for s in list(sessions) if s.game == 'color_hunt']
+    if kind == 'ch_round':
+        await asyncio.gather(*(send_current_color_round(s) for s in targets))
+    else:
+        run_id = color_run_id
+        await asyncio.gather(*(send_color_event(s, event, run_id, old_token) for s in targets))
+
+
+def issue_binding(owner, handler, jump_handler=None, motion_handler=None, photo_handler=None, owner_name=None, shoot_handler=None):
+    now = time.monotonic()
+    for key, entry in list(binding_keys.items()):
+        if entry[0] is owner or entry[6] <= now:
+            del binding_keys[key]
+    key = secrets.token_urlsafe(32)
+    binding_keys[key] = (owner, handler, jump_handler, motion_handler, photo_handler, owner_name, now + 120, shoot_handler)
+    return key
+
+
+def remote_motion_ready(owner):
+    # A report is valid only for this owner's connected red-light controller,
+    # and only while its periodic real-sensor status is fresh.
+    return any(s.active and s.owner is owner and s.controller is not None
+               and s.game == 'red_light' and s.motion_ready and s.motion_last_status is not None
+               and time.monotonic() - s.motion_last_status <= 5 for s in sessions)
+
+
+async def notify_motion_ready(session, ready):
+    sender = getattr(session.owner, 'send_json', None)
+    if sender is not None:
+        try:
+            await sender({'type':'remote_motion_update', 'data':{'ready':ready, 'game':'red_light'}})
+        except (RuntimeError, WebSocketDisconnect):
+            pass
+
+
+async def remove_owner(owner):
+    for key, entry in list(binding_keys.items()):
+        if entry[0] is owner:
+            del binding_keys[key]
+    for session in list(sessions):
+        if session.owner is owner:
+            session.input_handler = None
+            session.jump_handler = None
+            session.shoot_handler = None
+            session.motion_handler = None
+            session.photo_handler = None
+            session.color_poll_token = None
+            session.owner_name = None
+            session.owner = None
+            if session.controller is not None:
+                try:
+                    await session.controller.close(code=1000, reason='player disconnected')
+                except (RuntimeError, WebSocketDisconnect):
+                    pass
+
+
+async def input_watchdog(session):
+    while session.active and session.controller is not None:
+        await asyncio.sleep(0.2)
+        if session.input_handler and session.last_input is not None and time.monotonic() - session.last_input > 1:
+            session.last_input = None
+            await session.input_handler(0, 0)
+        if session.motion_ready and session.motion_last_status is not None and time.monotonic() - session.motion_last_status > 5:
+            session.motion_ready = False
+            session.motion_last_status = None
+            await notify_motion_ready(session, False)
+WEB = Path(__file__).resolve().parent.parent / 'web'
+
+
+@router.get('/remote-display')
+def display_page():
+    return FileResponse(WEB / 'remote-display.html')
+
+
+@router.get('/remote-controller')
+def controller_page():
+    return FileResponse(WEB / 'remote-controller.html')
+
+
+@router.post('/remote-pair-qr')
+def pair_qr(body: dict):
+    # The pairing URL is in the POST body, not in an access-loggable query string.
+    url = body.get('url')
+    if not isinstance(url, str) or len(url) > 2048:
+        raise HTTPException(status_code=400, detail='Invalid URL')
+    try:
+        parsed = urlsplit(url)
+    except ValueError:
+        raise HTTPException(status_code=400, detail='Invalid URL')
+    if parsed.scheme not in ('http', 'https') or not parsed.netloc:
+        raise HTTPException(status_code=400, detail='Invalid URL')
+    image = qrcode.make(url)
+    data = BytesIO()
+    image.save(data, format='PNG')
+    return Response(data.getvalue(), media_type='image/png', headers={'Cache-Control': 'no-store'})
+
+
+@router.post('/remote-color-state')
+async def remote_color_state(body: dict):
+    # The per-pair secret is sent in the POST body, not in the URL.
+    token = body.get('token')
+    if (not isinstance(token, str) or len(token) != 43 or not token.isascii()
+            or any(c not in 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-' for c in token)):
+        raise HTTPException(status_code=401, detail='Invalid session')
+    session = next((s for s in list(sessions) if s.active and s.controller is not None
+                    and s.color_poll_token is not None and secrets.compare_digest(s.color_poll_token, token)), None)
+    if session is None:
+        raise HTTPException(status_code=401, detail='Invalid session')
+    data = {'game': None}
+    if session.game == 'color_hunt' and session.owner is not None and session.photo_handler is not None:
+        data = {'game':'color_hunt', 'name':session.owner_name, 'run':color_run_id, 'event':None}
+        if color_round is not None and color_round_deadline is not None:
+            remaining = max(0.0, color_round_deadline - time.monotonic())
+            if remaining > 0:
+                data['event'] = {'type':'ch_round', 'data':{**color_round['data'], 'seconds':remaining}}
+    return JSONResponse(data, headers={'Cache-Control':'no-store'})
+
+
+@router.websocket('/ws/remote-display')
+async def remote_display(ws: WebSocket):
+    await ws.accept()
+    session = DisplaySession(ws)
+    sessions.add(session)
+    try:
+        await ws.send_json({'type': 'pairing_code', 'data': {'code': codes.issue(session), 'expires_in': codes.ttl}})
+        while True:
+            message = await ws.receive_json()
+            if isinstance(message, dict) and message.get('type') == 'bind' and session.owner is None:
+                key = message.get('key')
+                entry = binding_keys.pop(key, None) if isinstance(key, str) else None
+                if entry is not None and time.monotonic() < entry[6]:
+                    (session.owner, session.input_handler, session.jump_handler,
+                     session.motion_handler, session.photo_handler, session.owner_name) = entry[:6]
+                    session.shoot_handler = entry[7]
+                    await ws.send_json({'type': 'direct_bound', 'data': {}})
+                else:
+                    await ws.send_json({'type': 'bind_error', 'data': {}})
+            elif isinstance(message, dict) and message.get('type') == 'set_game' and session.owner is not None:
+                game = message.get('game')
+                if isinstance(game, str) and len(game) <= 80:
+                    if session.color_forced and game != 'color_hunt':
+                        continue  # A delayed iframe message must not undo the server's current mode.
+                    if session.color_forced and game == session.game:
+                        continue
+                    if session.game != game:
+                        session.last_color_token = None
+                        was_ready = session.motion_ready
+                        session.motion_ready = False
+                        session.motion_last_status = None
+                        if was_ready:
+                            await notify_motion_ready(session, False)
+                    session.game = game
+                    await announce_current_game(session)
+    except WebSocketDisconnect:
+        pass
+    finally:
+        session.active = False
+        codes.invalidate(session)
+        sessions.discard(session)
+        if session.input_handler:
+            await session.input_handler(0, 0)
+        if session.motion_handler:
+            await session.motion_handler(0)
+        if session.controller is not None:
+            try:
+                await session.controller.close(code=1000, reason='display disconnected')
+            except (RuntimeError, WebSocketDisconnect):
+                pass
+
+
+@router.websocket('/ws/remote-controller')
+async def remote_controller(ws: WebSocket):
+    await ws.accept()
+    session = None
+    watchdog = None
+    try:
+        message = await ws.receive_json()
+        if not isinstance(message, dict) or message.get('type') != 'pair':
+            await ws.send_json({'type': 'pair_error', 'data': {'message': '잘못된 연결 요청입니다.'}})
+            await ws.close(code=1008)
+            return
+        session = codes.consume(message.get('code'))
+        if session is None or not session.active or session.controller is not None:
+            session = None
+            await ws.send_json({'type': 'pair_error', 'data': {'message': '연결 코드가 유효하지 않거나 만료됐어요.'}})
+            await ws.close(code=1008)
+            return
+        session.controller = ws
+        session.color_poll_token = secrets.token_urlsafe(32)
+        session.color_delivery_ready = False
+        session.last_color_token = None
+        watchdog = asyncio.create_task(input_watchdog(session))
+        await session.socket.send_json({'type': 'controller_connected', 'data': {}})
+        await ws.send_json({'type': 'pair_ok', 'data': {'color_poll_token': session.color_poll_token}})
+        # A game change during pairing is sent after pair_ok, before game events.
+        while session.game is not None:
+            current_game = session.game
+            data = {'game': current_game}
+            if current_game == 'color_hunt' and session.owner_name is not None:
+                data['name'] = session.owner_name
+            await ws.send_json({'type': 'game_mode', 'data': data})
+            if session.game == current_game:
+                break
+        session.color_delivery_ready = True
+        if session.game == 'color_hunt':
+            await send_current_color_round(session)
+        while True:
+            message = await ws.receive_json()
+            if (isinstance(message, dict) and message.get('type') == 'control'
+                    and message.get('direction') in ('up', 'down', 'left', 'right', 'stop')):
+                direction = message['direction']
+                session.last_input = time.monotonic() if direction != 'stop' else None
+                if session.input_handler:
+                    x, y = {'up': (0, -1), 'down': (0, 1), 'left': (-1, 0), 'right': (1, 0), 'stop': (0, 0)}[direction]
+                    await session.input_handler(x, y)
+                else:
+                    await session.socket.send_json({'type': 'control', 'data': {'direction': direction}})
+            elif isinstance(message, dict) and message.get('type') == 'jump':
+                if session.jump_handler:
+                    await session.jump_handler()
+            elif (isinstance(message, dict) and message.get('type') == 'fs_fire'
+                  and session.game == 'finger_shoot' and session.active and session.shoot_handler):
+                await session.shoot_handler()
+            elif isinstance(message, dict) and message.get('type') == 'photo' and session.game == 'color_hunt' and session.photo_handler:
+                data = message.get('data')
+                image = data.get('image') if isinstance(data, dict) else None
+                token = data.get('round_token') if isinstance(data, dict) else None
+                if isinstance(image, str) and len(image) <= 670000 and isinstance(token, str) and 0 < len(token) <= 128:
+                    await session.photo_handler({'image': image, 'round_token': token})
+                elif isinstance(token, str) and 0 < len(token) <= 128:
+                    await ws.send_json({'type':'color_event', 'data':{'type':'ch_photo_error', 'data':{'name':session.owner_name, 'round_token':token}}, 'run':color_run_id, 'round_token':token})
+            elif isinstance(message, dict) and message.get('type') == 'motion':
+                value = message.get('value')
+                if (type(value) in (int, float) and value >= 0
+                        and (type(value) is int or math.isfinite(value)) and session.motion_handler):
+                    await session.motion_handler(min(value, 100.0))
+            elif isinstance(message, dict) and message.get('type') == 'motion_status':
+                ready = message.get('ready')
+                if type(ready) is bool and session.game == 'red_light' and session.active:
+                    changed = session.motion_ready != ready
+                    session.motion_ready = ready
+                    session.motion_last_status = time.monotonic() if ready else None
+                    if changed:
+                        await notify_motion_ready(session, ready)
+                    try:
+                        await session.socket.send_json({'type': 'motion_status', 'data': {'ready': ready}})
+                    except (RuntimeError, WebSocketDisconnect):
+                        pass
+            elif isinstance(message, dict) and message.get('type') in ('tilt', 'move'):
+                x, y = message.get('x'), message.get('y')
+                if (type(x) in (int, float) and type(y) in (int, float)
+                        and -1 <= x <= 1 and -1 <= y <= 1
+                        and math.isfinite(x) and math.isfinite(y)):
+                    session.last_input = time.monotonic()
+                    if session.input_handler:
+                        await session.input_handler(x, y)
+                    else:
+                        await session.socket.send_json({'type': message['type'], 'data': {'x': x, 'y': y}})
+    except WebSocketDisconnect:
+        pass
+    finally:
+        if watchdog is not None:
+            watchdog.cancel()
+        if session is not None and session.controller is ws:
+            if session.input_handler:
+                await session.input_handler(0, 0)
+            if session.motion_handler:
+                await session.motion_handler(0)
+            session.last_input = None
+            was_ready = session.motion_ready
+            session.motion_ready = False
+            session.motion_last_status = None
+            session.controller = None
+            session.color_poll_token = None
+            session.color_delivery_ready = False
+            session.last_color_token = None
+            if session.active:
+                try:
+                    await session.socket.send_json({'type': 'controller_disconnected', 'data': {}})
+                except (RuntimeError, WebSocketDisconnect):
+                    pass
+            if was_ready:
+                await notify_motion_ready(session, False)

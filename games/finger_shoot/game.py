@@ -9,6 +9,7 @@
 import asyncio
 import math
 import random
+import time
 
 RANK_POINTS = [1000, 700, 500, 300]
 TIME_LIMIT = 45.0        # 경기 시간(초)
@@ -57,6 +58,7 @@ class FingerShoot:
         self.misses = {n: 0 for n in self.names}      # 아무것도 못 맞힌 발사 횟수 (동점일 때 적은 사람이 위)
         self.reached_at = {}                      # 가장 최근에 맞힌 시각 (동점이면 먼저 도달한 사람이 위)
         self.aims = {n: 90.0 for n in self.names}
+        self.aim_updated_at = {}  # Monotonic timestamps for the optional paired-phone trigger.
         self.last_shot = {n: -99.0 for n in self.names}
         self.targets = []
         self.events = []
@@ -219,6 +221,7 @@ class FingerShoot:
             return
         if kind == "fs_aim":
             self.aims[name] = clamp_angle(angle)
+            self.aim_updated_at[name] = time.monotonic()
         elif kind == "fs_shoot":
             self.shoot(name, angle)
 

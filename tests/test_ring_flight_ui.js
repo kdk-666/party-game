@@ -62,3 +62,33 @@ async function landscapeInput() {
   controls.stop();assert.equal(events.deviceorientation,undefined);
 }
 landscapeInput().catch(error=>{console.error(error);process.exitCode=1});
+
+// A remote laptop displays snapshots but must never send its own controls.
+async function remoteFlight() {
+  const listeners={},sent=[]; let ready,frame,warning,prepared=0,synced=0;
+  const view={prepareRemote(){prepared++},sync(){synced++;return {turn:1,climb:1}},dispose(){}};
+  const document={body:{append(){}},createElement(tag){
+    const e={style:{},append(){},remove(){},replaceChildren(){}};
+    if(tag==='iframe'){e.contentWindow={flightView:view};frame=e;}
+    if(tag==='p') warning=e;
+    return e;
+  }};
+  const ws={readyState:1,send(raw){sent.push(JSON.parse(raw))},addEventListener(k,f){(listeners[k]??=[]).push(f)}};
+  const ctx={document,console,WebSocket:{OPEN:1},REMOTE_CONTROLLER_MODE:true,remoteControllerConnected:false,addEventListener(){},
+    PartyAudio(){return {enable(){},stopAll(){}}}};
+  ctx.window=ctx;vm.createContext(ctx);
+  vm.runInContext(read('games/ring_flight/client/party.js'),ctx);
+  ctx.setupRingFlight(ws,'player',()=> 'p',{register(k,f){ready=f}});
+  const send=(type,data={})=>listeners.message.forEach(fn=>fn({data:JSON.stringify({type,data})}));
+  send('round_start',{game_id:'ring_flight',game_data:{rings:[]}});
+  assert.ok(frame);assert.equal((await ready()).ok,false);
+  ctx.remoteControllerConnected=true;
+  assert.equal((await ready()).ok,true);
+  send('flight_start',{token:'test'});
+  send('flight_state',{players:{p:{hits:0,s:0,finish:null,left:false}}});
+  assert.ok(prepared>=1);assert.equal(synced,1);assert.equal(sent.length,0);assert.equal(warning.hidden,true);
+  ctx.remoteControllerConnected=false;
+  send('flight_state',{players:{p:{hits:0,s:1,finish:null,left:false}}});
+  assert.equal(warning.hidden,false);assert.equal(sent.length,0);
+}
+remoteFlight().catch(error=>{console.error(error);process.exitCode=1});

@@ -53,7 +53,7 @@
 <script src="/static/game-router.js"></script>
 <script src="/static/scoreboard.js"></script>
 <script>
-const ws = new WebSocket("wss://" + location.host + "/ws/player");
+const ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws/player");
 const bg = document.getElementById("bg");
 const msgEl = document.getElementById("msg");
 let last = 0, myName = "";
@@ -99,7 +99,7 @@ ws.onmessage = (e) => {
     document.getElementById("waiting-name").textContent = myName;
     document.getElementById("player-waiting").hidden = false;
     msgEl.textContent = "";
-    startSensor();
+    if (!window.REMOTE_CONTROLLER_MODE) startSensor();
   } else if (msg.type === "join_error") {
     msgEl.textContent = d.message;
   }
@@ -108,7 +108,7 @@ ws.onmessage = (e) => {
 document.getElementById("btn").onclick = async () => {
   const name = document.getElementById("name").value.trim();
   if (!name) return;
-  if (typeof DeviceMotionEvent !== "undefined" &&
+  if (!window.REMOTE_CONTROLLER_MODE && typeof DeviceMotionEvent !== "undefined" &&
       typeof DeviceMotionEvent.requestPermission === "function") {
     const r = await DeviceMotionEvent.requestPermission();
     if (r !== "granted") { msgEl.textContent = "센서 권한이 거부됐어요"; return; }

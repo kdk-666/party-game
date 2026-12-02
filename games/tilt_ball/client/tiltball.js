@@ -10,7 +10,14 @@ function tbTilt(beta, gamma, b0, g0, range, dead) {
   const f = (d) => Math.abs(d) < dead ? 0 : tbClamp((d - Math.sign(d) * dead) / (range - dead), -1, 1);
   return {x: f(tbWrap(gamma - g0)), y: f(tbWrap(beta - b0))};
 }
-if (typeof module !== "undefined") module.exports = {tbTilt, tbWrap};
+// 원격 참가자의 노트북 화면에서는 같은 넓이에 더 많은 칸을 보여 준다.
+function tbViewCells(remoteControllerMode) { return remoteControllerMode ? 14 : 7; }
+function tbCameraOffset(viewSize, mapCells, cellSize, playerPos, anchor) {
+  const mapSize = mapCells * cellSize;
+  if (mapSize <= viewSize) return (viewSize - mapSize) / 2;
+  return Math.min(0, Math.max(viewSize - mapSize, viewSize * anchor - playerPos * cellSize));
+}
+if (typeof module !== "undefined") module.exports = {tbTilt, tbWrap, tbViewCells, tbCameraOffset};
 
 function setupTiltBall(ws, role, getName, preparationGuide) {
   let root = document.getElementById("tb-screen");
@@ -20,7 +27,7 @@ function setupTiltBall(ws, role, getName, preparationGuide) {
     document.body.appendChild(root);
   }
   const COLORS = ["#ef4444", "#3b82f6", "#10b981", "#f59e0b"];
-  const VIEW_CELLS = 7;                 // 폰: 화면 가로에 보이는 칸 수 (작을수록 크게)
+  const VIEW_CELLS = tbViewCells(!!window.REMOTE_CONTROLLER_MODE); // 화면 가로에 보이는 칸 수
   const isHost = role === "host";
 
   root.innerHTML =
@@ -108,6 +115,11 @@ function setupTiltBall(ws, role, getName, preparationGuide) {
   document.addEventListener("visibilitychange", () => { if (sensing && document.visibilityState === "visible") requestWake(); });
 
   async function prepareSensor() {
+    if (window.REMOTE_CONTROLLER_MODE) {
+      if (!window.remoteControllerConnected) return {ok: false, message: '먼저 휴대폰 컨트롤러를 연결해 주세요.'};
+      sensorReady = true;
+      return {ok: true};
+    }
     const epoch = sensorEpoch;
     if (sensorBusy) return {ok: false, message: "센서를 확인하고 있어요. 잠시 기다려 주세요."};
     sensorBusy = true;
@@ -175,7 +187,7 @@ function setupTiltBall(ws, role, getName, preparationGuide) {
   }
   function startSending() {
     clearInterval(tiltTimer);
-    if (isHost) return;                                           // 노트북은 센서를 안 쓰니 아무것도 보내지 않는다
+    if (isHost || window.REMOTE_CONTROLLER_MODE) return;           // 원격 모드는 연결된 휴대폰 입력만 사용한다
     tiltTimer = setInterval(() => {
       if (phase !== "race") return;
       const t = currentTilt();
@@ -192,7 +204,7 @@ function setupTiltBall(ws, role, getName, preparationGuide) {
     parts = []; trail = {}; fallAt = {}; prevPos = {}; spin = {}; texKey = ""; hostCache = null;
     if (d.unified_preparation) {
       card.hidden = true;
-      sensorButton.hidden = isHost || sensorReady;
+      sensorButton.hidden = isHost || sensorReady || !!window.REMOTE_CONTROLLER_MODE;
       sensorButton.disabled = sensorBusy;
       sensorButton.textContent = "센서 켜기";
       return;
@@ -221,7 +233,7 @@ function setupTiltBall(ws, role, getName, preparationGuide) {
       '<p class="tb-small">' + ready.length + ' / ' + total + '</p>';
   }
   function onState(d) {
-    if (phase !== "race") { phase = "race"; card.hidden = true; countEl.hidden = true; hud.hidden = false; startSending(); if (!isHost) { recal.hidden = !sensorReady; resetRecal(); } }
+    if (phase !== "race") { phase = "race"; card.hidden = true; countEl.hidden = true; hud.hidden = false; startSending(); if (!isHost) { recal.hidden = !!window.REMOTE_CONTROLLER_MODE || !sensorReady; resetRecal(); } }
     const prevSnap = snap;
     snap = d.players; recvAt = performance.now();
     fxFromState(prevSnap);
@@ -555,7 +567,12 @@ function setupTiltBall(ws, role, getName, preparationGuide) {
       let mx, my;
       if (pos[getName()]) { mx = pos[getName()].x; my = pos[getName()].y; }
       else { const sr = rows.findIndex((r) => r.includes("S")); mx = rows[sr].indexOf("S") + 0.5; my = sr + 0.5; }
-      ox = cv.width / 2 - mx * s; oy = cv.height * 0.45 - my * s;
+      if (window.REMOTE_CONTROLLER_MODE) {
+        ox = tbCameraOffset(cv.width, mw, s, mx, 0.5);
+        oy = tbCameraOffset(cv.height, mh, s, my, 0.45);
+      } else {
+        ox = cv.width / 2 - mx * s; oy = cv.height * 0.45 - my * s;
+      }
     }
     const X = (c) => ox + c * s, Y = (r) => oy + r * s;
     // 폰은 보이는 부분만 큰 그림에서 잘라서 그린다
