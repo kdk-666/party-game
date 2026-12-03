@@ -28,10 +28,12 @@ class DisplaySession:
     photo_handler: object = None
     owner_name: str | None = None
     game: str | None = None
+    server_game: str | None = None
     last_input: float | None = None
     motion_ready: bool = False
     motion_last_status: float | None = None
     color_delivery_ready: bool = False
+    phase_ready: bool = False
     color_forced: bool = False
     last_color_token: str | None = None
     color_poll_token: str | None = None
@@ -44,6 +46,7 @@ sessions = set()
 color_round = None
 color_round_deadline = None
 color_run_id = 0
+controller_phase = {'phase':'waiting', 'game':None, 'seq':0}
 COLOR_EVENTS = {'ch_round', 'ch_submitted', 'ch_photo_error', 'ch_photo_rejected', 'ch_round_result', 'ch_over', 'round_result', 'game_cancelled', 'match_cancelled', 'match_error'}
 
 
@@ -101,15 +104,11 @@ async def prepare_color_mode(game_id, owners):
         color_run_id += 1
     targets = [s for s in list(sessions) if s.active and s.owner in owners and s.owner is not None]
     async def prepare(session):
-        if game_id != 'color_hunt':
-            session.color_forced = False
-            if session.game == 'color_hunt':
-                session.game = None  # Prevent a late color poll from reopening the previous game.
+        session.server_game = game_id
+        session.color_forced = game_id == 'color_hunt'
+        if session.game == game_id:
             return
-        session.color_forced = True
-        if session.game == 'color_hunt':
-            return
-        session.game = 'color_hunt'
+        session.game = game_id
         session.last_color_token = None
         was_ready = session.motion_ready
         session.motion_ready = False
@@ -141,6 +140,43 @@ async def broadcast_color_event(event, deadline=None):
     else:
         run_id = color_run_id
         await asyncio.gather(*(send_color_event(s, event, run_id, old_token) for s in targets))
+
+
+async def broadcast_controller_phase(event, owners):
+    global controller_phase
+    kind = event.get('type')
+    data = event.get('data') or {}
+    old = controller_phase
+    game = old['game']
+    if kind == 'round_start':
+        phase, game = 'prepare', data.get('game_id')
+    elif kind == 'countdown':
+        phase = 'starting'
+    elif kind in {'tb_state', 'me_state', 'flight_state', 'fs_state', 'ch_round'} or (kind == 'state' and game == 'red_light'):
+        if old['phase'] not in {'prepare', 'starting'}:
+            return
+        phase = 'playing'
+    elif kind in {'round_result', 'match_over'}:
+        phase = 'finished'
+    elif kind in {'return_lobby', 'game_cancelled', 'match_cancelled', 'match_error'}:
+        phase, game = 'waiting', None
+    else:
+        return
+    if phase == old['phase'] and game == old['game'] and kind != 'round_start':
+        return
+    controller_phase = {'phase':phase, 'game':game, 'seq':old['seq'] + 1}
+    snapshot = dict(controller_phase)
+    targets = [s for s in list(sessions) if s.active and s.owner is not None and s.owner in owners]
+    if phase == 'waiting':
+        for session in targets:
+            session.game = None; session.server_game = ''; session.color_forced = False; session.last_color_token = None
+    async def deliver(session):
+        if session.controller is not None and session.phase_ready:
+            try:
+                await session.controller.send_json({'type':'controller_phase','data':snapshot})
+            except (RuntimeError, WebSocketDisconnect):
+                pass
+    await asyncio.gather(*(deliver(s) for s in targets))
 
 
 def issue_binding(owner, handler, jump_handler=None, motion_handler=None, photo_handler=None, owner_name=None, shoot_handler=None):
@@ -275,9 +311,9 @@ async def remote_display(ws: WebSocket):
             elif isinstance(message, dict) and message.get('type') == 'set_game' and session.owner is not None:
                 game = message.get('game')
                 if isinstance(game, str) and len(game) <= 80:
-                    if session.color_forced and game != 'color_hunt':
-                        continue  # A delayed iframe message must not undo the server's current mode.
-                    if session.color_forced and game == session.game:
+                    if session.server_game is not None and game != session.server_game:
+                        continue  # Ignore a delayed iframe message from a previous game.
+                    if session.server_game is not None and game == session.game:
                         continue
                     if session.game != game:
                         session.last_color_token = None
@@ -328,7 +364,11 @@ async def remote_controller(ws: WebSocket):
         session.last_color_token = None
         watchdog = asyncio.create_task(input_watchdog(session))
         await session.socket.send_json({'type': 'controller_connected', 'data': {}})
-        await ws.send_json({'type': 'pair_ok', 'data': {'color_poll_token': session.color_poll_token}})
+        phase_snapshot = dict(controller_phase)
+        await ws.send_json({'type': 'pair_ok', 'data': {'color_poll_token': session.color_poll_token, 'name':session.owner_name, 'phase':phase_snapshot}})
+        session.phase_ready = True
+        if phase_snapshot['seq'] != controller_phase['seq']:
+            await ws.send_json({'type':'controller_phase','data':dict(controller_phase)})
         # A game change during pairing is sent after pair_ok, before game events.
         while session.game is not None:
             current_game = session.game
@@ -408,6 +448,7 @@ async def remote_controller(ws: WebSocket):
             session.motion_ready = False
             session.motion_last_status = None
             session.controller = None
+            session.phase_ready = False
             session.color_poll_token = None
             session.color_delivery_ready = False
             session.last_color_token = None

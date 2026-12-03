@@ -1,0 +1,22 @@
+const fs = require('fs');
+const vm = require('vm');
+const assert = require('assert');
+const context = vm.createContext({});
+vm.runInContext(fs.readFileSync('web/remote-controller-ui.js','utf8'), context);
+const element = () => ({hidden:false,textContent:'',dataset:{}});
+const root=element(), header=element(), gameLabel=element(), phaseLabel=element(), playerLabel=element(), waiting=element(), finished=element(), finishTitle=element();
+let waits=0;
+const ui=context.createControllerUi({root,header,gameLabel,phaseLabel,playerLabel,waiting,finished,finishTitle,onWaiting(){waits++;ui.setMode('waiting');}});
+ui.connect('가람',{phase:'waiting',game:null,seq:1});
+assert.equal(playerLabel.textContent,'가람');assert.equal(waiting.hidden,false);assert.equal(header.hidden,true);
+ui.setPhase({phase:'prepare',game:'ring_flight',seq:2});ui.setMode('ring_flight');
+assert.equal(waiting.hidden,true);assert.equal(gameLabel.textContent,'링 플라이트');assert.equal(phaseLabel.textContent,'게임 준비');
+ui.setPhase({phase:'starting',game:'ring_flight',seq:3});assert.equal(phaseLabel.textContent,'곧 시작');
+ui.setPhase({phase:'playing',game:'ring_flight',seq:4});assert.equal(phaseLabel.textContent,'게임 진행 중');
+ui.setPhase({phase:'finished',game:'ring_flight',seq:5});assert.equal(finished.hidden,false);assert.equal(ui.isFinished('ring_flight'),true);
+assert.equal(ui.setPhase({phase:'prepare',game:'ring_flight',seq:2}),false);assert.equal(finished.hidden,false);
+ui.setMode('color_hunt');assert.equal(finished.hidden,true);
+ui.setPhase({phase:'finished',game:'color_hunt',seq:6});assert.equal(finished.hidden,true); // Camera game's own result remains visible.
+ui.setPhase({phase:'waiting',game:null,seq:7});assert.equal(waiting.hidden,false);assert.equal(waits,2);
+ui.disconnect();assert.equal(waiting.hidden,true);assert.equal(header.hidden,true);
+console.log('controller presentation OK');

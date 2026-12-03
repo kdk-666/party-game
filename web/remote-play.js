@@ -16,6 +16,8 @@ ws.addEventListener('message', event => {
     remoteFrame.src = '/remote-display';
     remoteFrame.style.cssText = 'display:block;width:100%;height:720px;border:0;margin-top:16px';
     document.getElementById('player-waiting').appendChild(remoteFrame);
+  } else if (['return_lobby', 'match_cancelled', 'match_error', 'game_cancelled'].includes(message.type)) {
+    activeGame = null; window.remoteMotionReady = false;
   } else if (message.type === 'remote_motion_update' && activeGame === 'red_light' && directBound) {
     window.remoteMotionReady = message.data && message.data.ready === true;
   } else if (message.type === 'round_start') {
@@ -40,7 +42,7 @@ ws.addEventListener('message', event => {
     } else if (game === 'ring_flight') {
       const rules = document.getElementById('guide-rules');
       const instruction = document.createElement('li');
-      instruction.textContent = '휴대폰 조종간이나 기울기 센서로 비행하며 링을 통과하세요.';
+      instruction.textContent = '휴대폰을 기울여 비행하며 링을 통과하세요. 필요하면 터치 조작으로 바꿀 수 있어요.';
       rules.replaceChildren(instruction);
       const tip = document.querySelector('#guide-extra .guide-tip');
       if (tip) tip.textContent = '휴대폰을 연결하고 가로로 잡은 뒤 준비 완료를 누르세요.';

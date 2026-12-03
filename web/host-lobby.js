@@ -45,7 +45,7 @@ function setupHostLobby(ws) {
     if (randomMap) randomMap.setAttribute('aria-pressed', String(!testMap.value));
     const entry = testGames.find(item => item.id === testGame.value);
     const previews = entry?.previews_by_count?.[Math.max(1, names.length + virtualCount())] || entry?.previews || [];
-    if (mapLegend) mapLegend.textContent = entry?.id === 'tilt_ball' ? '초록: 시작 · 노랑: 도착 · 파랑: 체크포인트 · 검정: 구멍' : '어두운 칸: 장애물 · 밝은 칸: 이동 경로 (현재 참가 인원 기준)';
+    if (mapLegend) mapLegend.textContent = entry?.id === 'ring_flight' ? '각 코스는 링 경로와 날씨가 달라요. 무작위도 선택할 수 있어요.' : entry?.id === 'tilt_ball' ? '초록: 시작 · 노랑: 도착 · 파랑: 체크포인트 · 검정: 구멍' : '어두운 칸: 장애물 · 밝은 칸: 이동 경로 (현재 참가 인원 기준)';
     if (testMapRow.hidden) return;
     for (const name of (entry?.maps || [])) {
       const button = document.createElement('button');

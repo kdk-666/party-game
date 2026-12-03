@@ -25,7 +25,7 @@ from server.match import Match
 from server.preparation import GamePreparation
 from server.standings import build_standings
 from server.tilt_test import install_tilt_test
-from server.remote_pairing import router as remote_pairing_router, issue_binding, remove_owner, remote_motion_ready, broadcast_color_event, prepare_color_mode
+from server.remote_pairing import router as remote_pairing_router, issue_binding, remove_owner, remote_motion_ready, broadcast_color_event, prepare_color_mode, broadcast_controller_phase
 
 class PublicStaticFiles(StaticFiles):
     async def get_response(self, path, scope):
@@ -123,11 +123,12 @@ async def to_everyone(msg):
                     await send_all(hosts + list(players), msg)
             else:
                 await send_all(hosts + list(players), msg)
+        owners = set(players)
         if msg.get('type') == 'round_start':
-            await asyncio.gather(send_laptops(), prepare_color_mode((msg.get('data') or {}).get('game_id'), set(players)))
+            await asyncio.gather(send_laptops(), prepare_color_mode((msg.get('data') or {}).get('game_id'), owners), broadcast_controller_phase(msg, owners))
         else:
             # A slow host/laptop must not hold up delivery to the paired phone.
-            await asyncio.gather(send_laptops(), broadcast_color_event(msg, deadline))
+            await asyncio.gather(send_laptops(), broadcast_color_event(msg, deadline), broadcast_controller_phase(msg, owners))
     else:
         await send_all(hosts + list(players), msg)
 
@@ -314,7 +315,10 @@ async def run_match(match):
         if return_to_lobby:
             # 폰 화면이 먼저 대기실로 돌아온 뒤에 호스트가 새 게임을 시작할 수 있게 한다.
             msg = {"type": "return_lobby", "data": {}}
-            await send_all(list(players), msg)
+            if os.environ.get('PARTY_REMOTE_EXPERIMENT') == '1':
+                await asyncio.gather(send_all(list(players), msg), broadcast_controller_phase(msg, set(players)))
+            else:
+                await send_all(list(players), msg)
             if match_task is asyncio.current_task():
                 match_task = None
             await to_hosts(msg)

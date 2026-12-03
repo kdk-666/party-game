@@ -5,7 +5,7 @@ function setupRingFlight(ws, role, getName, guide) {
   panel.style.cssText = 'position:fixed;inset:0;z-index:35;background:#0c1a26;color:#e0ffff;padding:1rem;overflow:auto;font:18px system-ui';
   panel.hidden = true;
   document.body.append(panel);
-  let frame, token, audio, course, remoteWarning;
+  let frame, token, audio, course, remoteWarning, mapName='바람 협곡';
 
   function stop() {
     token = null;
@@ -19,14 +19,15 @@ function setupRingFlight(ws, role, getName, guide) {
     panel.hidden = true;
   }
 
-  function prepare() {
+  function prepare(theme='sunny') {
     stop();
     if (host) return;
     frame = document.createElement('iframe');
     frame.allow = 'accelerometer; gyroscope; autoplay';
     frame.title = '링 플라이트 조종석';
     frame.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;border:0';
-    frame.src = '/game-assets/ring_flight/index.html';
+    const safeTheme = ['sunny','snow','rain'].includes(theme) ? theme : 'sunny';
+    frame.src = '/game-assets/ring_flight/index.html?theme='+encodeURIComponent(safeTheme);
     panel.append(frame);
     if (remote) {
       remoteWarning = document.createElement('p');
@@ -62,7 +63,7 @@ function setupRingFlight(ws, role, getName, guide) {
       const state=p.left?'이탈':p.finish!=null?'완주':Math.round(Math.max(0,p.s))+' m';
       return element('p','',name+'　'+p.hits+'/42　'+state);
     });
-    panel.replaceChildren(element('h2','','링 플라이트'),...rows);
+    panel.replaceChildren(element('h2','','링 플라이트 · '+mapName),...rows);
   }
 
   function showResult(data) {
@@ -106,7 +107,11 @@ function setupRingFlight(ws, role, getName, guide) {
   ws.addEventListener('message', event => {
     const {type,data={}} = JSON.parse(event.data);
     if (type==='round_start') {
-      if (data.game_id==='ring_flight') {prepare();course=data.game_data.rings;} else stop();
+      if (data.game_id==='ring_flight') {
+        const gameData=data.game_data || {};
+        mapName=typeof gameData.map_name==='string' ? gameData.map_name : '바람 협곡';
+        prepare(gameData.theme);course=gameData.rings;
+      } else stop();
     } else if (type==='flight_start') {
       token=data.token;
       panel.hidden=false;

@@ -29,5 +29,7 @@ header,footer,#pad,#views{opacity:var(--intro-ui,1)} body{background:#000}header
 #zero:focus-visible{outline:2px solid #d7fff5;outline-offset:2px}
 body:not(.flight-started) main,body:not(.flight-started) header{visibility:hidden}
 body.remote-mode #controls, body.remote-mode #pad, body.remote-mode #zero{display:none!important}
-</style><header><button id="sound">소리</button><button id="controls">조종 전환</button></header>
-<main><canvas></canvas><output id="airspeed" aria-label="현재 속도"></output><div id="views"></div><div id="pad" hidden aria-label="터치 조종간"><i id="knob"></i></div><button id="zero" hidden aria-label="현재 자세로 영점 보정">영점 보정</button></main><footer><span id="inputMode">준비</span> <output id="fps"></output><output id="status"></output></footer><script type="importmap">{"imports":{"three":"./vendor/three.module.js","quarks.core":"./vendor/quarks/quarks.core.esm.js"}}</script><script type="module" src="./flight.js"></script></html>
+#course-name{position:absolute;z-index:2;left:12px;top:10px;padding:6px 10px;border-radius:999px;background:#102b38bd;color:#e7fbff;font:bold 12px system-ui;pointer-events:none}
+body.lamps-only #course-name{visibility:hidden}
+</style><header><button id="weather-toggle" hidden>날씨 효과 끄기</button><button id="sound">소리</button><button id="controls">조종 전환</button></header>
+<main><canvas></canvas><div id="course-name"></div><output id="airspeed" aria-label="현재 속도"></output><div id="views"></div><div id="pad" hidden aria-label="터치 조종간"><i id="knob"></i></div><button id="zero" hidden aria-label="현재 자세로 영점 보정">영점 보정</button></main><footer><span id="inputMode">준비</span> <output id="fps"></output><output id="status"></output></footer><script type="importmap">{"imports":{"three":"./vendor/three.module.js","quarks.core":"./vendor/quarks/quarks.core.esm.js"}}</script><script type="module" src="./flight.js"></script></html>

@@ -1,24 +1,35 @@
 import asyncio
 import math
+import random
 import uuid
 from dataclasses import dataclass, asdict
 
 DT = 1/60
+SPEED_SCALE = 0.9
+LAUNCH_DURATION = 6/SPEED_SCALE
 RAIL = 340/3.6*2
 START = -70-RAIL
 GATES = [110*v for v in [*range(1,25), *(24.5+i/2 for i in range(8)),
                          *(29.8+i/2 for i in range(9)),34.8]]
+DEFAULT_MAP = '바람 협곡'
+MAPS = {DEFAULT_MAP:'sunny', '눈꽃 산맥':'snow', '비구름 계곡':'rain'}
+GATES_BY_MAP = {DEFAULT_MAP:GATES, '눈꽃 산맥':[s*.96 for s in GATES], '비구름 계곡':[s*1.04 for s in GATES]}
 
 
 def clamp(x, lo, hi):
     return min(hi,max(lo,x))
 
 
-def center(s):
-    return 24*math.sin(s/106)+11*math.sin(s/57)
+def center(s, map_name=DEFAULT_MAP):
+    base = 24*math.sin(s/106)+11*math.sin(s/57)
+    if map_name == '눈꽃 산맥':
+        return base*.75+9*math.sin(s/180)
+    if map_name == '비구름 계곡':
+        return -base*.8+5*math.sin(s/220)
+    return base
 
 
-def altitude(s):
+def _base_altitude(s):
     i = s/110
     if i < 16:
         t = math.pi*clamp(i/16,0,1)
@@ -33,13 +44,23 @@ def altitude(s):
     return 37+370*arc if rising else 407-377*arc
 
 
-def gate(s):
-    tangent = (center(s+1)-center(s-1), altitude(s+1)-altitude(s-1), 2)
+def altitude(s, map_name=DEFAULT_MAP):
+    base = _base_altitude(s)
+    if map_name == '눈꽃 산맥':
+        return 37+(base-37)*.85+8*math.sin(s/210)
+    if map_name == '비구름 계곡':
+        return 37+(base-37)*.72+10*math.sin(s/150)
+    return base
+
+
+def gate(s, map_name=DEFAULT_MAP):
+    tangent = (center(s+1,map_name)-center(s-1,map_name), altitude(s+1,map_name)-altitude(s-1,map_name), 2)
     size = math.hypot(*tangent)
-    return (center(s),altitude(s),s), tuple(x/size for x in tangent)
+    return (center(s,map_name),altitude(s,map_name),s), tuple(x/size for x in tangent)
 
 
-RINGS = [gate(s) for s in GATES]
+RINGS_BY_MAP = {name:[gate(s,name) for s in gates] for name,gates in GATES_BY_MAP.items()}
+RINGS = RINGS_BY_MAP[DEFAULT_MAP]
 
 
 @dataclass
@@ -57,10 +78,15 @@ class Pilot:
     finish: float | None = None
     left: bool = False
 
+    def __post_init__(self):
+        # Kept outside dataclass fields so it is not sent in each 20 Hz snapshot.
+        self.map_name = DEFAULT_MAP
+
     def cross(self, old):
-        if self.next == len(RINGS):
+        rings = RINGS_BY_MAP[self.map_name]
+        if self.next == len(rings):
             return
-        c,n = RINGS[self.next]
+        c,n = rings[self.next]
         a = tuple(x-y for x,y in zip(old,c))
         b = tuple(x-y for x,y in zip((self.x,self.y,self.s),c))
         start,end = (sum(x*y for x,y in zip(point,n)) for point in (a,b))
@@ -77,7 +103,7 @@ class Pilot:
             return
         if self.roll is not None:
             self.roll += DT
-            t = clamp((self.roll-2.1)/6,0,1)
+            t = clamp((self.roll-2.1)/LAUNCH_DURATION,0,1)
             u = t**3
             d = max(0,u-.62)
             grade = 20/(RAIL*.32)
@@ -94,21 +120,26 @@ class Pilot:
         slope = -math.sin(self.pitch)
         target = slope*(135 if slope>0 else 32)
         self.slopeSpeed += (target-self.slopeSpeed)*(-math.expm1(-DT/(1.6 if abs(slope)<.12 else .55)))
-        kmh = clamp(min(680,340+8*self.hits)+self.slopeSpeed,220,800)
+        kmh = SPEED_SCALE*clamp(min(680,340+8*self.hits)+self.slopeSpeed,220,800)
         speed = kmh/3.6
         old = self.x,self.y,self.s
         forward = speed*math.cos(self.pitch)*DT
         self.s += forward*math.cos(self.yaw)
-        self.x = clamp(self.x+forward*math.sin(self.yaw),center(self.s)-35,center(self.s)+35)
+        self.x = clamp(self.x+forward*math.sin(self.yaw),center(self.s,self.map_name)-35,center(self.s,self.map_name)+35)
         self.y = clamp(self.y+speed*math.sin(self.pitch)*DT,2.4 if self.s<0 else 5,450)
         self.cross(old)
-        if self.s >= GATES[-1] and self.next == len(GATES):
+        if self.s >= GATES_BY_MAP[self.map_name][-1] and self.next == len(RINGS_BY_MAP[self.map_name]):
             self.finish = round(elapsed,2)
 
 
 class RingFlight:
-    def __init__(self,names,broadcast):
+    def __init__(self,names,broadcast,map_name=None):
+        self.map_name = random.choice(list(MAPS)) if map_name is None else map_name
+        if self.map_name not in MAPS:
+            raise ValueError('선택할 수 없는 비행 코스입니다.')
         self.pilots = {name:Pilot() for name in names}
+        for pilot in self.pilots.values():
+            pilot.map_name = self.map_name
         self.broadcast = broadcast
         self.virtual_players = set()
         self.running = False
@@ -117,7 +148,7 @@ class RingFlight:
         self.elapsed = 0
 
     def preparation_data(self):
-        return {"rings": RINGS}
+        return {"rings": RINGS_BY_MAP[self.map_name], "map_name":self.map_name, "theme":MAPS[self.map_name]}
 
     async def on_motion(self,name,value):
         pass
@@ -142,8 +173,8 @@ class RingFlight:
                 inputs = (0,0)
             if name in self.virtual_players:
                 turn_lookahead, climb_lookahead = 80, 28
-                inputs = (clamp(math.atan2(center(p.s+turn_lookahead)-p.x,turn_lookahead)/.83,-1,1),
-                          clamp(math.atan2(altitude(p.s+climb_lookahead)-p.y,climb_lookahead)/1.08,-1,1))
+                inputs = (clamp(math.atan2(center(p.s+turn_lookahead,self.map_name)-p.x,turn_lookahead)/.83,-1,1),
+                          clamp(math.atan2(altitude(p.s+climb_lookahead,self.map_name)-p.y,climb_lookahead)/1.08,-1,1))
             p.step(inputs,self.elapsed)
 
     def snapshot(self):

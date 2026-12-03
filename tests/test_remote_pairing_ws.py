@@ -225,7 +225,7 @@ def test_display_disconnect_invalidates_code():
 def test_pages_available():
     with TestClient(app) as client:
         assert '노트북 화면 연결 실험' in client.get('/remote-display').text
-        assert '휴대폰 컨트롤러 연결 실험' in client.get('/remote-controller').text
+        assert '파티 컨트롤러' in client.get('/remote-controller').text
 
 
 def test_qr_is_png_and_rejects_invalid_urls():

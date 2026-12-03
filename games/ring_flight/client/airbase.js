@@ -1,6 +1,6 @@
 import * as T from './vendor/three.module.js';
 
-import {mountainPass} from './ridges.js';
+import {mountainPass,ridgePoint} from './ridges.js';
 
 export const railLength=340/3.6*2, railStart=-70-railLength;
 // Straight tunnel, rounded transition, then an inclined exit and hinged ramp.
@@ -22,9 +22,10 @@ export function launchLight(distance){
   return {daylight,reflection:(1-daylight)*Math.exp(-18*d*d)};
 }
 
-export function buildAirbase(){
+export function buildAirbase(theme='sunny'){
   const base=new T.Group(), parts=[], lamps=[];
-  base.add(mountainPass());
+  let lakeTexture=null;
+  base.add(mountainPass(theme));
   function box(x,y,s,w,h,d,color,pitch=0){
     parts.push({x,y,s,w,h,d,color,pitch});
   }
@@ -48,24 +49,7 @@ export function buildAirbase(){
     lamp.position.set((i-1)*2.8,18,-(railStart+45));base.add(lamp);lamps.push(lamp);
   }
   box(0,0,-65,66,5,110,deck);
-  for(const s of [170,200,230,260,295]){
-    const cx=24*Math.sin(s/106)+11*Math.sin(s/57);
-    for(const side of [-1,1]){
-      box(cx+side*27,21,s,24,3,23,deck);
-      box(cx+side*16,27,s,1.6,12,2.4,stripe);
-      box(cx+side*30,12,s,3,18,4,steel);
-    }
-    box(cx,16,s,53,1.7,3,steel);
-  }
-  // Service docks alternate sides; the final open stretch clears the flight path.
-  for(const [s,side] of [[480,1],[1250,-1]]){
-    const x=side*66;
-    box(x,26,s,20,3,48,deck);
-    box(x,18,s,12,15,32,steel);
-    box(x+side*3,32,s+8,9,9,14,deck);
-    box(x+side*3,36,s+.8,8,1,.4,0x99cecf);
-    for(const offset of [-17,-5,7,19])box(x-side*9,28,s+offset,.5,1,3,stripe);
-  }
+  // The runway stays; decorative platforms, docks and carrier silhouettes are removed.
   // Lighting ribs follow the ramp, ending just before release.
   const tubes=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshBasicMaterial({color:0xd8ffff,fog:false}),2*bays);
   const tubePose=new T.Object3D();
@@ -87,23 +71,55 @@ export function buildAirbase(){
     if(i<11)box(0,y+12.5,s,25,1,railLength/bays+1,steel,railPitch(u));
   }
   tubes.layers.enable(2);base.add(tubes);
-  // Distant carrier silhouette: flight deck, underslung hull and control island.
-  for(const side of [-1,1]){
-    const x=side*132,s=side===1?300:130;
-    box(x,28,s,73,3,108,deck);box(x,21,s,48,12,84,steel);
-    box(x+21,39,s+6,11,19,19,steel);box(x+21,49,s+6,18,4,24,deck);
-    box(x+21,49.6,s-6.1,15,1,.4,0x93e9ea);
-    box(x+21,57,s+6,1,15,1,stripe);
-    for(let i=0;i<6;i++)box(x,29.6,s-36+i*12,1,.18,6,0xffdc87);
+  // Nature details are rooted on the side terrain, well outside the flyable corridor.
+  // Instancing keeps each group to one draw call and adds no collisions.
+  if(theme==='snow' || theme==='rain'){
+    const snow=theme==='snow', count=100, detailPose=new T.Object3D();
+    const shades=snow?[0xd4f4ff,0xc0e7f8,0xe8faff,0xb9e2f3]:[0x347a58,0x438b61,0x286b51,0x529368];
+    const details=new T.InstancedMesh(new T.ConeGeometry(1,1,snow?5:7),
+      new T.MeshStandardMaterial({color:0xffffff,roughness:.96,flatShading:true}),count);
+    const trunks=snow?null:new T.InstancedMesh(new T.CylinderGeometry(1,1,1,5),
+      new T.MeshStandardMaterial({color:0x5e5743,roughness:1,flatShading:true}),count);
+    for(let i=0;i<count;i++){
+      const side=i%2?1:-1,k=Math.floor(i/2),s=90+k*76+16*Math.sin(k*2.1+side),d=.13+.025*(i%3);
+      const {x,y}=ridgePoint(s,side,d,theme), height=snow?38+(i%4)*7:22+(i%4)*3;
+      const radius=snow?7+(i%3)*2:7+(i%3);
+      detailPose.position.set(x,y+height/2+(snow?-7:2),-s);detailPose.rotation.set(0,i*.71,0);
+      detailPose.scale.set(radius,height,radius);detailPose.updateMatrix();details.setMatrixAt(i,detailPose.matrix);
+      details.setColorAt(i,new T.Color(shades[(i*7+Math.floor(i/4))%shades.length]));
+      if(trunks){
+        detailPose.position.set(x,y-2,-s);detailPose.rotation.set(0,0,0);detailPose.scale.set(1.5,14,1.5);
+        detailPose.updateMatrix();trunks.setMatrixAt(i,detailPose.matrix);
+      }
+    }
+    base.add(details);if(trunks)base.add(trunks);
+    if(!snow){
+      // A tiny repeating procedural ripple tile avoids large assets or particle systems.
+      const tile=document.createElement('canvas');tile.width=tile.height=128;
+      const water=tile.getContext('2d');water.fillStyle='#c5e5e9';water.fillRect(0,0,128,128);
+      water.strokeStyle='rgba(255,255,255,.55)';water.lineWidth=3;
+      for(let i=0;i<34;i++){
+        const x=(i*47)%128,y=(i*67)%128,length=10+(i%5)*2;
+        for(const dx of [-128,0,128]){
+          water.beginPath();water.moveTo(x+dx,y);water.quadraticCurveTo(x+dx+length/2,y-1.5,x+dx+length,y);water.stroke();
+        }
+      }
+      lakeTexture=new T.CanvasTexture(tile);lakeTexture.colorSpace=T.SRGBColorSpace;
+      lakeTexture.wrapS=lakeTexture.wrapT=T.RepeatWrapping;lakeTexture.repeat.set(7,33);
+      // Lake stays below the route and has no effect on flight physics.
+      const lake=new T.Mesh(new T.PlaneGeometry(1100,5200),new T.MeshStandardMaterial({color:0x458e98,map:lakeTexture,roughness:.48,metalness:.08}));
+      lake.rotation.x=-Math.PI/2;lake.position.set(0,-39,-1800);base.add(lake);
+    }
   }
+  const skyColors={sunny:[[.78,.91,.86],[.16,.50,.75],1],snow:[[.80,.91,.98],[.29,.54,.78],.65],rain:[[.56,.68,.73],[.17,.30,.40],.16]}[theme] || [[.78,.91,.86],[.16,.50,.75],1];
   const sky=new T.Mesh(new T.SphereGeometry(3200,32,16),new T.ShaderMaterial({
-    side:T.BackSide,depthWrite:false,
+    side:T.BackSide,depthWrite:false,uniforms:{horizon:{value:new T.Vector3(...skyColors[0])},zenith:{value:new T.Vector3(...skyColors[1])},sunStrength:{value:skyColors[2]}},
     vertexShader:`varying vec3 direction;void main(){direction=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
-    fragmentShader:`varying vec3 direction;void main(){
+    fragmentShader:`varying vec3 direction;uniform vec3 horizon;uniform vec3 zenith;uniform float sunStrength;void main(){
       vec3 d=normalize(direction);float h=smoothstep(-.03,.60,d.y);
-      vec3 color=mix(vec3(.79,.87,.88),vec3(.09,.36,.64),h);
+      vec3 color=mix(horizon,zenith,h);
       float sun=max(0.,dot(d,normalize(vec3(-.48,.20,-1.))));
-      color+=vec3(.35,.19,.075)*pow(sun,26.)+vec3(.7,.62,.4)*smoothstep(.9993,.9998,sun);
+      color+=sunStrength*(vec3(.35,.19,.075)*pow(sun,26.)+vec3(.7,.62,.4)*smoothstep(.9993,.9998,sun));
       gl_FragColor=vec4(color,1.);
     }`
   }));
@@ -129,17 +145,19 @@ export function buildAirbase(){
     layout.setColorAt(i,new T.Color(color).multiplyScalar(shade));
   });
   base.add(layout);
-  const mist=loader.load('./art/cloud.png');mist.colorSpace=T.SRGBColorSpace;
-  const clouds=new T.InstancedMesh(new T.PlaneGeometry(2,2),new T.MeshBasicMaterial({
-    map:mist,transparent:true,depthWrite:false,side:T.DoubleSide
-  }),112);
-  for(let i=0;i<112;i++){
-    const s=(111-i)*23-250;
-    pose.position.set(Math.sin(i*9.2)*420,-16+8*Math.cos(i*4),-s);
-    pose.scale.set(95+i%37,21+i%12,1);pose.rotation.set(-.34,Math.sin(i)*.28,0);
-    pose.updateMatrix();clouds.setMatrixAt(i,pose.matrix);
+  if(theme!=='rain'){
+    const mist=loader.load('./art/cloud.png');mist.colorSpace=T.SRGBColorSpace;
+    const clouds=new T.InstancedMesh(new T.PlaneGeometry(2,2),new T.MeshBasicMaterial({
+      map:mist,transparent:true,depthWrite:false,side:T.DoubleSide
+    }),112);
+    for(let i=0;i<112;i++){
+      const s=(111-i)*23-250;
+      pose.position.set(Math.sin(i*9.2)*420,-16+8*Math.cos(i*4),-s);
+      pose.scale.set(95+i%37,21+i%12,1);pose.rotation.set(-.34,Math.sin(i)*.28,0);
+      pose.updateMatrix();clouds.setMatrixAt(i,pose.matrix);
+    }
+    base.add(clouds);
   }
-  base.add(clouds);
   const doorU=1, doorS=railStart+railLength*doorU;
   const gate=new T.Group(), doorY=railHeight(doorU)-.5;
   gate.position.set(0,doorY,-doorS);
@@ -164,7 +182,8 @@ export function buildAirbase(){
   base.add(spill);
   const glow=new T.Color();
   let lit=-1;
-  return {base,signal(time,u=0){
+  return {base,tick(dt){if(lakeTexture)lakeTexture.offset.y=(lakeTexture.offset.y+Math.max(0,dt)*.006)%1;},
+    dispose(){lakeTexture?.dispose();},signal(time,u=0){
     const count=Math.min(bays,Math.max(0,Math.floor((time-1.1)/.064)+1));
     if(count!==lit){
       for(let i=0;i<2*bays;i++)tubes.setColorAt(i,glow.setScalar(i<2*count?1:0));

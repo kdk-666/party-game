@@ -1,8 +1,9 @@
 import asyncio
+import math
 import unittest
 from unittest.mock import patch
 
-from games.ring_flight.game import RingFlight, Pilot, RINGS, GATES
+from games.ring_flight.game import RingFlight, Pilot, RINGS, GATES, DT, START, RAIL, SPEED_SCALE, LAUNCH_DURATION, MAPS, GATES_BY_MAP, RINGS_BY_MAP, center
 from server.match import Match
 
 
@@ -35,7 +36,22 @@ class FlightTests(unittest.TestCase):
         for hits in range(43):
             p=Pilot(roll=None,s=0,hits=hits)
             p.step((0,0),0)
-            self.assertAlmostEqual(p.s*60*3.6,340+8*hits)
+            self.assertAlmostEqual(p.s*60*3.6,(340+8*hits)*0.9)
+
+    def test_speed_reduction_includes_limits_and_launch(self):
+        self.assertEqual(SPEED_SCALE, 0.9)
+        self.assertAlmostEqual(LAUNCH_DURATION, 6/0.9)
+        for injected, expected in [(-1000,198),(1000,720)]:
+            p=Pilot(roll=None,s=0,y=100,slopeSpeed=injected)
+            p.step((0,0),0)
+            self.assertAlmostEqual(p.s*60*3.6,expected)
+        p=Pilot(roll=2.1+LAUNCH_DURATION/2-DT)
+        p.step((0,0),0)
+        self.assertAlmostEqual(p.s,START+RAIL*(.5**3))
+        p=Pilot(roll=2.1+LAUNCH_DURATION-DT)
+        p.step((0,0),0)
+        self.assertAlmostEqual(p.s,START+RAIL)
+        self.assertIsNone(p.roll)
 
     def test_controls_and_speed(self):
         g=RingFlight(["human"],None)
@@ -73,6 +89,34 @@ class FlightTests(unittest.TestCase):
         self.assertGreater(p.slopeSpeed,105)
         self.assertLess(p.slopeSpeed,135)
 
+    def test_new_courses_are_distinct_and_bots_can_complete_them(self):
+        self.assertEqual(set(MAPS), {'바람 협곡','눈꽃 산맥','비구름 계곡'})
+        self.assertEqual(set(MAPS.values()), {'sunny','snow','rain'})
+        for name in MAPS:
+            game=RingFlight(['bot'],None,map_name=name)
+            game.virtual_players={'bot'}
+            data=game.preparation_data()
+            self.assertEqual(data['theme'],MAPS[name])
+            self.assertEqual(data['map_name'],name)
+            self.assertEqual(len(data['rings']),42)
+            self.assertEqual(game.pilots['bot'].map_name,name)
+            self.assertNotIn('map_name',game.snapshot()['bot'])
+            # The decorative mountain's inner edge must stay outside every 10 m ring.
+            for s in GATES_BY_MAP[name]:
+                for side in (-1,1):
+                    self.assertGreater(70+18*math.sin(s/150+side*1.8)-side*center(s,name)-10,5)
+            for _ in range(6000):
+                game.tick()
+                if game.pilots['bot'].finish is not None: break
+            self.assertEqual(game.pilots['bot'].hits,42,name)
+            self.assertIsNotNone(game.pilots['bot'].finish,name)
+        self.assertNotEqual(RINGS_BY_MAP['눈꽃 산맥'],RINGS_BY_MAP['바람 협곡'])
+        self.assertNotEqual(RINGS_BY_MAP['비구름 계곡'],RINGS_BY_MAP['눈꽃 산맥'])
+        self.assertNotEqual(GATES_BY_MAP['눈꽃 산맥'][-1],GATES_BY_MAP['비구름 계곡'][-1])
+        with self.assertRaises(ValueError): RingFlight(['bot'],None,map_name='not-a-course')
+        with patch('games.ring_flight.game.random.choice',return_value='눈꽃 산맥'):
+            self.assertEqual(RingFlight(['bot'],None).preparation_data()['theme'],'snow')
+
     def test_flight_between_other_rounds(self):
         async def simulate():
             messages=[]
@@ -85,7 +129,7 @@ class FlightTests(unittest.TestCase):
             names=["pilot",*bots]
             m=Match(names,{key:{} for key in ["before","flight","after"]})
             m.game_ids=["before","flight","after"]
-            flight=RingFlight(names,broadcast)
+            flight=RingFlight(names,broadcast,map_name='바람 협곡')
             flight.virtual_players=set(bots)
             def factory(key,info):
                 return flight if key=="flight" else Other()

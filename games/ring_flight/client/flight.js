@@ -1,6 +1,8 @@
 import * as T from './vendor/three.module.js';
 
 import {flightEffects} from './effects.js';
+import {createFlightWeather} from './weather.js';
+import {createCourse} from './course.js';
 import {mobileControls} from './mobile.js';
 import {incomingLight,launchLight,buildAirbase,railStart,railLength,railHeight,railPitch} from './airbase.js';
 
@@ -19,33 +21,47 @@ const drawCockpit=buildCockpit();
 const scene = new T.Scene();
 const controls=mobileControls();
 const effects=flightEffects(scene);
-scene.background = new T.Color(0x9dd6dc);
-scene.fog = new T.FogExp2(0xb8d7d3, .0027);
-scene.add(new T.HemisphereLight(0xffedd4,0xaf7154,2.0));
-const sun = new T.DirectionalLight(0xffdeb0,2.4);
+const requestedTheme=new URLSearchParams(location.search).get('theme');
+const theme=['sunny','snow','rain'].includes(requestedTheme)?requestedTheme:'sunny';
+const fogColors={sunny:0xc5e3d5,snow:0xe0eff8,rain:0x8caab0};
+scene.background = new T.Color(fogColors[theme]);
+scene.fog = new T.FogExp2(fogColors[theme], theme==='rain'?.0031:.0027);
+const lightingPalette={sunny:[0xffedd4,0xaf7154,2.0,0xffdeb0,2.4],snow:[0xe8f6ff,0x91b5ce,1.8,0xd5f0ff,1.8],rain:[0xcce8db,0x406b59,1.7,0xc5eadb,1.65]}[theme];
+scene.add(new T.HemisphereLight(lightingPalette[0],lightingPalette[1],lightingPalette[2]));
+const sun = new T.DirectionalLight(lightingPalette[3],lightingPalette[4]);
 sun.position.set(-100,160,60);
 scene.add(sun);
-const station=buildAirbase();
+const station=buildAirbase(theme);
 scene.add(station.base);
 const camera=new T.PerspectiveCamera(78,1,.4,850);
+scene.add(camera);
+const weather=createFlightWeather(camera,theme), weatherButton=el('weather-toggle');
+let weatherEnabled=true, weatherWasActive=false;
+const weatherPreviousRotation=new T.Quaternion(), weatherInverse=new T.Quaternion(), weatherRotation=new T.Quaternion(), weatherDown=new T.Vector3();
+try { weatherEnabled=localStorage.getItem('ring-flight-weather')!=='off'; } catch (_) {}
+function updateWeather(){
+  weather.setEnabled(weatherEnabled);weatherButton.hidden=weather.count===0;
+  weatherButton.textContent=weatherEnabled?'날씨 효과 끄기':'날씨 효과 켜기';
+  weatherButton.setAttribute('aria-pressed',String(weatherEnabled));
+}
+weatherButton.addEventListener('click',()=>{
+  weatherEnabled=!weatherEnabled;weatherWasActive=false;try{localStorage.setItem('ring-flight-weather',weatherEnabled?'on':'off');}catch(_){}
+  updateWeather();
+});
+updateWeather();
+el('course-name').textContent={sunny:'바람 협곡',snow:'눈꽃 산맥',rain:'비구름 계곡'}[theme];
 const pilot={x:0,y:10.4,s:railStart,pitch:0,yaw:0,bank:0,roll:0,hits:0,slopeSpeed:0};
 const planes=[pilot], cameras=[camera];
-let previous=0, courseLoaded=false;
-function launchFraction(p){return T.MathUtils.clamp((p.roll-2.1)/6,0,1);}
+let previous=0, courseLoaded=false, courseDisplay=null;
+const SPEED_SCALE=.9, LAUNCH_DURATION=6/SPEED_SCALE;
+function launchFraction(p){return T.MathUtils.clamp((p.roll-2.1)/LAUNCH_DURATION,0,1);}
 function speedKmh(p){
   const cruise=Math.min(680,340+8*p.hits);
-  if(p.roll!==null)return cruise*launchFraction(p)**2;
-  return T.MathUtils.clamp(cruise+p.slopeSpeed,220,800);
+  if(p.roll!==null)return SPEED_SCALE*cruise*launchFraction(p)**2;
+  return SPEED_SCALE*T.MathUtils.clamp(cruise+p.slopeSpeed,220,800);
 }
 function loadCourse(course){
-  const geo=new T.TorusGeometry(10,.65,8,48);
-  const forward=new T.Vector3(0,0,-1);
-  course.forEach(([[x,y,s],[nx,ny,ns]],index)=>{
-    const ring=new T.Mesh(geo,new T.MeshBasicMaterial({color:index===course.length-1?0xffda62:0x16ffdd}));
-    ring.position.set(x,y,-s);
-    ring.quaternion.setFromUnitVectors(forward,new T.Vector3(nx,ny,-ns));
-    scene.add(ring);
-  });
+  courseDisplay=createCourse(scene,course);
   courseLoaded=true;
 }
 function resize(){
@@ -83,6 +99,7 @@ function frame(t){
   const elapsed=previous?t-previous:0;previous=t;
   const dt=Math.min(elapsed/1000,.08);
   if(disposed)return;
+  station.tick(dt);
   const n=1,cols=1,rows=1;
   renderer.setScissorTest(true);
   const hits=[];
@@ -105,6 +122,18 @@ function frame(t){
   const launchIntro=authority && pilot.roll!==null;
   const blackout=launchIntro && pilot.roll<1.1;
   const distance=(pilot.s-railStart)/railLength;
+  // The covered bay ends near 30% of the launch rail; weather begins outside.
+  const weatherActive=!!authority && !pilot.done && (pilot.roll===null || distance>=.30);
+  weather.setActive(weatherActive);
+  if(weatherActive && weatherEnabled){
+    if(!weatherWasActive)weatherPreviousRotation.copy(camera.quaternion);
+    weatherInverse.copy(camera.quaternion).invert();
+    weatherRotation.copy(weatherInverse).multiply(weatherPreviousRotation);
+    weatherDown.set(0,-1,0).applyQuaternion(weatherInverse);
+    // Stop the relative forward motion when prediction stops on a stale snapshot.
+    weather.step(dt,t-lastState<150?speedKmh(pilot):0,weatherDown,weatherRotation);
+    weatherPreviousRotation.copy(camera.quaternion);weatherWasActive=true;
+  }else weatherWasActive=false;
   const reveal=launchIntro?T.MathUtils.smoothstep(distance,.22,.92):1;
   document.body.classList.toggle('blackout',blackout);
   if(authority)document.body.classList.add('flight-started');
@@ -172,6 +201,7 @@ window.flightView={
     for(const axis of axes){
       offset[axis]=smooth ? pilot[axis]+offset[axis]-state[axis] : 0;
     }
+    courseDisplay?.setNext(state.next);
     authority=state;audio=scope;
     lastState=performance.now();
     Object.assign(planes[0],state,{done:state.finish!==null});
@@ -179,7 +209,7 @@ window.flightView={
     return {turn:controls.turn,climb:controls.climb};
   },
   dispose(){
-    disposed=true;controls.stop();observer.disconnect();audio?.stopAll();
+    disposed=true;controls.stop();observer.disconnect();audio?.stopAll();weather.dispose();courseDisplay?.dispose();station.dispose();
     renderer.dispose();renderer.forceContextLoss();
   }
 };
