@@ -51,7 +51,7 @@ function setupRedLightArena(ws, role, getName) {
     overlayMessage.hidden = !disconnected && !mineOut && !phoneLost && !sensorOff;
     setText(overlayMessage, disconnected ? '서버 연결이 끊겼어요' : mineOut ? '탈락 · 관전 중' : phoneLost ? '휴대폰 연결이 끊겼어요' : sensorOff ? '휴대폰 센서 상태를 확인해 주세요' : '');
     const titleText = disconnected ? '서버 연결이 끊겼어요' : mineOut ? '탈락했어요' : state === 'green' ? '초록불 · 움직여요!' : state === 'red' ? '빨간불 · 멈춰요!' : '곧 시작해요';
-    const hintText = disconnected ? '새로고침한 뒤 다시 접속해 주세요.' : mineOut ? '다른 참가자의 경기를 지켜봐요.' : state === 'green' ? '휴대폰을 흔들어 술래에게 다가가요' : state === 'red' ? '지금은 휴대폰을 움직이지 마세요' : '잠깐만 기다려 주세요!';
+    const hintText = disconnected ? (remote ? '대회 중에는 호스트에게 알려 주세요.' : '새로고침한 뒤 다시 접속해 주세요.') : mineOut ? '다른 참가자의 경기를 지켜봐요.' : state === 'green' ? '휴대폰을 흔들어 술래에게 다가가요' : state === 'red' ? '지금은 휴대폰을 움직이지 마세요' : '잠깐만 기다려 주세요!';
     setText(signalTitle, titleText); setText(signalHint, hintText);
     myCard.hidden = isHost;
     if (!isHost) {

@@ -98,7 +98,7 @@ function setupColorHunt(ws, role, getName) {
     const area = document.getElementById("ch-area");
     const token = round && round.round_token;
     if (!isCurrentRound(token, area)) {
-      if (round && !token) setMsg("게임 정보를 확인할 수 없어요. 새로고침해 주세요.");
+      if (round && !token) setMsg(window.COLOR_REMOTE_PHONE ? "게임 정보를 확인할 수 없어요. 호스트에게 알려 주세요." : "게임 정보를 확인할 수 없어요. 새로고침해 주세요.");
       return;
     }
     stopCamera();
@@ -306,7 +306,7 @@ function setupColorHunt(ws, role, getName) {
       const bar = document.createElement("div");
       bar.className = "ch-banner";
       const ago = hiddenAt ? Math.round((Date.now() - hiddenAt) / 1000) + "초 전에 화면이 가려짐" : "화면 가려진 적 없음";
-      bar.textContent = "서버 연결이 끊겼어요 (코드 " + e.code + ", " + ago + "). 새로고침해 주세요";
+      bar.textContent = remotePlayer ? '서버 연결이 끊겼어요. 대회 중에는 호스트에게 알려 주세요.' : "서버 연결이 끊겼어요 (코드 " + e.code + ", " + ago + "). 새로고침해 주세요";
       document.body.appendChild(bar);
     });
   }

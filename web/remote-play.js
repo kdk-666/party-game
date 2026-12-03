@@ -1,7 +1,15 @@
 // The laptop owns the player session; the paired phone sends input directly to the server.
 window.remoteControllerConnected = false;
 window.remoteMotionReady = false;
-let remoteFrame = null, remoteBindingKey = null, directBound = false, activeGame = null;
+let remoteFrame = null, remoteBindingKey = null, directBound = false, phonePaired = false, everConnected = false, displayUsable = true, activeGame = null;
+const remoteUi=createRemoteConnectionUi({doc:document,origin:location.origin,requestCode(requestId,force){
+  if(!remoteFrame || !displayUsable || !directBound || ws.readyState!==WebSocket.OPEN)return false;
+  remoteFrame.contentWindow.postMessage({type:'request_pairing',request_id:requestId,force:force===true},location.origin);return true;
+}});
+function markPhoneConnected(){
+  if(!directBound || !phonePaired)return;
+  window.remoteControllerConnected=true;remoteUi.connected(everConnected);everConnected=true;
+}
 function notifyControllerGame() {
   if (directBound && remoteFrame && activeGame) remoteFrame.contentWindow.postMessage({type: 'set_remote_game', game: activeGame}, location.origin);
 }
@@ -25,6 +33,7 @@ ws.addEventListener('message', event => {
     activeGame = game;
     window.remoteMotionReady = false;
     notifyControllerGame();
+    if(directBound && !phonePaired)remoteUi.notConnected();
     if (game === 'tilt_ball') {
       const rules = document.getElementById('guide-rules');
       const instruction = document.createElement('li');
@@ -70,21 +79,36 @@ window.addEventListener('message', event => {
   if (!remoteFrame || event.origin !== location.origin || event.source !== remoteFrame.contentWindow) return;
   const message = event.data;
   if (!message || message.source !== 'remote-controller') return;
+  if(message.type==='display_disconnected'){
+    displayUsable=false;directBound=false;phonePaired=false;window.remoteControllerConnected=false;window.remoteMotionReady=false;
+    remoteUi.terminal('휴대폰 연결 창이 끊겼어요. 대회 중에는 새로고침하지 말고 호스트에게 알려 주세요. 대회가 끝나면 노트북을 새로고침해 다시 참가해 주세요.');
+    return;
+  }
+  if(!displayUsable)return;
   if (message.type === 'display_ready' && remoteBindingKey) {
     remoteFrame.contentWindow.postMessage({type: 'bind_remote', key: remoteBindingKey}, location.origin);
     remoteBindingKey = null;
   } else if (message.type === 'direct_bound') {
     directBound = true;
     notifyControllerGame();
+    if(phonePaired)markPhoneConnected();else if(activeGame)remoteUi.notConnected();
   } else if (message.type === 'controller_connected') {
-    window.remoteControllerConnected = directBound;
-  } else if (message.type === 'controller_disconnected' || message.type === 'bind_error') {
-    window.remoteControllerConnected = false;
-    window.remoteMotionReady = false;
+    phonePaired=true;markPhoneConnected();
+  } else if (message.type === 'controller_disconnected') {
+    phonePaired=false;window.remoteControllerConnected=false;window.remoteMotionReady=false;
+    if(everConnected)remoteUi.disconnected();else if(activeGame && directBound)remoteUi.notConnected();
+  } else if(message.type==='pairing_code') {
+    remoteUi.codeReceived(message.code,message.expires_in,message.request_id);
+  } else if(message.type==='pairing_refresh_error') {
+    remoteUi.error(message.message,message.request_id);
+  } else if(message.type==='bind_error') {
+    displayUsable=false;directBound=false;window.remoteControllerConnected=false;window.remoteMotionReady=false;
+    remoteUi.terminal('휴대폰 연결 창을 참가자에 연결하지 못했어요. 대회 중에는 호스트에게 알려 주세요. 대회가 끝나면 노트북을 새로고침해 다시 참가해 주세요.');
   }
 });
 ws.addEventListener('close', () => {
   window.remoteControllerConnected = false;
-  window.remoteMotionReady = false;
-  if (remoteFrame) remoteFrame.remove();
+  window.remoteMotionReady = false;directBound=false;phonePaired=false;displayUsable=false;
+  if (remoteFrame) {remoteFrame.remove();remoteFrame=null;}
+  remoteUi.terminal('노트북의 서버 연결이 끊겼어요. 대회 중에는 재참가할 수 없으니 호스트에게 알리고 대회가 끝나면 노트북을 새로고침해 다시 참가해 주세요.');
 });

@@ -142,6 +142,6 @@ function setupScoreboard(ws, role, getName) {
     } else if (['round_start', 'return_lobby', 'match_cancelled', 'match_error', 'game_cancelled'].includes(msg.type)) hide();
   });
   ws.addEventListener('close', () => {
-    if (!overlay.hidden) { stopTimers(); footer.textContent = '서버 연결이 끊겼어요. 새로고침해 주세요.'; }
+    if (!overlay.hidden) { stopTimers(); footer.textContent = window.REMOTE_CONTROLLER_MODE ? '서버 연결이 끊겼어요. 대회 중에는 호스트에게 알려 주세요.' : '서버 연결이 끊겼어요. 새로고침해 주세요.'; }
   });
 }

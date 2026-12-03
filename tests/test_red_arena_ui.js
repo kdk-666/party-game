@@ -105,7 +105,8 @@ function statusOrder() {
   const document={querySelector(){return {textContent:''}},getElementById(id){return id==='player-waiting'?waiting:rules;},
     createElement(tag){return tag==='iframe'?{contentWindow:frameWindow,style:{},remove(){}}:{textContent:''};}};
   const location={origin:'https://example.test'};
-  const ctx={window,document,ws,location,JSON};vm.createContext(ctx);vm.runInContext(source,ctx);
+  const createRemoteConnectionUi=()=>({connected(){},notConnected(){},disconnected(){},terminal(){},codeReceived(){},error(){}});
+  const ctx={window,document,ws,location,JSON,createRemoteConnectionUi};vm.createContext(ctx);vm.runInContext(source,ctx);
   wsHandlers.message({data:JSON.stringify({type:'join_ok',data:{remote_bind_key:'x'}})});
   const emit=data=>handlers.message({origin:location.origin,source:frameWindow,data:{source:'remote-controller',...data}});
   emit({type:'direct_bound'});

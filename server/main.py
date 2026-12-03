@@ -483,7 +483,7 @@ def player_page():
         source = page.body.decode('utf-8')
         source = source.replace('<script src="/static/guide.js"></script>',
                                 '<script>window.REMOTE_CONTROLLER_MODE = true;</script>\n<script src="/static/guide.js"></script>', 1)
-        return HTMLResponse(source + '\n<script src="/static/remote-play.js"></script>')
+        return HTMLResponse(source + '\n<script src="/static/remote-connection-ui.js"></script>\n<script src="/static/remote-play.js"></script>')
     return page
 
 

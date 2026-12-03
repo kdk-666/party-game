@@ -92,7 +92,7 @@ function setupGameGuide(ws, getName) {
     if (!token || clicked || preparing || ws.readyState !== WebSocket.OPEN) return;
     const attempt = token;
     const hook = hooks.get(gameId);
-    if (requiresHook && !hook) { hint.textContent = '센서 준비 화면을 불러오지 못했어요. 새로고침해 주세요.'; return; }
+    if (requiresHook && !hook) { hint.textContent = typeof window !== 'undefined' && window.REMOTE_CONTROLLER_MODE ? '센서 준비 화면을 불러오지 못했어요. 대회 중에는 호스트에게 알려 주세요.' : '센서 준비 화면을 불러오지 못했어요. 새로고침해 주세요.'; return; }
     preparing = true; preparationError = ''; readyButton.disabled = true;
     if (hook) {
       const laptopCamera = typeof window !== 'undefined' && window.REMOTE_CONTROLLER_MODE === true && gameId === 'finger_shoot';

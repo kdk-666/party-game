@@ -1,6 +1,6 @@
 """Experimental pairing and input preview, independent of the game lobby."""
 import asyncio
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from io import BytesIO
 import math
 import secrets
@@ -37,8 +37,11 @@ class DisplaySession:
     color_forced: bool = False
     last_color_token: str | None = None
     color_poll_token: str | None = None
+    color_last_poll: float | None = None
+    controller_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
 
 
+HEARTBEAT_TIMEOUT = 8  # Opt-in: older controllers do not send heartbeats.
 router = APIRouter()
 codes = PairingCodes()
 binding_keys = {}
@@ -212,6 +215,8 @@ async def remove_owner(owner):
             del binding_keys[key]
     for session in list(sessions):
         if session.owner is owner:
+            # A pending, unused QR must not survive its laptop player session.
+            codes.invalidate(session)
             session.input_handler = None
             session.jump_handler = None
             session.shoot_handler = None
@@ -227,9 +232,11 @@ async def remove_owner(owner):
                     pass
 
 
-async def input_watchdog(session):
-    while session.active and session.controller is not None:
+async def input_watchdog(session, controller):
+    while session.active and session.controller is controller:
         await asyncio.sleep(0.2)
+        if session.controller is not controller:
+            break
         if session.input_handler and session.last_input is not None and time.monotonic() - session.last_input > 1:
             session.last_input = None
             await session.input_handler(0, 0)
@@ -237,6 +244,43 @@ async def input_watchdog(session):
             session.motion_ready = False
             session.motion_last_status = None
             await notify_motion_ready(session, False)
+async def release_controller(session, controller):
+    # Atomically retire this socket before yielding, so delayed packets cannot
+    # affect a new controller and an old finally block cannot clear its state.
+    async with session.controller_lock:
+        if session.controller is not controller:
+            return False
+        session.controller = None
+        session.last_input = None
+        was_ready = session.motion_ready
+        session.motion_ready = False
+        session.motion_last_status = None
+        session.phase_ready = False
+        session.color_poll_token = None
+        session.color_last_poll = None
+        session.color_delivery_ready = False
+        session.last_color_token = None
+        if session.input_handler:
+            await session.input_handler(0, 0)
+        if session.motion_handler:
+            await session.motion_handler(0)
+        if session.active:
+            try:
+                await session.socket.send_json({'type': 'controller_disconnected', 'data': {}})
+            except (RuntimeError, WebSocketDisconnect):
+                pass
+        if was_ready:
+            await notify_motion_ready(session, False)
+        return True
+
+
+async def close_retired_controller(controller, reason):
+    try:
+        await asyncio.wait_for(controller.close(code=1000, reason=reason), timeout=1)
+    except (RuntimeError, WebSocketDisconnect, asyncio.TimeoutError, OSError):
+        pass
+
+
 WEB = Path(__file__).resolve().parent.parent / 'web'
 
 
@@ -280,6 +324,8 @@ async def remote_color_state(body: dict):
     if session is None:
         raise HTTPException(status_code=401, detail='Invalid session')
     data = {'game': None}
+    if session.game == 'color_hunt':
+        session.color_last_poll = time.monotonic()
     if session.game == 'color_hunt' and session.owner is not None and session.photo_handler is not None:
         data = {'game':'color_hunt', 'name':session.owner_name, 'run':color_run_id, 'event':None}
         if color_round is not None and color_round_deadline is not None:
@@ -308,6 +354,21 @@ async def remote_display(ws: WebSocket):
                     await ws.send_json({'type': 'direct_bound', 'data': {}})
                 else:
                     await ws.send_json({'type': 'bind_error', 'data': {}})
+            elif isinstance(message, dict) and message.get('type') == 'refresh_pairing':
+                # Only the existing bound display may issue a replacement, never
+                # while a controller is connected. The owner session stays intact.
+                request_id = message.get('request_id')
+                valid = type(request_id) is int and 0 <= request_id < 2**31 and session.owner is not None
+                if valid and session.controller is not None and message.get('force') is True:
+                    old_controller = session.controller
+                    if await release_controller(session, old_controller):
+                        asyncio.create_task(close_retired_controller(old_controller, 'controller replaced'))
+                async with session.controller_lock:
+                    code = codes.issue(session) if valid and session.owner is not None and session.controller is None else None
+                if code is not None:
+                    await ws.send_json({'type': 'pairing_code', 'data': {'code': code, 'expires_in': codes.ttl, 'request_id': request_id}})
+                else:
+                    await ws.send_json({'type': 'pairing_refresh_error', 'data': {'message': '현재 새 코드를 만들 수 없어요. 연결 상태를 확인해 주세요.', 'request_id': request_id}})
             elif isinstance(message, dict) and message.get('type') == 'set_game' and session.owner is not None:
                 game = message.get('game')
                 if isinstance(game, str) and len(game) <= 80:
@@ -352,6 +413,7 @@ async def remote_controller(ws: WebSocket):
             await ws.send_json({'type': 'pair_error', 'data': {'message': '잘못된 연결 요청입니다.'}})
             await ws.close(code=1008)
             return
+        heartbeat_enabled = message.get('heartbeat') is True
         session = codes.consume(message.get('code'))
         if session is None or not session.active or session.controller is not None:
             session = None
@@ -362,13 +424,16 @@ async def remote_controller(ws: WebSocket):
         session.color_poll_token = secrets.token_urlsafe(32)
         session.color_delivery_ready = False
         session.last_color_token = None
-        watchdog = asyncio.create_task(input_watchdog(session))
+        watchdog = asyncio.create_task(input_watchdog(session, ws))
         await session.socket.send_json({'type': 'controller_connected', 'data': {}})
+        if session.controller is not ws: return
         phase_snapshot = dict(controller_phase)
         await ws.send_json({'type': 'pair_ok', 'data': {'color_poll_token': session.color_poll_token, 'name':session.owner_name, 'phase':phase_snapshot}})
+        if session.controller is not ws: return
         session.phase_ready = True
         if phase_snapshot['seq'] != controller_phase['seq']:
             await ws.send_json({'type':'controller_phase','data':dict(controller_phase)})
+        if session.controller is not ws: return
         # A game change during pairing is sent after pair_ok, before game events.
         while session.game is not None:
             current_game = session.game
@@ -376,13 +441,23 @@ async def remote_controller(ws: WebSocket):
             if current_game == 'color_hunt' and session.owner_name is not None:
                 data['name'] = session.owner_name
             await ws.send_json({'type': 'game_mode', 'data': data})
+            if session.controller is not ws: return
             if session.game == current_game:
                 break
         session.color_delivery_ready = True
         if session.game == 'color_hunt':
             await send_current_color_round(session)
         while True:
-            message = await ws.receive_json()
+            try:
+                message = await asyncio.wait_for(ws.receive_json(), timeout=HEARTBEAT_TIMEOUT) if heartbeat_enabled else await ws.receive_json()
+            except asyncio.TimeoutError:
+                # Color Hunt deliberately uses HTTP as a fallback for delayed WS.
+                if (session.controller is ws and session.game == 'color_hunt' and session.color_last_poll is not None
+                        and time.monotonic() - session.color_last_poll < HEARTBEAT_TIMEOUT):
+                    continue
+                raise
+            if session.controller is not ws:
+                break
             if (isinstance(message, dict) and message.get('type') == 'control'
                     and message.get('direction') in ('up', 'down', 'left', 'right', 'stop')):
                 direction = message['direction']
@@ -433,29 +508,10 @@ async def remote_controller(ws: WebSocket):
                         await session.input_handler(x, y)
                     else:
                         await session.socket.send_json({'type': message['type'], 'data': {'x': x, 'y': y}})
-    except WebSocketDisconnect:
+    except (WebSocketDisconnect, asyncio.TimeoutError):
         pass
     finally:
         if watchdog is not None:
             watchdog.cancel()
-        if session is not None and session.controller is ws:
-            if session.input_handler:
-                await session.input_handler(0, 0)
-            if session.motion_handler:
-                await session.motion_handler(0)
-            session.last_input = None
-            was_ready = session.motion_ready
-            session.motion_ready = False
-            session.motion_last_status = None
-            session.controller = None
-            session.phase_ready = False
-            session.color_poll_token = None
-            session.color_delivery_ready = False
-            session.last_color_token = None
-            if session.active:
-                try:
-                    await session.socket.send_json({'type': 'controller_disconnected', 'data': {}})
-                except (RuntimeError, WebSocketDisconnect):
-                    pass
-            if was_ready:
-                await notify_motion_ready(session, False)
+        if session is not None and await release_controller(session, ws):
+            asyncio.create_task(close_retired_controller(ws, 'controller disconnected'))

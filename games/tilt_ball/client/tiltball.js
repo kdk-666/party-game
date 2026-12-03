@@ -301,7 +301,7 @@ function setupTiltBall(ws, role, getName, preparationGuide) {
   });
   ws.addEventListener("close", () => {
     clearInterval(tiltTimer); stopSensor(); recal.hidden = true;
-    if (!root.hidden && !isHost) setBanner("서버 연결이 끊겼어요. 새로고침해 주세요");
+    if (!root.hidden && !isHost) setBanner(window.REMOTE_CONTROLLER_MODE ? "서버 연결이 끊겼어요. 대회 중에는 호스트에게 알려 주세요." : "서버 연결이 끊겼어요. 새로고침해 주세요");
   });
 
   // ---------- 그리기 (나무판 위의 유리구슬 미로) ----------

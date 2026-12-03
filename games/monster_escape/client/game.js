@@ -592,7 +592,7 @@ function setupMonsterEscape(ws, role, getName) {
       } else if (!host && me && !me.alive) status.textContent = '탈락했어요 · 관전 중';
       else status.textContent = '좀비를 피해 도망가요!';
       if (remote && !window.remoteControllerConnected && !data.ending) {
-        status.textContent = '휴대폰 연결이 끊겼어요. 노트북을 새로고침하고 다시 연결해 주세요.';
+        status.textContent = '휴대폰 연결을 확인해 주세요. 오른쪽 위에서 새 QR을 만들 수 있어요.';
         status.classList.add('me-connection-error');
       } else if (remote) status.classList.remove('me-connection-error');
     } else if (msg.type === 'me_over') {

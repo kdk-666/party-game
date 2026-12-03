@@ -31,7 +31,7 @@ function setupRingFlight(ws, role, getName, guide) {
     panel.append(frame);
     if (remote) {
       remoteWarning = document.createElement('p');
-      remoteWarning.textContent = '휴대폰 연결이 끊겼어요. 노트북을 새로고침하고 다시 연결해 주세요.';
+      remoteWarning.textContent = '휴대폰 연결을 확인해 주세요. 오른쪽 위에서 새 QR을 만들 수 있어요.';
       remoteWarning.style.cssText = 'position:absolute;z-index:2;top:12%;left:50%;transform:translateX(-50%);max-width:calc(100% - 32px);padding:12px 18px;border:1px solid #e2b66f;border-radius:10px;background:#20282e;color:#fff;font:14px system-ui;text-align:center';
       remoteWarning.hidden = true;
       panel.append(remoteWarning);
