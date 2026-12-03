@@ -25,7 +25,7 @@ from server.match import Match
 from server.preparation import GamePreparation
 from server.standings import build_standings
 from server.tilt_test import install_tilt_test
-from server.remote_pairing import router as remote_pairing_router, issue_binding, remove_owner, remote_motion_ready, broadcast_color_event, prepare_color_mode, broadcast_controller_phase
+from server.remote_pairing import router as remote_pairing_router, issue_binding, remove_owner, remote_motion_ready, remote_controller_connected, broadcast_color_event, prepare_color_mode, broadcast_controller_phase
 
 class PublicStaticFiles(StaticFiles):
     async def get_response(self, path, scope):
@@ -138,13 +138,23 @@ def test_mode_enabled():
     return os.environ.get('PARTY_TEST_MODE') == '1'
 
 
+def controller_status_snapshot():
+    # The host receives only names and booleans, never pairing credentials.
+    return [{'name': name, 'connected': remote_controller_connected(owner)}
+            for owner, name in list(players.items())]
+
+
 async def send_lobby():
     enabled = test_mode_enabled()
-    await to_hosts({"type": "lobby", "data": {
+    data = {
         "players": list(players.values()),
         "test_games": [{'id': game_id, 'name': info['name'], 'maps': info.get('test_maps', []), 'previews': info['test_map_previews'](len(players)) if 'test_map_previews' in info else [], 'previews_by_count': {n: info['test_map_previews'](n) for n in range(1, 5)} if game_id == 'monster_escape' else {}} for game_id, info in GAME_REGISTRY.items()] if enabled else [],
         "test_mode": enabled,
-    }})
+    }
+    if os.environ.get('PARTY_REMOTE_EXPERIMENT') == '1':
+        data['remote_controllers'] = True
+        data['controller_status'] = controller_status_snapshot()
+    await to_hosts({"type": "lobby", "data": data})
 def virtual_names(real_names, count):
     if type(count) is not int or not 0 <= count <= MAX_PLAYERS - len(real_names):
         raise ValueError("가상 참가자 수가 올바르지 않아요.")
@@ -335,7 +345,9 @@ async def ws_host(ws: WebSocket):
     try:
         while True:
             msg = json.loads(await ws.receive_text())
-            if msg["type"] == "start" and players and not (
+            if msg["type"] == "controller_status_query" and os.environ.get('PARTY_REMOTE_EXPERIMENT') == '1':
+                await ws.send_json({'type': 'controller_status', 'data': controller_status_snapshot()})
+            elif msg["type"] == "start" and players and not (
                     (game is not None and game.running)
                     or (match_task is not None and not match_task.done())
             ):

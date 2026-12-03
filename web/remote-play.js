@@ -6,8 +6,10 @@ const remoteUi=createRemoteConnectionUi({doc:document,origin:location.origin,req
   if(!remoteFrame || !displayUsable || !directBound || ws.readyState!==WebSocket.OPEN)return false;
   remoteFrame.contentWindow.postMessage({type:'request_pairing',request_id:requestId,force:force===true},location.origin);return true;
 }});
+function setWaitingTip(text){const tip=document.querySelector('#player-waiting .waiting-tip');if(tip)tip.textContent=text;}
 function markPhoneConnected(){
   if(!directBound || !phonePaired)return;
+  setWaitingTip('휴대폰이 연결됐어요. 호스트가 게임을 시작할 때까지 기다려 주세요.');
   window.remoteControllerConnected=true;remoteUi.connected(everConnected);everConnected=true;
 }
 function notifyControllerGame() {
@@ -18,11 +20,12 @@ ws.addEventListener('message', event => {
   const message = JSON.parse(event.data);
   if (message.type === 'join_ok' && !remoteFrame) {
     remoteBindingKey = message.data && message.data.remote_bind_key;
-    document.querySelector('#player-waiting .waiting-tip').textContent = '먼저 휴대폰을 연결한 뒤 호스트가 게임을 시작해요.';
+    setWaitingTip('먼저 휴대폰을 연결한 뒤 호스트가 게임을 시작해요.');
     remoteFrame = document.createElement('iframe');
     remoteFrame.title = '휴대폰 컨트롤러 연결';
     remoteFrame.src = '/remote-display';
-    remoteFrame.style.cssText = 'display:block;width:100%;height:720px;border:0;margin-top:16px';
+    remoteFrame.style.cssText = 'display:block;width:100%;height:540px;border:0';
+    document.getElementById('player-waiting').classList?.add('remote-pairing');
     document.getElementById('player-waiting').appendChild(remoteFrame);
   } else if (['return_lobby', 'match_cancelled', 'match_error', 'game_cancelled'].includes(message.type)) {
     activeGame = null; window.remoteMotionReady = false;
@@ -81,11 +84,14 @@ window.addEventListener('message', event => {
   if (!message || message.source !== 'remote-controller') return;
   if(message.type==='display_disconnected'){
     displayUsable=false;directBound=false;phonePaired=false;window.remoteControllerConnected=false;window.remoteMotionReady=false;
+    setWaitingTip('휴대폰 연결 창이 끊겼어요. 호스트에게 알려 주세요.');
     remoteUi.terminal('휴대폰 연결 창이 끊겼어요. 대회 중에는 새로고침하지 말고 호스트에게 알려 주세요. 대회가 끝나면 노트북을 새로고침해 다시 참가해 주세요.');
     return;
   }
   if(!displayUsable)return;
-  if (message.type === 'display_ready' && remoteBindingKey) {
+  if (message.type === 'display_height' && Number.isFinite(message.height)) {
+    remoteFrame.style.height = Math.max(100, Math.min(1200, Math.ceil(message.height) + 2)) + 'px';
+  } else if (message.type === 'display_ready' && remoteBindingKey) {
     remoteFrame.contentWindow.postMessage({type: 'bind_remote', key: remoteBindingKey}, location.origin);
     remoteBindingKey = null;
   } else if (message.type === 'direct_bound') {
@@ -93,9 +99,10 @@ window.addEventListener('message', event => {
     notifyControllerGame();
     if(phonePaired)markPhoneConnected();else if(activeGame)remoteUi.notConnected();
   } else if (message.type === 'controller_connected') {
-    phonePaired=true;markPhoneConnected();
+    remoteFrame.style.height='116px';phonePaired=true;markPhoneConnected();
   } else if (message.type === 'controller_disconnected') {
-    phonePaired=false;window.remoteControllerConnected=false;window.remoteMotionReady=false;
+    remoteFrame.style.height='540px';phonePaired=false;window.remoteControllerConnected=false;window.remoteMotionReady=false;
+    setWaitingTip('휴대폰 연결이 끊겼어요. 새 QR 코드로 다시 연결해 주세요.');
     if(everConnected)remoteUi.disconnected();else if(activeGame && directBound)remoteUi.notConnected();
   } else if(message.type==='pairing_code') {
     remoteUi.codeReceived(message.code,message.expires_in,message.request_id);
@@ -109,6 +116,7 @@ window.addEventListener('message', event => {
 ws.addEventListener('close', () => {
   window.remoteControllerConnected = false;
   window.remoteMotionReady = false;directBound=false;phonePaired=false;displayUsable=false;
+  setWaitingTip('노트북의 서버 연결이 끊겼어요. 호스트에게 알려 주세요.');
   if (remoteFrame) {remoteFrame.remove();remoteFrame=null;}
   remoteUi.terminal('노트북의 서버 연결이 끊겼어요. 대회 중에는 재참가할 수 없으니 호스트에게 알리고 대회가 끝나면 노트북을 새로고침해 다시 참가해 주세요.');
 });

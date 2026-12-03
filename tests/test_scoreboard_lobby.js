@@ -6,8 +6,8 @@ const vm = require('vm');
 const source = fs.readFileSync(path.join(__dirname, '..', 'web', 'host-lobby.js'), 'utf8');
 const ids = ['host-waiting', 'host-game', 'lobby-players', 'lobby-count', 'start', 'host-back', 'host-connection', 'bg', 'test-mode', 'test-game'];
 const elements = {};
-function element() { return {hidden: false, disabled: false, textContent: '', className: '', classList: {add() {}}, style: {}, children: [],
-  replaceChildren() { this.children = []; }, append(child) { this.children.push(child); },
+function element() { return {hidden: false, disabled: false, textContent: '', className: '', classList: {add() {}, toggle() {}}, dataset: {}, style: {}, children: [],
+  replaceChildren() { this.children = []; }, append(child) { this.children.push(child); }, querySelectorAll() { return []; },
   addEventListener(type, fn) { this['on' + type] = fn; }}; }
 for (const id of ids) elements[id] = element();
 const select = elements['test-game'];
@@ -16,8 +16,8 @@ select.replaceChildren = function(option) { this.options = [option]; this.value 
 select.add = function(option) { this.options.push(option); };
 const listeners = {};
 const ws = {readyState: 1, send(message) { this.lastMessage = JSON.parse(message); }, addEventListener(type, fn) { (listeners[type] || (listeners[type] = [])).push(fn); }};
-const document = {getElementById: id => elements[id], createElement: () => element()};
-const context = {document, WebSocket: {OPEN: 1}, Option: function(text, value) { this.text = text; this.value = value; }, JSON}; vm.createContext(context); vm.runInContext(source, context);
+const document = {getElementById: id => elements[id], createElement: () => element(), addEventListener() {}};
+const context = {document, WebSocket: {OPEN: 1}, Option: function(text, value) { this.text = text; this.value = value; }, JSON, setInterval() { return 1; }, clearInterval() {}}; vm.createContext(context); vm.runInContext(source, context);
 context.setupHostLobby(ws);
 function event(type, data = {}) { for (const fn of listeners.message || []) fn({data: JSON.stringify({type, data})}); }
 event('lobby', {players: ['민지', '서연']});

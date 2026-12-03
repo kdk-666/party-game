@@ -2,6 +2,8 @@ function setupHostLobby(ws) {
   const waiting = document.getElementById('host-waiting');
   const game = document.getElementById('host-game');
   const slots = document.getElementById('lobby-players');
+  const controllerHeading = document.getElementById('controller-heading');
+  const controllerHelp = document.getElementById('controller-help');
   const count = document.getElementById('lobby-count');
   const start = document.getElementById('start');
   const back = document.getElementById('host-back');
@@ -15,6 +17,36 @@ function setupHostLobby(ws) {
   const mapLegend = document.getElementById('test-map-legend');
   let testGames = [];
   let names = [];
+  let remoteControllers = false;
+  let controllerStates = null;
+  let lastControllerUpdate = 0;
+  function updateControllerPills() {
+    slots.querySelectorAll('.controller-pill[data-name]').forEach(pill => {
+      const connected = controllerStates?.get(pill.dataset.name);
+      const state = connected === true ? 'connected' : connected === false ? 'waiting' : 'unknown';
+      const text = state === 'connected' ? '연결됨' : state === 'waiting' ? '연결 대기' : '확인 중';
+      if (pill.dataset.state !== state) {
+        pill.dataset.state = state;
+        pill.textContent = text;
+      }
+    });
+  }
+  function receiveControllerStates(data) {
+    if (!Array.isArray(data)) return;
+    controllerStates = new Map(data.filter(entry => entry && typeof entry.name === 'string' && typeof entry.connected === 'boolean').map(entry => [entry.name, entry.connected]));
+    lastControllerUpdate = Date.now();
+    updateControllerPills();
+  }
+  function queryControllerStates() {
+    if (!remoteControllers || waiting.hidden || ws.readyState !== WebSocket.OPEN) return;
+    if (lastControllerUpdate && Date.now() - lastControllerUpdate > 7000) {
+      controllerStates = null;
+      updateControllerPills();
+    }
+    ws.send(JSON.stringify({type: 'controller_status_query'}));
+  }
+  const controllerTimer = setInterval(queryControllerStates, 1500);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) queryControllerStates(); });
   const invincibleSelect = document.getElementById('test-virtual-invincible');
   const virtualSelect = document.getElementById('test-virtual-count');
   function virtualCount() { return virtualSelect && !testMode.hidden && names.length ? Number(virtualSelect.value) || 0 : 0; }
@@ -84,12 +116,26 @@ function setupHostLobby(ws) {
     if (invincibleSelect) invincibleSelect.disabled = !bots;
     count.textContent = `${names.length + bots} / 4명 참가 중` + (bots ? ` (가상 ${bots}명)` : '');
     slots.replaceChildren();
+    slots.classList.toggle('with-controllers', remoteControllers);
+    if (controllerHeading) controllerHeading.hidden = !remoteControllers;
+    if (controllerHelp) controllerHelp.hidden = !remoteControllers;
     for (let i = 0; i < 4; i++) {
       const item = document.createElement('li');
-      item.textContent = names[i] || (i < names.length + bots ? `가상 참가자 (${i - names.length + 1})` : '참가자 기다리는 중');
+      const label = document.createElement('span');
+      label.className = 'lobby-player-name';
+      label.textContent = names[i] || (i < names.length + bots ? `가상 참가자 (${i - names.length + 1})` : '참가자 기다리는 중');
+      item.append(label);
       if (i < names.length + bots) item.classList.add('joined');
+      if (remoteControllers) {
+        const status = document.createElement('span');
+        status.className = 'controller-pill';
+        if (i < names.length) status.dataset.name = names[i];
+        else { status.classList.add('not-applicable'); status.textContent = i < names.length + bots ? '필요 없음' : '—'; }
+        item.append(status);
+      }
       slots.append(item);
     }
+    updateControllerPills();
     start.disabled = names.length === 0 || ws.readyState !== WebSocket.OPEN;
     drawMapCards();
   }
@@ -110,11 +156,14 @@ function setupHostLobby(ws) {
     document.getElementById('bg').style.background = ''; drawLobby();
   });
   ws.addEventListener('open', () => { connection.textContent = '참가자를 기다리고 있어요.'; drawLobby(); });
-  ws.addEventListener('close', () => { connection.textContent = '서버 연결이 끊겼어요. 새로고침해 주세요.'; drawLobby(); });
+  ws.addEventListener('close', () => { clearInterval(controllerTimer); controllerStates = null; connection.textContent = '서버 연결이 끊겼어요. 새로고침해 주세요.'; drawLobby(); });
   ws.addEventListener('message', event => {
     const msg = JSON.parse(event.data), data = msg.data || {};
     if (msg.type === 'lobby') {
       names = Array.isArray(data.players) ? data.players : [];
+      remoteControllers = data.remote_controllers === true;
+      if (remoteControllers) receiveControllerStates(data.controller_status);
+      else { controllerStates = null; lastControllerUpdate = 0; }
       const selected = testGame.value;
       testMode.hidden = data.test_mode !== true;
       testGame.replaceChildren(new Option('일반 대회 (랜덤)', ''));
@@ -128,6 +177,8 @@ function setupHostLobby(ws) {
       syncVirtual();
       drawMaps(true);
       drawLobby();
+    } else if (msg.type === 'controller_status' && remoteControllers) {
+      receiveControllerStates(data);
     } else if (msg.type === 'start_error') {
       connection.textContent = data.message || '게임을 시작하지 못했어요.';
     } else if (msg.type === 'countdown') {
@@ -136,7 +187,7 @@ function setupHostLobby(ws) {
       showGame(); back.hidden = true;
     } else if (msg.type === 'return_lobby') {
       game.hidden = true; waiting.hidden = false; back.hidden = true;
-      document.getElementById('bg').style.background = ''; drawLobby();
+      document.getElementById('bg').style.background = ''; drawLobby(); queryControllerStates();
     } else if (['match_cancelled', 'match_error', 'game_cancelled'].includes(msg.type)) {
       showGame(); back.hidden = false;
     }

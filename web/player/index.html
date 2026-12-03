@@ -5,13 +5,14 @@
 <link rel="stylesheet" href="/static/lobby.css">
 <link rel="stylesheet" href="/static/scoreboard.css">
 
-<title>Motion Party</title>
-<body id="bg" style="font-family:sans-serif;text-align:center;transition:background .2s">
-<h1 class="brand">Motion Party</h1>
+<title>Relay Mini</title>
+<body id="bg" class="player-page" style="text-align:center;transition:background .2s">
+<h1 class="brand"><span>Relay</span> <span>Mini</span></h1>
 <p class="brand-caption">친구들과 함께하는 파티 게임</p>
 
 <div id="form" class="player-card">
-  <p class="lobby-kicker">JOIN THE PARTY</p>
+  <div class="welcome-players" aria-hidden="true"><i></i><i></i><i></i></div>
+  <p class="lobby-kicker">함께 플레이</p>
   <h2>게임에 참가하기</h2>
   <p>닉네임을 입력하고 파티에 합류해요!</p>
   <label for="name" class="player-label">닉네임</label>
@@ -19,12 +20,13 @@
   <button id="btn" class="lobby-button" style="margin-top:16px">파티 참가하기</button>
 </div>
 <section id="player-waiting" class="player-card waiting-card" hidden>
-  <div class="waiting-badge" aria-hidden="true">✓</div>
-  <p class="lobby-kicker">READY TO PLAY</p>
-  <h2>참가 완료!</h2>
-  <p><strong id="waiting-name"></strong>님, 파티에 오신 걸 환영해요.</p>
-  <div class="waiting-tip">🎮 호스트가 게임을 시작할 때까지 잠깐만 기다려 주세요.</div>
-  <p class="waiting-dots" aria-hidden="true">● ● ●</p>
+  <div class="waiting-intro">
+    <div class="waiting-badge" aria-hidden="true"></div>
+    <p class="lobby-kicker">대기실</p>
+    <h2>참가 완료!</h2>
+    <p><strong id="waiting-name"></strong>님, 파티에 오신 걸 환영해요.</p>
+    <div class="waiting-tip">호스트가 게임을 시작할 때까지 잠깐만 기다려 주세요.</div>
+  </div>
 </section>
 
 <p id="msg" class="player-status" aria-live="polite"></p>

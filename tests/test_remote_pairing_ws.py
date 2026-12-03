@@ -165,6 +165,134 @@ def test_color_http_fallback_keeps_session_during_websocket_delay(monkeypatch):
             assert client.post('/remote-color-state',json={'token':token}).status_code==401
 
 
+def test_resume_replaces_old_socket_rotates_secret_and_qr_revokes():
+    import server.remote_pairing as pairing
+    owner=object();received=[]
+    async def handler(x,y):received.append((x,y))
+    key=issue_binding(owner,handler,owner_name='가람')
+    with TestClient(app) as client, client.websocket_connect('/ws/remote-display') as display:
+        code=display.receive_json()['data']['code'];display.send_json({'type':'bind','key':key});assert display.receive_json()['type']=='direct_bound'
+        display.send_json({'type':'set_game','game':'tilt_ball'});session=next(s for s in pairing.sessions if s.owner is owner);wait_until(lambda:session.game=='tilt_ball')
+        with client.websocket_connect('/ws/remote-controller') as old:
+            old.send_json({'type':'pair','code':code});first=old.receive_json()['data']['resume_token'];assert len(first)==43
+            assert old.receive_json()['type']=='game_mode';assert display.receive_json()['type']=='controller_connected'
+            old.send_json({'type':'tilt','x':.8,'y':.2});wait_until(lambda:received and received[-1]==(.8,.2))
+            with client.websocket_connect('/ws/remote-controller') as resumed:
+                resumed.send_json({'type':'resume','token':first,'heartbeat':True})
+                assert display.receive_json()['type']=='controller_disconnected';assert display.receive_json()['type']=='controller_connected'
+                second=resumed.receive_json()['data']['resume_token'];assert second!=first and len(second)==43
+                assert resumed.receive_json()['data']['game']=='tilt_ball';assert received[-1]==(0,0)
+                with client.websocket_connect('/ws/remote-controller') as replay:
+                    replay.send_json({'type':'resume','token':first});assert replay.receive_json()['type']=='pair_error'
+                resumed.send_json({'type':'tilt','x':-.4,'y':.1});wait_until(lambda:received[-1]==(-.4,.1))
+                display.send_json({'type':'refresh_pairing','request_id':44,'force':True})
+                assert display.receive_json()['type']=='controller_disconnected';newcode=display.receive_json()['data']['code']
+                with client.websocket_connect('/ws/remote-controller') as revoked:
+                    revoked.send_json({'type':'resume','token':second});assert revoked.receive_json()['type']=='pair_error'
+                with client.websocket_connect('/ws/remote-controller') as new:
+                    new.send_json({'type':'pair','code':newcode});third=new.receive_json()['data']['resume_token'];assert third not in (first,second)
+                    assert new.receive_json()['type']=='game_mode';assert display.receive_json()['type']=='controller_connected'
+                assert display.receive_json()['type']=='controller_disconnected'
+
+
+@pytest.mark.parametrize('game',['tilt_ball','monster_escape','ring_flight','red_light','color_hunt','finger_shoot'])
+def test_resume_restores_game_and_same_owner(game):
+    import server.remote_pairing as pairing
+    owner=object()
+    async def handler(x,y):pass
+    key=issue_binding(owner,handler,owner_name='나래')
+    with TestClient(app) as client, client.websocket_connect('/ws/remote-display') as display:
+        code=display.receive_json()['data']['code'];display.send_json({'type':'bind','key':key});assert display.receive_json()['type']=='direct_bound'
+        display.send_json({'type':'set_game','game':game});session=next(s for s in pairing.sessions if s.owner is owner);wait_until(lambda:session.game==game)
+        with client.websocket_connect('/ws/remote-controller') as phone:
+            phone.send_json({'type':'pair','code':code});initial=phone.receive_json()['data'];assert phone.receive_json()['data']['game']==game;assert display.receive_json()['type']=='controller_connected'
+        assert display.receive_json()['type']=='controller_disconnected'
+        with client.websocket_connect('/ws/remote-controller') as phone:
+            phone.send_json({'type':'resume','token':initial['resume_token']});assert display.receive_json()['type']=='controller_connected'
+            restored=phone.receive_json()['data'];mode=phone.receive_json()['data']
+            assert mode['game']==game and restored['name']=='나래' and session.owner is owner
+            assert restored['resume_token']!=initial['resume_token'] and restored['color_poll_token']!=initial['color_poll_token']
+            if game=='red_light':assert session.motion_ready is False
+        assert display.receive_json()['type']=='controller_disconnected'
+
+
+def test_issuing_new_qr_revokes_disconnected_phone_token():
+    owner=object()
+    async def handler(x,y):pass
+    key=issue_binding(owner,handler)
+    with TestClient(app) as client, client.websocket_connect('/ws/remote-display') as display:
+        code=display.receive_json()['data']['code'];display.send_json({'type':'bind','key':key});assert display.receive_json()['type']=='direct_bound'
+        with client.websocket_connect('/ws/remote-controller') as phone:
+            phone.send_json({'type':'pair','code':code});token=phone.receive_json()['data']['resume_token'];assert display.receive_json()['type']=='controller_connected'
+        assert display.receive_json()['type']=='controller_disconnected'
+        display.send_json({'type':'refresh_pairing','request_id':81});fresh=display.receive_json()['data']['code']
+        with client.websocket_connect('/ws/remote-controller') as stale:
+            stale.send_json({'type':'resume','token':token});assert stale.receive_json()['type']=='pair_error'
+        with client.websocket_connect('/ws/remote-controller') as replacement:
+            replacement.send_json({'type':'pair','code':fresh});assert replacement.receive_json()['type']=='pair_ok';assert display.receive_json()['type']=='controller_connected'
+        assert display.receive_json()['type']=='controller_disconnected'
+
+
+def test_simultaneous_resume_only_one_claims_token():
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+    import server.remote_pairing as pairing
+    owner=object()
+    async def handler(x,y):pass
+    key=issue_binding(owner,handler)
+    with TestClient(app) as client, client.websocket_connect('/ws/remote-display') as display:
+        code=display.receive_json()['data']['code'];display.send_json({'type':'bind','key':key});assert display.receive_json()['type']=='direct_bound'
+        session=next(s for s in pairing.sessions if s.owner is owner)
+        with client.websocket_connect('/ws/remote-controller') as original:
+            original.send_json({'type':'pair','code':code});token=original.receive_json()['data']['resume_token'];assert display.receive_json()['type']=='controller_connected'
+            with client.websocket_connect('/ws/remote-controller') as first, client.websocket_connect('/ws/remote-controller') as second:
+                barrier=Barrier(2)
+                def attempt(socket):
+                    barrier.wait();socket.send_json({'type':'resume','token':token});return socket.receive_json()['type']
+                with ThreadPoolExecutor(max_workers=2) as pool:
+                    outcomes=list(pool.map(attempt,[first,second]))
+                assert sorted(outcomes)==['pair_error','pair_ok']
+                assert display.receive_json()['type']=='controller_disconnected';assert display.receive_json()['type']=='controller_connected'
+                assert session.controller is not None and session.resume_token!=token
+            assert display.receive_json()['type']=='controller_disconnected'
+
+
+def test_phone_paired_before_laptop_binding_receives_resume_secret():
+    owner=object()
+    async def handler(x,y):pass
+    key=issue_binding(owner,handler,owner_name='가람')
+    with TestClient(app) as client, client.websocket_connect('/ws/remote-display') as display:
+        code=display.receive_json()['data']['code']
+        with client.websocket_connect('/ws/remote-controller') as phone:
+            phone.send_json({'type':'pair','code':code});assert phone.receive_json()['data']['resume_token'] is None
+            assert display.receive_json()['type']=='controller_connected'
+            display.send_json({'type':'bind','key':key});assert display.receive_json()['type']=='direct_bound'
+            issued=phone.receive_json();assert issued['type']=='resume_token' and len(issued['data']['token'])==43
+        assert display.receive_json()['type']=='controller_disconnected'
+        with client.websocket_connect('/ws/remote-controller') as resumed:
+            resumed.send_json({'type':'resume','token':issued['data']['token']});assert resumed.receive_json()['type']=='pair_ok';assert display.receive_json()['type']=='controller_connected'
+        assert display.receive_json()['type']=='controller_disconnected'
+
+
+def test_resume_expiration_and_owner_revocation():
+    import server.remote_pairing as pairing
+    owner=object()
+    async def handler(x,y):pass
+    key=issue_binding(owner,handler)
+    with TestClient(app) as client, client.websocket_connect('/ws/remote-display') as display:
+        code=display.receive_json()['data']['code'];display.send_json({'type':'bind','key':key});assert display.receive_json()['type']=='direct_bound'
+        session=next(s for s in pairing.sessions if s.owner is owner)
+        with client.websocket_connect('/ws/remote-controller') as phone:
+            phone.send_json({'type':'pair','code':code});token=phone.receive_json()['data']['resume_token'];assert display.receive_json()['type']=='controller_connected'
+            session.resume_deadline=time.monotonic()-1
+            with client.websocket_connect('/ws/remote-controller') as expired:
+                expired.send_json({'type':'resume','token':token});assert expired.receive_json()['type']=='pair_error'
+            assert session.controller is not None
+            client.portal.call(remove_owner,owner);assert session.resume_token is None
+            with client.websocket_connect('/ws/remote-controller') as revoked:
+                revoked.send_json({'type':'resume','token':token});assert revoked.receive_json()['type']=='pair_error'
+
+
 def test_owner_disconnect_invalidates_unused_qr_and_cannot_refresh():
     owner=object()
     async def handler(x,y): pass
@@ -359,8 +487,8 @@ def test_display_disconnect_invalidates_code():
 
 def test_pages_available():
     with TestClient(app) as client:
-        assert '노트북 화면 연결 실험' in client.get('/remote-display').text
-        assert '파티 컨트롤러' in client.get('/remote-controller').text
+        assert '<h1>휴대폰 연결</h1>' in client.get('/remote-display').text
+        assert 'Relay Mini 컨트롤러' in client.get('/remote-controller').text
 
 
 def test_qr_is_png_and_rejects_invalid_urls():

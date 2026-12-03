@@ -1,9 +1,18 @@
 <!doctype html>
-<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>원격 화면 실험</title>
-<style>body{font:18px sans-serif;max-width:38rem;margin:3rem auto;padding:0 1rem;color:#233} code{display:block;overflow-wrap:anywhere;padding:1rem;background:#eef} #direction{font-size:2rem;color:#136} a{color:#146}</style></head>
-<body><h1>노트북 화면 연결 실험</h1><p>휴대폰 카메라로 QR 코드를 스캔하면 자동으로 연결됩니다. QR 코드는 2분 동안 한 번만 사용할 수 있습니다.</p>
-<img id="qr" width="260" height="260" alt="휴대폰 연결 QR 코드" hidden>
-<p>QR 코드가 안 되면 아래 주소와 코드를 직접 입력하세요.</p><p><a id="controller-link" href="remote-controller" target="_blank" rel="noopener">휴대폰 컨트롤러 열기</a></p><p id="address"></p><code id="code">코드를 기다리는 중...</code><p id="status" role="status">서버에 연결하는 중...</p><button id="renew-code" type="button" hidden disabled>새 QR 코드 만들기</button><p id="input-indicator">마지막 입력: <strong id="direction">없음</strong></p><p>코드가 만료되면 새 QR 코드를 만들어 주세요.</p>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>휴대폰 연결</title>
+<style>
+*{box-sizing:border-box} [hidden]{display:none!important} body{margin:0;padding:0;color:#292d2f;font:15px/1.5 system-ui,-apple-system,'Noto Sans KR',sans-serif;text-align:center}
+.pairing-panel{padding:16px 14px;border:1px solid #e7eaeb;border-radius:16px;background:#f0f9f5}
+.pairing-kicker{margin:0 0 3px;color:#b94936;font-size:12px;font-weight:800}.pairing-panel h1{margin:0;font-size:20px;letter-spacing:-.03em}
+.pair-details p{margin:8px 0;color:#666e70;font-size:13px}.pair-details img{display:block;width:190px;height:190px;max-width:100%;margin:12px auto;padding:8px;border:1px solid #e1e5e6;border-radius:12px;background:#fff}
+.pair-details a{color:#24656c;font-weight:700}.pair-details #address{overflow-wrap:anywhere;font-size:12px}.pair-details code{display:block;overflow-wrap:anywhere;padding:7px;border:1px solid #e0e5e6;border-radius:8px;background:#fff;color:#51595b;font:12px/1.4 monospace;user-select:all}
+#status{margin:10px 0 0;color:#286358;font-size:13px;font-weight:700} #renew-code{min-height:38px;margin-top:9px;padding:7px 13px;border:1px solid #4c8c91;border-radius:9px;color:#24656c;background:#fff;font:700 13px system-ui;cursor:pointer} #renew-code:disabled{opacity:.6;cursor:wait} #renew-code:focus-visible{outline:3px solid #327b85;outline-offset:3px}
+#input-indicator{margin:8px 0 0;color:#60676a;font-size:13px}.is-paired .pair-details,.is-paired #renew-code{display:none!important}
+</style></head>
+<body><main class="pairing-panel"><p class="pairing-kicker">내 컨트롤러</p><h1>휴대폰 연결</h1>
+<div class="pair-details"><p>휴대폰 카메라로 QR을 스캔해 주세요.</p>
+<img id="qr" width="190" height="190" alt="휴대폰 연결 QR 코드" hidden>
+<p>QR이 안 되면 주소와 코드를 직접 입력하세요.</p><p><a id="controller-link" href="remote-controller" target="_blank" rel="noopener">휴대폰 컨트롤러 열기</a></p><p id="address"></p><code id="code">코드를 기다리는 중...</code><p>코드는 2분 동안 한 번만 사용할 수 있어요.</p></div><p id="status" role="status">서버에 연결하는 중...</p><button id="renew-code" type="button" hidden disabled>새 QR 코드 만들기</button><p id="input-indicator">마지막 입력: <strong id="direction">없음</strong></p></main>
 <script>
 const scheme = location.protocol === 'https:' ? 'wss:' : 'ws:';
 const base = location.pathname.replace(/\/remote-display$/, '');
@@ -12,6 +21,10 @@ const status = document.querySelector('#status');
 let paired = false, bound = window.parent === window, refreshPending = false, refreshId=null, refreshTimer=null, localRequest=1000000000, qrGeneration = 0, qrUrl = null, expiryTimer = null;
 const qr=document.querySelector('#qr'), code=document.querySelector('#code'), renew=document.querySelector('#renew-code');
 const tellParent=(type,data={})=>{if(window.parent!==window)window.parent.postMessage({source:'remote-controller',type,...data},location.origin);};
+const panel=document.querySelector('.pairing-panel');
+const reportHeight=()=>tellParent('display_height',{height:Math.ceil(panel.getBoundingClientRect().height)});
+if(typeof ResizeObserver==='function')new ResizeObserver(reportHeight).observe(panel);
+window.addEventListener('resize',reportHeight);
 function clearQr(){qrGeneration++;qr.hidden=true;qr.removeAttribute('src');if(qrUrl)URL.revokeObjectURL(qrUrl);qrUrl=null;clearTimeout(expiryTimer);}
 function requestPairing(id,force=false){
   if(!Number.isSafeInteger(id))id=localRequest++;
@@ -55,9 +68,9 @@ ws.onmessage = async e => {
   }else if(m.type==='bind_error'){
     status.textContent='참가자 연결에 실패했어요. 대회가 진행 중이라면 호스트에게 알려 주세요.';
   }else if(m.type==='controller_connected'){
-    paired=true;clearTimeout(refreshTimer);refreshPending=false;refreshId=null;renew.disabled=true;clearQr();status.textContent='휴대폰이 연결됐어요.';code.textContent='연결 완료';
+    paired=true;document.body.classList.add('is-paired');clearTimeout(refreshTimer);refreshPending=false;refreshId=null;renew.disabled=true;clearQr();status.textContent='휴대폰이 연결됐어요.';code.textContent='연결 완료';
   }else if(m.type==='controller_disconnected'){
-    paired=false;renew.disabled=!bound;clearQr();code.textContent='새 QR 코드를 만들어 주세요.';
+    paired=false;document.body.classList.remove('is-paired');renew.disabled=!bound;clearQr();code.textContent='새 QR 코드를 만들어 주세요.';
     status.textContent='휴대폰 연결이 끊겼어요. 노트북을 새로고침하지 말고 새 QR 코드를 만들어 주세요.';document.querySelector('#direction').textContent='없음';
   }else if(m.type==='control')document.querySelector('#direction').textContent={up:'위',down:'아래',left:'왼쪽',right:'오른쪽',stop:'정지'}[data.direction]||'없음';
   else if(m.type==='tilt')document.querySelector('#direction').textContent='기울기 조작 중';

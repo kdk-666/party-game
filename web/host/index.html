@@ -1,28 +1,34 @@
 ﻿<!doctype html>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="/static/guide.css">
 <link rel="stylesheet" href="/static/lobby.css">
 <link rel="stylesheet" href="/static/scoreboard.css">
 
-<title>미정</title>
-<body id="bg" style="font-family:sans-serif;text-align:center;transition:background .2s">
-<h1 class="brand">미정</h1>
-<p class="brand-caption"></p>
+<title>Relay Mini</title>
+<body id="bg" class="host-page" style="text-align:center;transition:background .2s">
+<h1 class="brand"><span>Relay</span> <span>Mini</span></h1>
+<p class="brand-caption">친구들이 모이면 함께 시작해요</p>
 
 <main id="host-waiting" class="host-waiting">
   <section id="lobby" class="lobby-card qr-card">
-    <p class="lobby-kicker">JOIN THE PARTY</p>
-    <h2>휴대폰으로 참가하기</h2>
-    <p>카메라로 QR 코드를 스캔해 주세요.</p>
+    <p class="lobby-kicker">함께 플레이</p>
+    <h2>친구들을 초대해요</h2>
+    <p>QR 코드를 스캔하거나 아래 주소로 접속해 주세요.</p>
     <div class="qr-box"><img id="qr" width="250" alt="참가 페이지 QR 코드"></div>
     <p id="url"></p>
   </section>
 
-  <section class="lobby-card">
-    <p class="lobby-kicker">PLAYER LOBBY</p>
-    <h2>참가자</h2>
-    <p id="lobby-count" class="lobby-count">0 / 4명 참가 중</p>
-    <ul id="lobby-players" class="lobby-slots"></ul>
+  <section class="lobby-card players-card">
+      <div class="players-title">
+        <div><p class="lobby-kicker">대기실</p><h2>참가자</h2></div>
+        <p id="lobby-count" class="lobby-count">0 / 4명 참가 중</p>
+      </div>
+      <div id="controller-heading" class="controller-heading" hidden><span>플레이어</span><span>컨트롤러</span></div>
+      <ul id="lobby-players" class="lobby-slots"></ul>
+      <p id="controller-help" class="controller-help" hidden>각자의 노트북에서 휴대폰을 연결해 주세요.</p>
+    </section>
+    <div class="lobby-actions">
     <div id="test-mode" class="test-mode" hidden>
       <label for="test-game">🧪 테스트 모드 · 게임 선택</label>
       <select id="test-game"><option value="">일반 대회 (랜덤)</option></select>
@@ -40,7 +46,7 @@
     </div>
     <button id="start" class="lobby-button" disabled>게임 시작</button>
     <p id="host-connection" class="lobby-footnote">서버에 연결하고 있어요.</p>
-  </section>
+  </div>
 </main>
 
 <main id="host-game" class="host-game" hidden>

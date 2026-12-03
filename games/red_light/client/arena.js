@@ -7,7 +7,7 @@ function setupRedLightArena(ws, role, getName) {
   root.className = 'rl-arena ' + (isHost ? 'is-host' : 'is-player') + (remote ? ' is-remote' : ''); root.hidden = true;
   root.setAttribute('aria-label', '무궁화 게임 경기장');
   root.innerHTML = '<div class="rl-arena-shell">' +
-    '<header class="rl-top"><div><p class="rl-kicker">MOTION PARTY · RED LIGHT</p><h1>무궁화 꽃이 피었습니다</h1></div>' +
+    '<header class="rl-top"><div><p class="rl-kicker">RELAY MINI · RED LIGHT</p><h1>무궁화 꽃이 피었습니다</h1></div>' +
     '<div class="rl-clock"><span>남은 시간</span><strong data-k="time">--:--</strong></div></header>' +
     '<div class="rl-signal" data-k="signal" role="status"><span class="rl-signal-dot"></span><div><strong data-k="signal-title">곧 시작해요</strong><span data-k="signal-hint">잠깐만 기다려 주세요!</span></div></div>' +
     '<div class="rl-layout"><div class="rl-board"><canvas aria-label="술래와 참가자 위치를 표시한 경기장"></canvas><div class="rl-board-note">위쪽이 술래 · 아래쪽이 출발선</div><p class="rl-overlay-message" data-k="overlay-message" hidden></p></div>' +

@@ -38,10 +38,13 @@ class DisplaySession:
     last_color_token: str | None = None
     color_poll_token: str | None = None
     color_last_poll: float | None = None
+    resume_token: str | None = None
+    resume_deadline: float = 0
     controller_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
 
 
 HEARTBEAT_TIMEOUT = 8  # Opt-in: older controllers do not send heartbeats.
+RESUME_TTL = 600  # Refreshed while connected; expires after 10 minutes idle.
 router = APIRouter()
 codes = PairingCodes()
 binding_keys = {}
@@ -192,6 +195,11 @@ def issue_binding(owner, handler, jump_handler=None, motion_handler=None, photo_
     return key
 
 
+def remote_controller_connected(owner):
+    # Only a live, bound display owned by this laptop counts as connected.
+    return any(s.active and s.owner is owner and s.controller is not None for s in sessions)
+
+
 def remote_motion_ready(owner):
     # A report is valid only for this owner's connected red-light controller,
     # and only while its periodic real-sensor status is fresh.
@@ -217,6 +225,8 @@ async def remove_owner(owner):
         if session.owner is owner:
             # A pending, unused QR must not survive its laptop player session.
             codes.invalidate(session)
+            session.resume_token = None
+            session.resume_deadline = 0
             session.input_handler = None
             session.jump_handler = None
             session.shoot_handler = None
@@ -244,34 +254,40 @@ async def input_watchdog(session, controller):
             session.motion_ready = False
             session.motion_last_status = None
             await notify_motion_ready(session, False)
-async def release_controller(session, controller):
-    # Atomically retire this socket before yielding, so delayed packets cannot
-    # affect a new controller and an old finally block cannot clear its state.
+async def _release_controller_locked(session, controller, invalidate_resume=False):
+    if session.controller is not controller:
+        return False
+    session.controller = None
+    if invalidate_resume:
+        session.resume_token = None
+        session.resume_deadline = 0
+    session.last_input = None
+    was_ready = session.motion_ready
+    session.motion_ready = False
+    session.motion_last_status = None
+    session.phase_ready = False
+    session.color_poll_token = None
+    session.color_last_poll = None
+    session.color_delivery_ready = False
+    session.last_color_token = None
+    if session.input_handler:
+        await session.input_handler(0, 0)
+    if session.motion_handler:
+        await session.motion_handler(0)
+    if session.active:
+        try:
+            await session.socket.send_json({'type': 'controller_disconnected', 'data': {}})
+        except (RuntimeError, WebSocketDisconnect):
+            pass
+    if was_ready:
+        await notify_motion_ready(session, False)
+    return True
+
+
+async def release_controller(session, controller, invalidate_resume=False):
+    # Atomically retire the old socket; delayed packets cannot affect a new one.
     async with session.controller_lock:
-        if session.controller is not controller:
-            return False
-        session.controller = None
-        session.last_input = None
-        was_ready = session.motion_ready
-        session.motion_ready = False
-        session.motion_last_status = None
-        session.phase_ready = False
-        session.color_poll_token = None
-        session.color_last_poll = None
-        session.color_delivery_ready = False
-        session.last_color_token = None
-        if session.input_handler:
-            await session.input_handler(0, 0)
-        if session.motion_handler:
-            await session.motion_handler(0)
-        if session.active:
-            try:
-                await session.socket.send_json({'type': 'controller_disconnected', 'data': {}})
-            except (RuntimeError, WebSocketDisconnect):
-                pass
-        if was_ready:
-            await notify_motion_ready(session, False)
-        return True
+        return await _release_controller_locked(session, controller, invalidate_resume)
 
 
 async def close_retired_controller(controller, reason):
@@ -326,6 +342,8 @@ async def remote_color_state(body: dict):
     data = {'game': None}
     if session.game == 'color_hunt':
         session.color_last_poll = time.monotonic()
+        if session.resume_token is not None:
+            session.resume_deadline = session.color_last_poll + RESUME_TTL
     if session.game == 'color_hunt' and session.owner is not None and session.photo_handler is not None:
         data = {'game':'color_hunt', 'name':session.owner_name, 'run':color_run_id, 'event':None}
         if color_round is not None and color_round_deadline is not None:
@@ -352,6 +370,15 @@ async def remote_display(ws: WebSocket):
                      session.motion_handler, session.photo_handler, session.owner_name) = entry[:6]
                     session.shoot_handler = entry[7]
                     await ws.send_json({'type': 'direct_bound', 'data': {}})
+                    # The initial QR can be scanned just before laptop binding completes.
+                    async with session.controller_lock:
+                        if session.active and session.owner is not None and session.controller is not None and session.resume_token is None:
+                            session.resume_token = secrets.token_urlsafe(32)
+                            session.resume_deadline = time.monotonic() + RESUME_TTL
+                            try:
+                                await session.controller.send_json({'type':'resume_token', 'data':{'token':session.resume_token}})
+                            except (RuntimeError, WebSocketDisconnect):
+                                pass
                 else:
                     await ws.send_json({'type': 'bind_error', 'data': {}})
             elif isinstance(message, dict) and message.get('type') == 'refresh_pairing':
@@ -361,10 +388,15 @@ async def remote_display(ws: WebSocket):
                 valid = type(request_id) is int and 0 <= request_id < 2**31 and session.owner is not None
                 if valid and session.controller is not None and message.get('force') is True:
                     old_controller = session.controller
-                    if await release_controller(session, old_controller):
+                    if await release_controller(session, old_controller, invalidate_resume=True):
                         asyncio.create_task(close_retired_controller(old_controller, 'controller replaced'))
                 async with session.controller_lock:
-                    code = codes.issue(session) if valid and session.owner is not None and session.controller is None else None
+                    code = None
+                    if valid and session.active and session.owner is not None and session.controller is None:
+                        # A newly requested QR revokes the previous phone's resume secret.
+                        session.resume_token = None
+                        session.resume_deadline = 0
+                        code = codes.issue(session)
                 if code is not None:
                     await ws.send_json({'type': 'pairing_code', 'data': {'code': code, 'expires_in': codes.ttl, 'request_id': request_id}})
                 else:
@@ -389,6 +421,8 @@ async def remote_display(ws: WebSocket):
         pass
     finally:
         session.active = False
+        session.resume_token = None
+        session.resume_deadline = 0
         codes.invalidate(session)
         sessions.discard(session)
         if session.input_handler:
@@ -409,26 +443,54 @@ async def remote_controller(ws: WebSocket):
     watchdog = None
     try:
         message = await ws.receive_json()
-        if not isinstance(message, dict) or message.get('type') != 'pair':
+        if not isinstance(message, dict) or message.get('type') not in ('pair', 'resume'):
             await ws.send_json({'type': 'pair_error', 'data': {'message': '잘못된 연결 요청입니다.'}})
             await ws.close(code=1008)
             return
         heartbeat_enabled = message.get('heartbeat') is True
-        session = codes.consume(message.get('code'))
-        if session is None or not session.active or session.controller is not None:
+        is_resume = message['type'] == 'resume'
+        token = message.get('token') if is_resume else None
+        valid_token = (isinstance(token, str) and len(token) == 43 and token.isascii()
+                       and all(c in 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-' for c in token))
+        if is_resume:
+            session = next((s for s in list(sessions) if valid_token and s.resume_token is not None
+                            and secrets.compare_digest(s.resume_token, token)), None)
+        else:
+            session = codes.consume(message.get('code'))
+        old_controller = None
+        accepted = False
+        if session is not None:
+            async with session.controller_lock:
+                allowed = session.active and (not is_resume or (session.owner is not None and valid_token
+                          and session.resume_token is not None and secrets.compare_digest(session.resume_token, token)
+                          and time.monotonic() < session.resume_deadline))
+                if allowed and is_resume and session.controller is not None:
+                    old_controller = session.controller
+                    await _release_controller_locked(session, old_controller)
+                    allowed = (session.active and session.owner is not None and session.resume_token is not None
+                               and secrets.compare_digest(session.resume_token, token) and time.monotonic() < session.resume_deadline)
+                if allowed and session.controller is None:
+                    session.controller = ws
+                    # Rotate on each successful pair/resume. Only bound players can resume.
+                    session.resume_token = secrets.token_urlsafe(32) if session.owner is not None else None
+                    session.resume_deadline = time.monotonic() + RESUME_TTL if session.resume_token else 0
+                    session.color_poll_token = secrets.token_urlsafe(32)
+                    session.color_delivery_ready = False
+                    session.last_color_token = None
+                    accepted = True
+        if old_controller is not None:
+            asyncio.create_task(close_retired_controller(old_controller, 'controller resumed'))
+        if not accepted:
             session = None
-            await ws.send_json({'type': 'pair_error', 'data': {'message': '연결 코드가 유효하지 않거나 만료됐어요.'}})
+            error = '자동 재연결 정보가 유효하지 않거나 만료됐어요.' if is_resume else '연결 코드가 유효하지 않거나 만료됐어요.'
+            await ws.send_json({'type': 'pair_error', 'data': {'message': error}})
             await ws.close(code=1008)
             return
-        session.controller = ws
-        session.color_poll_token = secrets.token_urlsafe(32)
-        session.color_delivery_ready = False
-        session.last_color_token = None
         watchdog = asyncio.create_task(input_watchdog(session, ws))
         await session.socket.send_json({'type': 'controller_connected', 'data': {}})
         if session.controller is not ws: return
         phase_snapshot = dict(controller_phase)
-        await ws.send_json({'type': 'pair_ok', 'data': {'color_poll_token': session.color_poll_token, 'name':session.owner_name, 'phase':phase_snapshot}})
+        await ws.send_json({'type': 'pair_ok', 'data': {'color_poll_token': session.color_poll_token, 'resume_token': session.resume_token, 'name':session.owner_name, 'phase':phase_snapshot}})
         if session.controller is not ws: return
         session.phase_ready = True
         if phase_snapshot['seq'] != controller_phase['seq']:
@@ -458,6 +520,8 @@ async def remote_controller(ws: WebSocket):
                 raise
             if session.controller is not ws:
                 break
+            if session.resume_token is not None:
+                session.resume_deadline = time.monotonic() + RESUME_TTL
             if (isinstance(message, dict) and message.get('type') == 'control'
                     and message.get('direction') in ('up', 'down', 'left', 'right', 'stop')):
                 direction = message['direction']
