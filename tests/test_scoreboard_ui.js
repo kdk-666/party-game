@@ -58,6 +58,7 @@ h.event('round_result', {round: 1, total_rounds: 2, game_name: '컬러헌트', s
   standings: initial, scores: {'민지': 1000, '서연': 300}});
 assert(!h.root.hidden);
 assert.strictEqual(h.all('scoreboard-title')[0].textContent, '이번 게임 점수 집계');
+assert.strictEqual(h.all('scoreboard-subtitle')[0].hidden, false);
 assert.strictEqual(h.all('scoreboard-total')[0].textContent, '200점');
 assert.strictEqual(h.all('scoreboard-gain')[0].textContent, '+0');
 assert.strictEqual(h.all('scoreboard-rank')[0].textContent, '…');
@@ -86,18 +87,33 @@ assert(h.root.hidden);
 h.event('match_over', {seconds: 10, standings: initial, winners: ['민지', '서연']});
 assert.strictEqual(h.all('scoreboard-winner-label')[0].textContent, '공동 우승');
 assert.strictEqual(h.all('scoreboard-winner-names')[0].textContent, '민지 · 서연');
+assert(h.root.className.includes('has-ties'));
+assert.strictEqual(h.all('scoreboard-title')[0].textContent, '축하합니다!');
+assert.strictEqual(h.all('scoreboard-subtitle')[0].textContent, '');
+assert.strictEqual(h.all('scoreboard-subtitle')[0].hidden, true);
+assert.strictEqual(h.all('scoreboard-row').length, 0, '최종 화면에는 우승자만 표시');
 h.event('match_standings_update', {winners: ['서연'], standings: [
   {name: '서연', score: 800, rank: 1, connected: true},
   {name: '민지', score: 1200, rank: null, connected: false},
 ]});
 assert.strictEqual(h.all('scoreboard-winner-label')[0].textContent, '최종 우승');
 assert.strictEqual(h.all('scoreboard-winner-names')[0].textContent, '서연');
+assert(!h.root.className.includes('has-ties'));
+h.event('match_standings_update', {winners: ['하나', '둘', '셋', '넷'], standings: []});
+assert(h.root.className.includes('many-winners'));
+assert.strictEqual(h.all('scoreboard-winner-names')[0].textContent, '하나 · 둘 · 셋 · 넷');
 h.event('return_lobby');
 assert(h.root.hidden);
 
 // 모두 이탈하면 우승자가 없고, 연결 장애는 자동 성공처럼 보이지 않는다.
 h.event('match_over', {seconds: 10, standings: [], winners: []});
 assert.strictEqual(h.all('scoreboard-winner-label')[0].textContent, '우승자 없음');
+assert(h.root.className.includes('is-empty'));
+assert.strictEqual(h.all('scoreboard-title')[0].textContent, '대회 종료');
+assert.strictEqual(h.all('scoreboard-subtitle')[0].textContent, '모든 게임이 끝났어요.');
+assert.strictEqual(h.all('scoreboard-subtitle')[0].hidden, false);
+h.event('round_result', {round: 1, total_rounds: 2, seconds: 5, standings: initial, scores: {}});
+assert.strictEqual(h.all('scoreboard-subtitle')[0].hidden, false);
 h.close();
 assert(h.all('scoreboard-footer')[0].textContent.includes('연결이 끊겼어요'));
 console.log('scoreboard UI OK');

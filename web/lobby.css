@@ -8,6 +8,7 @@ body {
   font-family: system-ui, -apple-system, 'Noto Sans KR', sans-serif;
 }
 .brand { margin: 8px 0 5px; color: #202123; font-size: clamp(32px, 3.6vw, 44px); font-weight: 900; letter-spacing: -.055em; line-height: 1.15; }
+.host-page .brand { margin-bottom: 28px; }
 .brand span:first-child { color: #d64e37; }
 .brand span:last-child { color: #237b80; }
 .brand span:last-child::after { content: ''; display: inline-block; width: .15em; height: .15em; margin-left: .12em; border-radius: 50%; background: #f2bd3f; }
@@ -98,6 +99,7 @@ body {
 @media (max-width: 700px) {
   body { padding: 18px 14px 32px; }
   .brand-caption { margin-bottom: 22px; }
+  .host-page .brand { margin-bottom: 22px; }
   .host-waiting { grid-template-columns: 1fr; grid-template-areas: 'qr' 'players' 'actions'; gap: 12px; }
   .lobby-card, .player-card { padding: 22px; }
   .qr-card, .players-card { min-height: 0; }
