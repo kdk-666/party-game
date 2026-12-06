@@ -23,7 +23,8 @@ ws.addEventListener('message', event => {
     setWaitingTip('먼저 휴대폰을 연결한 뒤 호스트가 게임을 시작해요.');
     remoteFrame = document.createElement('iframe');
     remoteFrame.title = '휴대폰 컨트롤러 연결';
-    remoteFrame.src = '/remote-display';
+    // A new URL prevents an older cached pairing iframe from producing a stale first QR.
+    remoteFrame.src = '/remote-display?ui=20261206';
     remoteFrame.style.cssText = 'display:block;width:100%;height:540px;border:0';
     document.getElementById('player-waiting').classList?.add('remote-pairing');
     document.getElementById('player-waiting').appendChild(remoteFrame);
@@ -41,6 +42,13 @@ ws.addEventListener('message', event => {
       const rules = document.getElementById('guide-rules');
       const instruction = document.createElement('li');
       instruction.textContent = '휴대폰 기울기 센서 또는 방향 버튼으로 공을 움직여 미로를 통과하세요.';
+      rules.replaceChildren(instruction);
+      const tip = document.querySelector('#guide-extra .guide-tip');
+      if (tip) tip.textContent = '휴대폰 연결 상태를 확인한 뒤 준비 완료를 누르세요.';
+    } else if (game === 'bomb_friend') {
+      const rules = document.getElementById('guide-rules');
+      const instruction = document.createElement('li');
+      instruction.textContent = '휴대폰 조이스틱으로 이동하고 폭탄이 붙으면 던지기 버튼을 누르세요.';
       rules.replaceChildren(instruction);
       const tip = document.querySelector('#guide-extra .guide-tip');
       if (tip) tip.textContent = '휴대폰 연결 상태를 확인한 뒤 준비 완료를 누르세요.';

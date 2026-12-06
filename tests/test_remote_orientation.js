@@ -8,13 +8,13 @@ function harness() {
   doc.documentElement.requestFullscreen=async()=>{doc.fullscreenElement=doc.documentElement;handlers.fullscreenchange?.();};
   doc.exitFullscreen=async()=>{exits++;doc.fullscreenElement=null;handlers.fullscreenchange?.();};
   const button={disabled:false,textContent:'',attrs:{},setAttribute(k,v){this.attrs[k]=v;},addEventListener(_,fn){this.click=fn;}};
-  const container={hidden:false},status={textContent:''};
+  const container={hidden:false},status={textContent:'',attrs:{},setAttribute(k,v){this.attrs[k]=v;}};
   const control=ctx.createRemoteOrientation({doc,screenObject:{orientation:api},container,button,status});
   return {doc,api,button,container,status,control,handlers,locks:()=>lockCalls,unlocks:()=>unlocks,exits:()=>exits};
 }
 async function main(){
   {
-    const h=harness();assert(h.container.hidden);h.control.setMode('tilt_ball');assert(!h.container.hidden);
+    const h=harness();assert(h.container.hidden);h.control.setMode('tilt_ball');assert(!h.container.hidden);assert.equal(h.status.attrs['data-hint'],'default');
     await h.button.click();assert.deepStrictEqual(h.locks(),['portrait-primary']);assert.strictEqual(h.button.attrs['aria-pressed'],'true');
     h.control.setMode('monster_escape');await sleep();assert.deepStrictEqual(h.locks(),['portrait-primary','landscape']);
     h.control.setMode('ring_flight');await sleep();assert.strictEqual(h.locks().length,2);
@@ -22,7 +22,7 @@ async function main(){
   }
   {
     const h=harness();delete h.api.lock;h.control.setMode('tilt_ball');await h.button.click();
-    assert.strictEqual(h.doc.fullscreenElement,null);assert(h.status.textContent.includes('직접')||h.status.textContent.includes('돌려'));
+    assert.strictEqual(h.doc.fullscreenElement,null);assert(h.status.textContent.includes('직접')||h.status.textContent.includes('돌려'));assert.equal(h.status.attrs['data-hint'],'feedback');
   }
   {
     const h=harness();delete h.api.unlock;h.control.setMode('tilt_ball');await h.button.click();

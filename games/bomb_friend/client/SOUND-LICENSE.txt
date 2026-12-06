@@ -1,0 +1,8 @@
+Explosion sound
+
+Source: "Explosions" by EZduzziteh
+https://opengameart.org/content/explosions-4
+Original: explosion2.ogg, https://opengameart.org/sites/default/files/explosion2.ogg
+License: CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/)
+
+bomb-explosion.mp3 was trimmed, EQ-filtered and faded from the original OGG and converted to MP3 for browser compatibility. The other event sounds are synthesized by sound.js.

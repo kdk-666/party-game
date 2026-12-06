@@ -66,3 +66,33 @@ body.flight-active { max-width:none; min-height:100vh; margin:0; padding:72px 20
 }
 @media (max-width:420px) { .tilt-active .controller-header .controller-kicker, .monster-active .controller-header .controller-kicker, .flight-active .controller-header .controller-kicker { display:none; } .tilt-active .controller-header strong, .monster-active .controller-header strong, .flight-active .controller-header strong { font-size:12px; } }
 @media (max-height:420px) and (orientation:landscape) { .controller-header .controller-kicker { display:none; } .controller-header .phase-label { margin-top:2px; } .flight-actions p { font-size:11px; } }
+
+/* Bomb Friend: a quiet, game-specific controller, without changing Zombie controls. */
+body.monster-active.bomb-active { color:#355b4d; background:radial-gradient(ellipse at 50% 30%,#fffefa,#e0f3e7 85%); padding-top:max(76px,calc(env(safe-area-inset-top) + 64px)); }
+body.bomb-active .controller-header, body.bomb-active .monster-brand { display:none!important; }
+body.bomb-active .monster-panel > p:not(.rotate-hint) { display:none; }
+body.bomb-active .monster-panel > h2 { font-size:20px; margin:0 0 8px; }
+body.bomb-active .rotate-hint { color:#628575; font-size:13px; }
+body.bomb-active .bomb-state { color:#456c5b; }
+body.monster-active.bomb-active .monster-stick { border:4px solid #b7e4ce; background:radial-gradient(circle at 35% 30%,#dff8e9,#a8d9c2); box-shadow:inset 0 2px 8px #70a88b55,0 5px 0 #a2ccb8; }
+body.monster-active.bomb-active .monster-knob { width:38%; height:38%; box-sizing:border-box; border:3px solid #eafbf0; background:#fffef7; box-shadow:0 3px 9px #58887366; }
+body.monster-active.bomb-active .monster-jump { opacity:1; background:#e0e9df; border:4px solid #f7fbef; color:#647c6d; box-shadow:0 5px 0 #bdcfc0; }
+body.monster-active.bomb-active .monster-jump[data-bomb-ready="true"] { background:#ef806c; border:4px solid #fff1c9; color:#fff; box-shadow:0 5px 0 #c65d50,0 0 0 5px #ffc6ad70; }
+body.bomb-active .monster-jump::before { content:'💣'; font-size:clamp(24px,8vh,36px); line-height:1; }
+body.bomb-active .jump-label { font-size:13px; }
+body.bomb-active .bomb-layout-toggle { background:#fffef8; color:#3f6d59; border-color:#b8dec9; }
+body.bomb-active .orientation-control p[data-hint="default"] { position:absolute; width:1px; height:1px; padding:0; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+body.bomb-active .bomb-state:not([data-state="spectating"]) { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; top:0; left:0; transform:none; }
+@media (orientation:landscape) {
+  body.monster-active.bomb-active { padding:0; }
+  body.bomb-active .monster-controls { padding-left:max(24px,env(safe-area-inset-left)); padding-right:max(24px,env(safe-area-inset-right)); }
+  body.bomb-active .orientation-control { top:max(8px,env(safe-area-inset-top)); }
+  body.bomb-active .orientation-control button { width:44px; height:44px; padding:0; border:1px solid #b8dec9; border-radius:50%; background:#fffef8; color:#3f6d59; font-size:0; }
+  body.bomb-active .orientation-control button::after { content:'🔒'; font-size:18px; }
+  body.bomb-active .orientation-control button[aria-pressed="true"]::after { content:'🔓'; }
+  body.bomb-active .orientation-control p:not([data-hint="default"]) { max-width:55vw; background:#365d4d; color:#fff; }
+  body.bomb-active .bomb-layout-toggle { width:44px; min-width:44px; height:44px; min-height:44px; padding:0; border-radius:50%; background:#fffef8; color:#3f6d59; font-size:0; }
+  body.bomb-active .bomb-layout-toggle::after { content:'⇄'; font-size:24px; line-height:1; }
+  body.bomb-active .bomb-state[data-state="spectating"] { top:25%; color:#456c5b; background:#fffef8; }
+}
+@media (prefers-reduced-motion:reduce) { body.bomb-active .monster-jump,body.bomb-active .monster-knob { transition:none!important; animation:none!important; } }

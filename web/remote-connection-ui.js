@@ -16,7 +16,7 @@ function createRemoteConnectionUi({doc, origin, requestCode}) {
   const image=doc.createElement('img');image.alt='휴대폰 재연결 QR 코드';image.hidden=true;
   const help=doc.createElement('p'),address=doc.createElement('small'),code=doc.createElement('code'),note=doc.createElement('p'),close=doc.createElement('button');
   help.textContent='휴대폰으로 QR을 스캔하거나 아래 주소와 코드를 입력하세요.';
-  address.textContent=origin+'/remote-controller';note.className='remote-connection-note';note.textContent='코드는 최대 2분 동안 한 번만 사용할 수 있어요.';
+  address.textContent=origin+'/remote-controller?ui=20261206';note.className='remote-connection-note';note.textContent='코드는 최대 2분 동안 한 번만 사용할 수 있어요.';
   close.type='button';close.textContent='QR 닫기';close.onclick=()=>{details.hidden=true;};
   details.append(image,help,address,code,note,close);box.append(title,description,button,details);doc.body.append(box);
   let mode='hidden',generation=0,pendingId=null,qrUrl=null,expiry=null,timeout=null,toast=null;
@@ -43,7 +43,7 @@ function createRemoteConnectionUi({doc, origin, requestCode}) {
     button.disabled=false;button.textContent='새 QR 다시 만들기';
     expiry=setTimeout(()=>{if(mode==='phone'&&generation===token){clear();button.disabled=false;description.textContent='코드가 만료됐어요. 새 QR 코드를 만들어 주세요.';}},ttl*1000);
     try{
-      const url=origin+'/remote-controller#'+encodeURIComponent(value);
+      const url=origin+'/remote-controller?ui=20261206#'+encodeURIComponent(value);
       const response=await fetch('/remote-pair-qr',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url})});
       if(!response.ok)throw new Error('QR request failed');const blob=await response.blob();
       if(mode==='phone'&&generation===token){qrUrl=URL.createObjectURL(blob);image.src=qrUrl;image.hidden=false;}

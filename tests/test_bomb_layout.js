@@ -1,0 +1,10 @@
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const html=fs.readFileSync('web/remote-controller.html','utf8'),start=html.indexOf('let bombStatus=null,bombStickLeft='),end=html.indexOf('function renderBombStatus()',start);assert(start>=0&&end>start);
+let stored=null,failStorage=false,stops=0,callback;const attrs={},classes=new Set(),hint={textContent:''};
+const button={hidden:true,setAttribute:(k,v)=>attrs[k]=v,addEventListener:(name,fn)=>{assert.equal(name,'click');callback=fn}};
+const ctx={controllerMode:'bomb_friend',localStorage:{getItem(){if(failStorage)throw Error('blocked');return stored},setItem(k,v){if(failStorage)throw Error('blocked');stored=v}},monsterPanel:{querySelector:()=>button,querySelectorAll:()=>[{},hint]},document:{body:{classList:{toggle:(name,on)=>on?classes.add(name):classes.delete(name)}}},resetStick:()=>stops++};
+vm.createContext(ctx);vm.runInContext(html.slice(start,end),ctx);ctx.renderBombLayout();assert.equal(button.hidden,false);assert.equal(attrs['aria-pressed'],'false');assert.match(hint.textContent,/오른쪽 조이스틱/);
+callback();assert.equal(stops,1);assert.equal(stored,'left');assert.equal(attrs['aria-pressed'],'true');assert(classes.has('bomb-stick-left'));assert.match(hint.textContent,/왼쪽 조이스틱/);
+ctx.controllerMode='monster_escape';ctx.renderBombLayout();assert(button.hidden);assert(!classes.has('bomb-stick-left'));callback();assert.equal(stops,1);
+ctx.controllerMode='bomb_friend';ctx.renderBombLayout();assert(classes.has('bomb-stick-left'));failStorage=true;callback();assert.equal(stops,2);assert.equal(attrs['aria-pressed'],'false');assert(!classes.has('bomb-stick-left'));
+console.log('layout preference, safe stop, isolated mode and unavailable storage OK');

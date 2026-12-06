@@ -20,6 +20,18 @@ def wait_until(predicate, timeout=2):
     assert predicate()
 
 
+def test_controller_pages_are_not_cached_and_qr_uses_fresh_address():
+    with TestClient(app) as client:
+        for path in ('/remote-controller', '/remote-controller?ui=20261206', '/remote-display'):
+            response=client.get(path)
+            assert response.status_code==200 and response.headers['cache-control']=='no-store'
+        display=client.get('/remote-display?ui=20261206').text
+        assert '/remote-controller?ui=20261206#' in display
+        assert 'href="remote-controller?ui=20261206"' in display
+        assert "'/remote-controller?ui=20261206'" in display
+        assert 'bomb-layout-toggle' in client.get('/remote-controller?ui=20261206').text
+
+
 def test_pair_once_and_notify_disconnect():
     with TestClient(app) as client:
         with client.websocket_connect('/ws/remote-display') as display:

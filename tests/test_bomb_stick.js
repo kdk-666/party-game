@@ -1,0 +1,15 @@
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const html=fs.readFileSync('web/remote-controller.html','utf8');
+const part=(from,to)=>{const a=html.indexOf(from),b=html.indexOf(to,a);assert(a>=0&&b>a);return html.slice(a,b)};
+const code=part('function sendMove()', 'function setMode(')+part('function updateStick(',"stick.addEventListener('pointerdown'");
+let now=1000,next=0,pending=new Map(),sent=[];
+const context={performance:{now:()=>now},setTimeout:(fn,ms)=>{const id=++next;pending.set(id,{fn,at:now+ms});return id},clearTimeout:id=>pending.delete(id),clearInterval:()=>{},ws:{readyState:1,send:m=>sent.push(JSON.parse(m))},WebSocket:{OPEN:1},controllerMode:'bomb_friend',stickPointer:1,stickVector:{x:0,y:0},stickTimer:null,bombMoveTimer:null,bombMoveLast:0,knob:{style:{}},stick:{getBoundingClientRect:()=>({left:0,top:0,width:100,height:100})},Math};
+vm.createContext(context);vm.runInContext(code,context);
+const update=x=>context.updateStick({clientX:x,clientY:50});
+const advance=ms=>{now+=ms;for(const [id,t] of [...pending])if(t.at<=now){pending.delete(id);t.fn()}};
+update(52);assert.equal(sent.at(-1).x,0);
+update(86);assert.equal(sent.length,1);advance(33);assert.ok(Math.abs(sent.at(-1).x-1)<1e-9);
+sent=[];for(let i=0;i<40;i++)update(i===39?14:80);assert.equal(sent.length,0);advance(33);assert.equal(sent.length,1);assert.ok(sent[0].x<-.99);
+update(80);context.resetStick();advance(100);assert.deepEqual(sent.at(-1),{type:'move',x:0,y:0});
+context.controllerMode='monster_escape';context.stickPointer=2;sent=[];update(52);assert.ok(sent.at(-1).x>0,'zombie stick remains unchanged');
+console.log('bomb dead zone, latest-direction coalescing, release and zombie regression OK');

@@ -4,7 +4,7 @@ function createRemoteOrientation({doc, screenObject, container, button, status})
   let revision = 0, leavingFullscreen = false;
   const orientation = () => screenObject && screenObject.orientation;
   const desired = game => game === 'tilt_ball' ? 'portrait-primary'
-    : (game === 'monster_escape' || game === 'ring_flight') ? 'landscape' : null;
+    : (game === 'monster_escape' || game === 'bomb_friend' || game === 'ring_flight') ? 'landscape' : null;
   const label = value => value === 'portrait-primary' ? '세로' : '가로';
   function render() {
     container.hidden = !target;
@@ -12,7 +12,7 @@ function createRemoteOrientation({doc, screenObject, container, button, status})
     button.textContent = pending ? '화면 방향 확인 중…' : locked ? '🔓 방향 잠금 풀기' : '🔒 화면 방향 잠그기';
     button.setAttribute('aria-pressed', locked ? 'true' : 'false');
   }
-  function hint(text) { status.textContent = text; }
+  function hint(text) { status.textContent = text; status.setAttribute?.('data-hint', text.endsWith('화면을 권장해요.') ? 'default' : 'feedback'); }
   async function release() {
     const api = orientation();
     if (api && typeof api.unlock === 'function') {

@@ -16,6 +16,7 @@ from fastapi.staticfiles import StaticFiles
 from games.red_light.game import RedLight
 from games.tilt_ball.game import TiltBall
 from games.monster_escape.game import MonsterEscape
+from games.bomb_friend.game import BombGame
 from games.ring_flight.game import RingFlight
 from games.color_hunt.game import ColorHunt
 from games.finger_shoot.game import FingerShoot
@@ -25,7 +26,7 @@ from server.match import Match
 from server.preparation import GamePreparation
 from server.standings import build_standings
 from server.tilt_test import install_tilt_test
-from server.remote_pairing import router as remote_pairing_router, issue_binding, remove_owner, remote_motion_ready, remote_controller_connected, broadcast_color_event, prepare_color_mode, broadcast_controller_phase
+from server.remote_pairing import router as remote_pairing_router, issue_binding, remove_owner, remote_motion_ready, remote_controller_connected, broadcast_color_event, prepare_color_mode, broadcast_controller_phase, broadcast_bomb_status
 
 class PublicStaticFiles(StaticFiles):
     async def get_response(self, path, scope):
@@ -74,6 +75,8 @@ async def relay_remote_tilt(owner, x, y):
         await game.on_message(players[owner], 'tilt', {'x': x, 'y': y})
     elif isinstance(game, MonsterEscape):
         await game.on_message(players[owner], 'me_move', {'x': x, 'y': y})
+    elif isinstance(game, BombGame):
+        await game.on_message(players[owner], 'bomb_move', {'x': x, 'z': y})
     elif isinstance(game, RingFlight):
         await game.on_message(players[owner], 'flight_input', {'turn': x, 'climb': -y, 'token': game.token})
 
@@ -81,6 +84,8 @@ async def relay_remote_tilt(owner, x, y):
 async def relay_remote_jump(owner):
     if owner in players and isinstance(game, MonsterEscape) and game.running:
         await game.on_message(players[owner], 'me_jump', {})
+    elif owner in players and isinstance(game, BombGame) and game.running:
+        await game.on_message(players[owner], 'bomb_throw', {})
 
 
 async def relay_remote_shoot(owner):
@@ -128,7 +133,7 @@ async def to_everyone(msg):
             await asyncio.gather(send_laptops(), prepare_color_mode((msg.get('data') or {}).get('game_id'), owners), broadcast_controller_phase(msg, owners))
         else:
             # A slow host/laptop must not hold up delivery to the paired phone.
-            await asyncio.gather(send_laptops(), broadcast_color_event(msg, deadline), broadcast_controller_phase(msg, owners))
+            await asyncio.gather(send_laptops(), broadcast_color_event(msg, deadline), broadcast_controller_phase(msg, owners), broadcast_bomb_status(msg, owners))
     else:
         await send_all(hosts + list(players), msg)
 
@@ -495,7 +500,7 @@ def player_page():
         source = page.body.decode('utf-8')
         source = source.replace('<script src="/static/guide.js"></script>',
                                 '<script>window.REMOTE_CONTROLLER_MODE = true;</script>\n<script src="/static/guide.js"></script>', 1)
-        return HTMLResponse(source + '\n<script src="/static/remote-connection-ui.js"></script>\n<script src="/static/remote-play.js"></script>')
+        return HTMLResponse(source + '\n<script src="/static/remote-connection-ui.js?ui=20261206"></script>\n<script src="/static/remote-play.js?ui=20261206"></script>', headers={'Cache-Control':'no-store'})
     return page
 
 

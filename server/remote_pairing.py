@@ -41,6 +41,8 @@ class DisplaySession:
     resume_token: str | None = None
     resume_deadline: float = 0
     controller_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
+    bomb_status: tuple | None = None
+    bomb_status_controller: WebSocket | None = None
 
 
 HEARTBEAT_TIMEOUT = 8  # Opt-in: older controllers do not send heartbeats.
@@ -111,6 +113,7 @@ async def prepare_color_mode(game_id, owners):
     targets = [s for s in list(sessions) if s.active and s.owner in owners and s.owner is not None]
     async def prepare(session):
         session.server_game = game_id
+        session.bomb_status = None; session.bomb_status_controller = None
         session.color_forced = game_id == 'color_hunt'
         if session.game == game_id:
             return
@@ -158,7 +161,7 @@ async def broadcast_controller_phase(event, owners):
         phase, game = 'prepare', data.get('game_id')
     elif kind == 'countdown':
         phase = 'starting'
-    elif kind in {'tb_state', 'me_state', 'flight_state', 'fs_state', 'ch_round'} or (kind == 'state' and game == 'red_light'):
+    elif kind in {'tb_state', 'me_state', 'bomb_state', 'flight_state', 'fs_state', 'ch_round'} or (kind == 'state' and game == 'red_light'):
         if old['phase'] not in {'prepare', 'starting'}:
             return
         phase = 'playing'
@@ -182,6 +185,25 @@ async def broadcast_controller_phase(event, owners):
                 await session.controller.send_json({'type':'controller_phase','data':snapshot})
             except (RuntimeError, WebSocketDisconnect):
                 pass
+    await asyncio.gather(*(deliver(s) for s in targets))
+
+
+async def broadcast_bomb_status(event, owners):
+    if event.get('type') != 'bomb_state':
+        return
+    data=event.get('data') or {}; players=data.get('players') or {}; bomb=data.get('bomb') or {}
+    targets=[s for s in list(sessions) if s.active and s.owner in owners and s.owner is not None and s.server_game=='bomb_friend' and s.controller is not None and s.phase_ready and s.color_delivery_ready and s.owner_name in players]
+    async def deliver(s):
+        player=players[s.owner_name]; alive=bool(player.get('alive') and player.get('connected'))
+        carrying=alive and data.get('phase')=='playing' and bomb.get('mode')=='held' and bomb.get('holder')==s.owner_name
+        can_throw=carrying and data.get('remaining',0)>0
+        status=(alive,carrying,can_throw); phone=s.controller
+        if status==s.bomb_status and phone is s.bomb_status_controller:return
+        try:
+            await phone.send_json({'type':'bomb_status','data':{'alive':alive,'carrying':carrying,'can_throw':can_throw}})
+            s.bomb_status=status; s.bomb_status_controller=phone
+        except (RuntimeError, WebSocketDisconnect):
+            pass
     await asyncio.gather(*(deliver(s) for s in targets))
 
 
@@ -302,12 +324,12 @@ WEB = Path(__file__).resolve().parent.parent / 'web'
 
 @router.get('/remote-display')
 def display_page():
-    return FileResponse(WEB / 'remote-display.html')
+    return FileResponse(WEB / 'remote-display.html', headers={'Cache-Control': 'no-store'})
 
 
 @router.get('/remote-controller')
 def controller_page():
-    return FileResponse(WEB / 'remote-controller.html')
+    return FileResponse(WEB / 'remote-controller.html', headers={'Cache-Control': 'no-store'})
 
 
 @router.post('/remote-pair-qr')
