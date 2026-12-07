@@ -197,10 +197,14 @@ async def broadcast_bomb_status(event, owners):
         player=players[s.owner_name]; alive=bool(player.get('alive') and player.get('connected'))
         carrying=alive and data.get('phase')=='playing' and bomb.get('mode')=='held' and bomb.get('holder')==s.owner_name
         can_throw=carrying and data.get('remaining',0)>0
-        status=(alive,carrying,can_throw); phone=s.controller
+        hold=bomb.get('hold_remaining')
+        hold_seconds=max(1,math.ceil(hold-1e-9)) if carrying and isinstance(hold,(int,float)) and not isinstance(hold,bool) and math.isfinite(hold) else None
+        status=(alive,carrying,can_throw,hold_seconds); phone=s.controller
         if status==s.bomb_status and phone is s.bomb_status_controller:return
         try:
-            await phone.send_json({'type':'bomb_status','data':{'alive':alive,'carrying':carrying,'can_throw':can_throw}})
+            payload={'alive':alive,'carrying':carrying,'can_throw':can_throw}
+            if hold_seconds is not None: payload['hold_seconds']=hold_seconds
+            await phone.send_json({'type':'bomb_status','data':payload})
             s.bomb_status=status; s.bomb_status_controller=phone
         except (RuntimeError, WebSocketDisconnect):
             pass

@@ -34,7 +34,7 @@ def test_pair_move_throw_disconnect_stops(monkeypatch):
                 assert g.world.players['나래']['input'][:2]==(0,0)
                 g.world.bomb.update(mode='held',holder='가람')
                 c.portal.call(main.to_everyone,{'type':'bomb_state','data':g.world.snapshot()})
-                assert next_status()=={'alive':True,'carrying':True,'can_throw':True}
+                assert next_status()=={'alive':True,'carrying':True,'can_throw':True,'hold_seconds':5}
                 phone.send_json({'type':'jump'});wait(lambda:g.world.bomb['mode']=='air')
                 c.portal.call(main.to_everyone,{'type':'bomb_state','data':g.world.snapshot()})
                 assert next_status()['can_throw'] is False

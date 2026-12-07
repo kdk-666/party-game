@@ -24,7 +24,9 @@ export function connectBombArena2D({canvas,status,mapLabel=null,survivors,soundB
     phase=snapshot.phase;lastRemaining=snapshot.remaining;
     if(mapLabel)mapLabel.textContent=snapshot.map_name||'기본 경기장';
     const me=snapshot.players[viewer];if(survivors)survivors.textContent=`생존 ${Object.values(snapshot.players).filter(p=>p.alive&&p.connected).length}명`;
-    status.textContent=snapshot.phase==='countdown'?'곧 시작!':snapshot.phase==='exploding'?'폭발!':snapshot.phase==='over'?'게임 종료':me&&!me.alive?'탈락했어요 · 관전 중':snapshot.bomb.holder===viewer?'폭탄이 붙었어요! 던지세요!':snapshot.bomb.mode==='idle'?'폭탄을 가져가세요!':snapshot.bomb.mode==='air'?'폭탄이 날아가요!':'폭탄을 조심하세요!';
+    const hold=Number.isFinite(snapshot.bomb.hold_remaining)?Math.max(1,Math.ceil(snapshot.bomb.hold_remaining-1e-9)):null;
+    const held=snapshot.bomb.mode==='held' && hold!==null ? `${snapshot.bomb.holder===viewer?'내 폭탄':snapshot.bomb.holder+' 폭탄'} · 보유 제한 ${hold}초` : null;
+    status.textContent=snapshot.phase==='countdown'?'곧 시작!':snapshot.phase==='exploding'?'폭발!':snapshot.phase==='over'?'게임 종료':me&&!me.alive?'탈락했어요 · 관전 중':held|| (snapshot.bomb.holder===viewer?'폭탄이 붙었어요! 던지세요!':snapshot.bomb.mode==='idle'?'폭탄을 가져가세요!':snapshot.bomb.mode==='air'?'폭탄이 날아가요!':'폭탄을 조심하세요!');
     return true;
   }
   function draw(now){

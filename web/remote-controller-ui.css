@@ -78,8 +78,9 @@ body.monster-active.bomb-active .monster-stick { border:4px solid #b7e4ce; backg
 body.monster-active.bomb-active .monster-knob { width:38%; height:38%; box-sizing:border-box; border:3px solid #eafbf0; background:#fffef7; box-shadow:0 3px 9px #58887366; }
 body.monster-active.bomb-active .monster-jump { opacity:1; background:#e0e9df; border:4px solid #f7fbef; color:#647c6d; box-shadow:0 5px 0 #bdcfc0; }
 body.monster-active.bomb-active .monster-jump[data-bomb-ready="true"] { background:#ef806c; border:4px solid #fff1c9; color:#fff; box-shadow:0 5px 0 #c65d50,0 0 0 5px #ffc6ad70; }
+body.monster-active.bomb-active .monster-jump[data-bomb-soon="true"] { background:#be4b35; border-color:#ffdc77; box-shadow:0 5px 0 #953729,0 0 0 5px #ffd96e; }
 body.bomb-active .monster-jump::before { content:'💣'; font-size:clamp(24px,8vh,36px); line-height:1; }
-body.bomb-active .jump-label { font-size:13px; }
+body.bomb-active .jump-label { font-size:13px; white-space:pre-line; line-height:1.2; }
 body.bomb-active .bomb-layout-toggle { background:#fffef8; color:#3f6d59; border-color:#b8dec9; }
 body.bomb-active .orientation-control p[data-hint="default"] { position:absolute; width:1px; height:1px; padding:0; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
 body.bomb-active .bomb-state:not([data-state="spectating"]) { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; top:0; left:0; transform:none; }

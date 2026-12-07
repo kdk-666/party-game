@@ -17,6 +17,9 @@ def test_per_player_changes_reconnect_and_end(monkeypatch):
         assert phone.messages[-1]['data']=={'alive':True,'carrying':True,'can_throw':True}
         assert second.messages[-1]['data']=={'alive':True,'carrying':False,'can_throw':False}
         await rp.broadcast_bomb_status(state,{owner,other});assert len(phone.messages)==1
+        state['data']['bomb']['hold_remaining']=4.99;await rp.broadcast_bomb_status(state,{owner,other});assert phone.messages[-1]['data']['hold_seconds']==5
+        state['data']['bomb']['hold_remaining']=4.2;await rp.broadcast_bomb_status(state,{owner,other});assert len(phone.messages)==2
+        state['data']['bomb']['hold_remaining']=.9;await rp.broadcast_bomb_status(state,{owner,other});assert phone.messages[-1]['data']['hold_seconds']==1
         state['data']['remaining']=0;await rp.broadcast_bomb_status(state,{owner,other});assert phone.messages[-1]['data']['can_throw'] is False
         replacement=Phone();a.controller=replacement;await rp.broadcast_bomb_status(state,{owner,other});assert len(replacement.messages)==1
         state['data']['phase']='exploding';state['data']['players']['가']['alive']=False

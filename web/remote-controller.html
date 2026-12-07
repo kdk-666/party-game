@@ -185,10 +185,12 @@ bombLayoutToggle.addEventListener('click',()=>{
 });
 function renderBombStatus(){
   const button=monsterPanel.querySelector('.monster-jump'),label=monsterPanel.querySelector('.jump-label'),notice=monsterPanel.querySelector('.bomb-state');
-  if(controllerMode!=='bomb_friend'){button.disabled=false;button.removeAttribute('aria-disabled');delete button.dataset.bombReady;delete notice.dataset.state;notice.textContent='';return}
+  if(controllerMode!=='bomb_friend'){button.disabled=false;button.removeAttribute('aria-disabled');delete button.dataset.bombReady;delete button.dataset.bombSoon;delete notice.dataset.state;notice.textContent='';return}
   const ready=bombStatus?.can_throw===true;notice.dataset.state=bombStatus && !bombStatus.alive?'spectating':ready?'ready':'waiting';button.disabled=!ready;button.dataset.bombReady=String(ready);button.setAttribute('aria-disabled',String(!ready));
-  label.textContent=ready?'던지기':'대기';
-  notice.textContent=!bombStatus?'상태 확인 중':!bombStatus.alive?'탈락했어요 · 관전 중':ready?'💣 폭탄이 붙었어요! 던지세요!':bombStatus.carrying?'폭탄이 곧 터져요!':'폭탄이 붙으면 던질 수 있어요';
+  const hold=Number.isInteger(bombStatus?.hold_seconds)?bombStatus.hold_seconds:null;
+  button.dataset.bombSoon=String(ready && hold!==null && hold<=1);
+  label.textContent=ready?(hold===null?'던지기':`던지기\n보유 ${hold}초`):'대기';
+  notice.textContent=!bombStatus?'상태 확인 중':!bombStatus.alive?'탈락했어요 · 관전 중':ready?(hold===null?'💣 폭탄이 붙었어요! 던지세요!':`보유 제한 ${hold}초 · 폭탄 자체의 시간이 먼저 끝나면 더 빨리 터져요`):bombStatus.carrying?'폭탄이 곧 터져요!':'폭탄이 붙으면 던질 수 있어요';
 }
 function sendMove() { if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({type:'move', x:stickVector.x, y:stickVector.y})); }
 function sendStickMove(immediate=false) {

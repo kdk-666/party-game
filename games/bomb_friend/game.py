@@ -7,6 +7,7 @@ from .physics import MIN, MAX, blocked, move_circle, bounce_circle
 from .maps import MAPS, CLASSIC, STARTS
 
 FUSE = 15.0
+HOLD_SECONDS = 5.0
 IDLE_SECONDS = 3.0
 TICK = .05
 INPUT_TIMEOUT = .45
@@ -54,7 +55,7 @@ class BombWorld:
         self.reset_bomb()
 
     def reset_bomb(self,x=0.,z=0.):
-        self.remaining=FUSE; self.seek=(0.,0.); self.seek_at=0.; self.idle_remaining=IDLE_SECONDS
+        self.remaining=FUSE; self.seek=(0.,0.); self.seek_at=0.; self.idle_remaining=IDLE_SECONDS; self.hold_until=None
         self.bomb={'x':x,'z':z,'y':.46,'vx':0.,'vz':0.,'vy':0.,'mode':'idle','holder':None,'immune':None,'until':0.,'dx':0.,'dz':1.,'bounce_id':0}
 
     def move_input(self,name,x,z):
@@ -74,12 +75,14 @@ class BombWorld:
         if self.phase!='playing' or name not in self.alive or name not in self.connected or self.remaining<=0 or b['mode']!='held' or b['holder']!=name: return False
         p=self.players[name]; x,z=move_circle(p['x'],p['z'],p['dx']*.65,p['dz']*.65,.42,self.map_name)
         b.update(x=x,z=z,y=1.15,vx=p['dx']*7,vz=p['dz']*7,vy=4.1,mode='air',holder=None,immune=name,until=self.elapsed+1.2,dx=p['dx'],dz=p['dz'])
+        self.hold_until=None
         return True
 
     def remove(self,name):
         self.connected.discard(name); self.alive.discard(name)
         if self.bomb['holder']==name:
             self.bomb.update(mode='chase',holder=None,y=.46,immune=None)
+            self.hold_until=None
         if not self.connected: self.phase='cancelled'
         elif len(self.names)>1 and len(self.alive)<=1: self.phase='over'
 
@@ -89,6 +92,7 @@ class BombWorld:
         p=self.players[name]; self.ashes.append({'name':name,'x':p['x'],'z':p['z']})
         # 탈락자의 폭탄은 숨기되, 유효하지 않은 죽은 소유자를 스냅샷에 남기지 않는다.
         self.bomb.update(mode='chase',holder=None,x=p['x'],z=p['z'],y=.46)
+        self.hold_until=None
         self.event+=1; self.phase='exploding'; self.pause=1.
 
     def move_players(self,dt):
@@ -119,15 +123,20 @@ class BombWorld:
             if nearby:
                 owner=min(nearby,key=lambda n:math.hypot(self.players[n]['x']-b['x'],self.players[n]['z']-b['z']))
                 p=self.players[owner];b.update(mode='held',holder=owner,x=p['x'],z=p['z'],y=1.65,dx=p['dx'],dz=p['dz'])
+                self.hold_until=self.elapsed+HOLD_SECONDS
             else:
                 self.idle_remaining=max(0.,self.idle_remaining-dt)
                 if self.idle_remaining<=1e-9:b['mode']='chase'
             return
         self.remaining=max(0.,self.remaining-dt)
+        if self.remaining<=1e-9: self.remaining=0.
         if self.remaining<=0 and b['mode']=='held': self.eliminate(b['holder']); return
         self.move_players(dt)
         if b['mode']=='held':
             p=self.players[b['holder']]; b.update(x=p['x'],z=p['z'],y=1.65+math.sin(self.elapsed*7)*.07,dx=p['dx'],dz=p['dz'])
+            if self.hold_until is None: self.hold_until=self.elapsed+HOLD_SECONDS
+            if self.elapsed+1e-9>=self.hold_until:
+                self.eliminate(b['holder']); return
         elif b['mode']=='air':
             x,z,vx,vz,hits=bounce_circle(b['x'],b['z'],b['vx'],b['vz'],dt,.42,self.map_name)
             speed=math.hypot(vx,vz)
@@ -142,6 +151,7 @@ class BombWorld:
             p=self.players[target]; distance=math.hypot(p['x']-b['x'],p['z']-b['z'])
             if distance<.7:
                 b.update(holder=target,mode='held')
+                self.hold_until=self.elapsed+HOLD_SECONDS
                 if self.remaining<=0: self.eliminate(target)
             else:
                 if self.elapsed>=self.seek_at:
@@ -151,6 +161,7 @@ class BombWorld:
 
     def snapshot(self):
         bomb=dict(self.bomb)
+        bomb['hold_remaining']=max(0.,self.hold_until-self.elapsed) if bomb['mode']=='held' and self.hold_until is not None else (HOLD_SECONDS if bomb['mode']=='held' else None)
         # 화면 연출만을 위한 진행률. 시간 숫자를 화면에 표시하지 않는다.
         bomb['idle_progress']=max(0.,min(1.,1-self.idle_remaining/IDLE_SECONDS)) if bomb['mode']=='idle' else 0.
         return {'map_name':self.map_name,'phase':self.phase,'remaining':self.remaining,'players':{n:{'x':p['x'],'z':p['z'],'dx':p['dx'],'dz':p['dz'],'alive':n in self.alive,'connected':n in self.connected} for n,p in self.players.items()},'bomb':bomb,'ashes':list(self.ashes),'event':self.event}
