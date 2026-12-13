@@ -3,11 +3,25 @@ function setupGameRoulette(ws, role) {
   const art = {bomb_friend:['💣','#ff725d'],ring_flight:['✈','#62baff'],finger_shoot:['◎','#f5bd54'],red_light:['🚦','#f47b89'],color_hunt:['◈','#c18aff'],tilt_ball:['●','#5fe2bd'],monster_escape:['🧟','#a6d86c']};
   const overlay = document.createElement('section');
   overlay.className = 'roulette-overlay'; overlay.hidden = true;
-  overlay.innerHTML = '<div class="roulette-shell"><div class="roulette-brand">RELAY <b>MINI</b> / GAME SHOW</div><p class="roulette-round"></p><h2>다음 게임 추첨</h2><div class="roulette-window"><div class="roulette-track"></div><div class="roulette-pointer"></div></div><p class="roulette-result" aria-live="polite">게임을 선택하고 있어요</p></div>';
+  overlay.innerHTML = '<div class="roulette-shell"><div class="roulette-brand">RELAY <b>MINI</b> / GAME SHOW</div><p class="roulette-round"></p><h2>다음 게임 추첨</h2><div class="roulette-window"><div class="roulette-track"></div><div class="roulette-pointer"></div><div class="roulette-fx" aria-hidden="true"></div></div><p class="roulette-result" aria-live="polite">게임을 선택하고 있어요</p></div>';
   document.body.appendChild(overlay);
   const track = overlay.querySelector('.roulette-track'), result = overlay.querySelector('.roulette-result');
+  const fx = overlay.querySelector('.roulette-fx');
   let frame = 0, generation = 0, audio;
-  function hide() { generation++; cancelAnimationFrame(frame); overlay.hidden = true; }
+  function revealEffect(id) {
+    if (role !== 'host' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const types = {bomb_friend:'blast',ring_flight:'speed',monster_escape:'shadow',tilt_ball:'wave',color_hunt:'confetti',red_light:'signal',finger_shoot:'target'};
+    const type = types[id]; if (!type) return;
+    fx.className = 'roulette-fx fx-' + type;
+    const count = type === 'confetti' ? 24 : type === 'speed' ? 14 : type === 'blast' ? 12 : 3;
+    for (let i=0;i<count;i++) {
+      const bit=document.createElement('i');
+      bit.style.setProperty('--i',i); bit.style.setProperty('--angle',`${i*360/count}deg`);
+      bit.style.setProperty('--hue',i*137.5%360); bit.style.setProperty('--offset',`${(i%7-3)*36}px`);
+      fx.append(bit);
+    }
+  }
+  function hide() { generation++; cancelAnimationFrame(frame); overlay.hidden = true; fx.replaceChildren(); fx.className = 'roulette-fx'; }
   function tick(final) {
     if (role !== 'host' || !audio || audio.state !== 'running') return;
     try { const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime;
@@ -41,7 +55,7 @@ function setupGameRoulette(ws, role) {
       const first=track.children[0], step=track.children[1] ? track.children[1].offsetLeft-first.offsetLeft : 0;
       track.style.transform=`translateX(${-first.offsetWidth/2-position*step}px)`;
       const index=Math.round(position); if(index!==previous){tick(false);previous=index;}
-      if(p===1&&!revealed){revealed=true;track.children[target].classList.add('selected');overlay.classList.add('is-winner');overlay.style.setProperty('--winner-accent',art[winner.id]?.[1]||'#ffd37b');result.textContent=winner.name+' · 선택 완료!';tick(true);}
+      if(p===1&&!revealed){revealed=true;track.children[target].classList.add('selected');overlay.classList.add('is-winner');overlay.style.setProperty('--winner-accent',art[winner.id]?.[1]||'#ffd37b');result.textContent=winner.name+' · 선택 완료!';tick(true);revealEffect(winner.id);}
       if(elapsed<duration) frame=requestAnimationFrame(animate);
     }
     frame=requestAnimationFrame(animate);
