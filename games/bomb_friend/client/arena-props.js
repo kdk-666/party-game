@@ -1,4 +1,5 @@
 import * as THREE from './three.module.js';
+import {wallPalette} from './wall-palette.js';
 import {OBSTACLES} from './world.js';
 
 // Decorative geometry stays inside the obstacle footprints used by server collision.
@@ -14,16 +15,17 @@ function panel(w,h,color){return new THREE.Mesh(new THREE.PlaneGeometry(w,h),new
 export function createArenaProps(scene,obstacles=OBSTACLES){
   // A padded, layered border and corner posts make the edge read as a soft arena wall.
   for(const [x,z,w,d] of [[0,-7.2,14.7,.35],[0,7.2,14.7,.35],[-7.2,0,.35,14.7],[7.2,0,.35,14.7]]){
-    const rail=roundedBlock(w,.64,d,'#8bd0b1');rail.position.set(x,0,z);scene.add(rail);
-    const trim=roundedBlock(w*.99,.13,d*.88,'#d9f9e6');trim.position.set(x,.57,z);scene.add(trim);
+    const rail=roundedBlock(w,.64,d,'#4c987c');rail.position.set(x,0,z);scene.add(rail);
+    const trim=roundedBlock(w*.99,.13,d*.88,'#a4dfc3');trim.position.set(x,.57,z);scene.add(trim);
   }
   const postGeo=new THREE.SphereGeometry(.25,12,8),postMat=new THREE.MeshStandardMaterial({color:'#ffe3a3',roughness:.8});
   for(const x of [-7.2,7.2])for(const z of [-7.2,7.2]){const post=new THREE.Mesh(postGeo,postMat);post.position.set(x,.62,z);post.scale.y=.75;scene.add(post)}
   obstacles.forEach((o,index)=>{
     const group=new THREE.Group();group.position.set(o.x,0,o.z);
-    const base=roundedBlock(o.w,.22,o.d,'#fff4d8');group.add(base);
-    const body=roundedBlock(o.w*.96,o.h-.35,o.d*.96,o.color);body.position.y=.17;group.add(body);
-    const cap=roundedBlock(o.w,.22,o.d,o.top);cap.position.y=o.h-.22;group.add(cap);
+    const palette=wallPalette(o);
+    const base=roundedBlock(o.w,.22,o.d,palette.edge);group.add(base);
+    const body=roundedBlock(o.w*.96,o.h-.35,o.d*.96,palette.body);body.position.y=.17;group.add(body);
+    const cap=roundedBlock(o.w,.22,o.d,palette.top);cap.position.y=o.h-.22;group.add(cap);
     // Each family gets a distinct face: bumper stripes, friendly dials, or a control panel.
     const sign=panel(o.w*.62,.36,'#fff9e9');sign.position.set(0,o.h*.56,o.d*.48+.006);group.add(sign);
     const count=o.d<.8?3:2;

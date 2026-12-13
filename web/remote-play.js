@@ -47,9 +47,10 @@ ws.addEventListener('message', event => {
       if (tip) tip.textContent = '휴대폰 연결 상태를 확인한 뒤 준비 완료를 누르세요.';
     } else if (game === 'bomb_friend') {
       const rules = document.getElementById('guide-rules');
-      const instruction = document.createElement('li');
-      instruction.textContent = '휴대폰 조이스틱으로 이동하고 폭탄이 붙으면 던지기 버튼을 누르세요.';
-      rules.replaceChildren(instruction);
+      rules.replaceChildren();
+      for (const text of ['휴대폰 조이스틱으로 이동하고 던지기 버튼으로 폭탄을 던지세요.', '발밑 원은 5초 보유 제한이에요. 원이 사라지기 전에 던지세요.', '폭탄 깜빡임과 경고음은 폭발 임박 신호예요. 발밑 원이 남아도 폭탄 자체 시간이 끝나면 터질 수 있어요.']) {
+        const item = document.createElement('li'); item.textContent = text; rules.appendChild(item);
+      }
       const tip = document.querySelector('#guide-extra .guide-tip');
       if (tip) tip.textContent = '휴대폰 연결 상태를 확인한 뒤 준비 완료를 누르세요.';
     } else if (game === 'monster_escape') {
