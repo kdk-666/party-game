@@ -4,6 +4,7 @@
 <link rel="stylesheet" href="/static/guide.css">
 <link rel="stylesheet" href="/static/lobby.css">
 <link rel="stylesheet" href="/static/scoreboard.css">
+<link rel="stylesheet" href="/static/game-roulette.css">
 
 <title>Relay Mini</title>
 <body id="bg" class="host-page" style="text-align:center;transition:background .2s">
@@ -75,6 +76,7 @@
 <script src="/static/game-router.js"></script>
 <script src="/static/host-lobby.js"></script>
 <script src="/static/scoreboard.js"></script>
+<script src="/static/game-roulette.js"></script>
 <script>
 const joinUrl = location.origin + "/play";
 document.getElementById("qr").src = "/qr.svg?url=" + encodeURIComponent(joinUrl);
@@ -82,6 +84,7 @@ document.getElementById("url").textContent = joinUrl;
 
 const ws = new WebSocket("wss://" + location.host + "/ws/host");
 const preparationGuide = setupGameGuide(ws, () => null);
+setupGameRoulette(ws, "host");
 setupScoreboard(ws, "host", () => null);
 ws.addEventListener("message", event => {
   const msg = JSON.parse(event.data), status = document.getElementById("status");

@@ -27,6 +27,7 @@ class Match:
         if selected_map_name is not None:
             if selected_game_id is None or not isinstance(selected_map_name, str) or selected_map_name not in self.game_registry[selected_game_id].get("test_maps", []):
                 raise ValueError("선택할 수 없는 맵입니다.")
+        self.selected_game_id = selected_game_id
         self.selected_map_name = selected_map_name
         self.completed_rounds = 0
         self.total_scores = {name: 0 for name in self.players}

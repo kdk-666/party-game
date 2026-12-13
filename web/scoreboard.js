@@ -293,7 +293,7 @@ function setupScoreboard(ws, role, getName) {
       else if (!hadWinner && hasWinner) playCelebrationMusic(Math.max(0, (endAt - performance.now()) / 1000));
       const progress = mode === 'round' && !reduceMotion ? Math.min(1, Math.max(0, (performance.now() - startedAt) / animateMs)) : 1;
       updateValues(progress);
-    } else if (['round_start', 'return_lobby', 'match_cancelled', 'match_error', 'game_cancelled'].includes(msg.type)) hide();
+    } else if (['game_roulette', 'round_start', 'return_lobby', 'match_cancelled', 'match_error', 'game_cancelled'].includes(msg.type)) hide();
   });
   ws.addEventListener('close', () => {
     if (!overlay.hidden) { stopTimers(); footer.textContent = window.REMOTE_CONTROLLER_MODE ? '서버 연결이 끊겼어요. 대회 중에는 호스트에게 알려 주세요.' : '서버 연결이 끊겼어요. 새로고침해 주세요.'; }

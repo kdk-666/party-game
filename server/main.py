@@ -68,7 +68,13 @@ async def send_all(sockets, msg):
             pass
 
 
+def roulette_active():
+    return getattr(active_match, "roulette_active", False)
+
+
 async def relay_remote_tilt(owner, x, y):
+    if roulette_active():
+        return
     if owner not in players or game is None or not game.running:
         return
     if isinstance(game, TiltBall):
@@ -82,6 +88,8 @@ async def relay_remote_tilt(owner, x, y):
 
 
 async def relay_remote_jump(owner):
+    if roulette_active():
+        return
     if owner in players and isinstance(game, MonsterEscape) and game.running:
         await game.on_message(players[owner], 'me_jump', {})
     elif owner in players and isinstance(game, BombGame) and game.running:
@@ -89,6 +97,8 @@ async def relay_remote_jump(owner):
 
 
 async def relay_remote_shoot(owner):
+    if roulette_active():
+        return
     current = game
     if owner not in players or not isinstance(current, FingerShoot) or not current.running or preparation is not None:
         return
@@ -99,11 +109,15 @@ async def relay_remote_shoot(owner):
 
 
 async def relay_remote_motion(owner, value):
+    if roulette_active():
+        return
     if owner in players and isinstance(game, RedLight) and game.running and preparation is None:
         await game.on_motion(players[owner], value)
 
 
 async def relay_remote_photo(owner, data):
+    if roulette_active():
+        return
     if owner in players and isinstance(game, ColorHunt) and game.running and preparation is None:
         await game.on_photo(players[owner], data)
 
@@ -256,6 +270,20 @@ async def prepare_match_round(match, game_id, info):
         if preparation is current:
             preparation = None
 async def send_match_start(match, game_id, info):
+    if match.selected_game_id is None:
+        remaining = [key for key in match.game_registry
+                     if key not in match.game_ids[:match.completed_rounds]]
+        duration = 2.5 if len(remaining) == 1 else 7.5
+        match.roulette_active = True
+        try:
+            await to_everyone({"type": "game_roulette", "data": {
+            "candidates": [{"id": key, "name": match.game_registry[key]["name"]} for key in remaining],
+            "winner": game_id, "round": match.completed_rounds + 1,
+            "total_rounds": len(match.game_ids), "seconds": duration,
+            }})
+            await asyncio.sleep(duration)
+        finally:
+            match.roulette_active = False
     return await prepare_match_round(match, game_id, info)
 
 
@@ -435,6 +463,8 @@ async def ws_player(ws: WebSocket):
                         data['remote_bind_key'] = issue_binding(ws, handle_remote_input, handle_remote_jump, handle_remote_motion, handle_remote_photo, name, handle_remote_shoot)
                     await ws.send_json({"type": "join_ok", "data": data})
                     await send_lobby()
+            elif roulette_active():
+                continue
             elif msg["type"] == "photo" and ws in players:
                 if game is not None and hasattr(game, "on_photo"):
                     await game.on_photo(players[ws], msg.get("data"))
