@@ -11,7 +11,7 @@ function setupGameRoulette(ws, role) {
   function tick(final) {
     if (role !== 'host' || !audio || audio.state !== 'running') return;
     try { const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime;
-      o.type = 'triangle'; o.frequency.setValueAtTime(final ? 880 : 420,t); g.gain.setValueAtTime(.045,t); g.gain.exponentialRampToValueAtTime(.001,t+.09); o.connect(g); g.connect(audio.destination); o.start(t); o.stop(t+.1);
+      o.type = 'triangle'; o.frequency.setValueAtTime(final ? 880 : 420,t); g.gain.setValueAtTime(.045,t); g.gain.exponentialRampToValueAtTime(.001,t+.09); o.connect(g); g.connect(audio.destination); o.start(t); o.stop(t+.1); if(final){ for(const [i,f] of [523.25,659.25,783.99,1046.5].entries()){const n=audio.createOscillator(),v=audio.createGain(),a=t+i*.065;n.type='triangle';n.frequency.value=f;v.gain.setValueAtTime(.0001,a);v.gain.exponentialRampToValueAtTime(.045,a+.015);v.gain.exponentialRampToValueAtTime(.0001,a+.24);n.connect(v);v.connect(audio.destination);n.start(a);n.stop(a+.25);} }
     } catch (_) {}
   }
   if (role === 'host') document.addEventListener('pointerdown', () => { try { audio ||= new (window.AudioContext || window.webkitAudioContext)(); audio.resume().catch(()=>{}); } catch (_) {} }, {once:true});
@@ -22,7 +22,7 @@ function setupGameRoulette(ws, role) {
     const single = list.length === 1, duration = Math.max(500, Number(d.seconds)*1000 || 7500), spin = single ? 0 : Math.max(0,duration-1800);
     overlay.classList.remove('is-winner'); overlay.hidden = false;
     overlay.querySelector('.roulette-round').textContent = `ROUND ${d.round} / ${d.total_rounds}`;
-    overlay.querySelector('h2').textContent = d.round === d.total_rounds ? 'FINAL GAME' : 'NEXT GAME';
+    overlay.querySelector('h2').textContent = d.round === d.total_rounds ? 'FINAL GAME' : d.round === 1 ? 'FIRST GAME' : 'NEXT GAME';
     result.textContent = '다음 게임을 선택하고 있어요'; track.replaceChildren();
     const sequence = single ? [winner] : Array.from({length: list.length*5+3},(_,i)=>list[i%list.length]);
     const target = single ? 0 : sequence.length-3;
@@ -32,7 +32,7 @@ function setupGameRoulette(ws, role) {
         sequence[i] = list[((i - target + winnerIndex) % list.length + list.length) % list.length];
       }
     }
-    sequence.forEach(c=>{ const card=document.createElement('div'); card.className='roulette-card'; const [symbol,color]=art[c.id]||['✦','#a8baff']; card.style.setProperty('--accent',color); const icon=document.createElement('span'); icon.textContent=symbol; const name=document.createElement('strong'); name.textContent=c.name; card.append(icon,name); track.append(card); });
+    sequence.forEach(c=>{ const card=document.createElement('div'); card.className='roulette-card'; const [symbol,color]=art[c.id]||['✦','#a8baff']; card.style.setProperty('--accent',color); const icon=document.createElement('span'); icon.className='roulette-art'; icon.textContent=symbol; if (Object.prototype.hasOwnProperty.call(art,c.id)) { const img=document.createElement('img'); img.alt=''; img.src='/static/roulette-art/'+c.id+'.svg'; img.addEventListener('load',()=>{icon.textContent='';icon.append(img);}); } const name=document.createElement('strong'); name.textContent=c.name; card.append(icon,name); track.append(card); });
     const start=performance.now(); let previous=-1, revealed=false;
     function animate(now) {
       if (run!==generation) return;
@@ -41,7 +41,7 @@ function setupGameRoulette(ws, role) {
       const first=track.children[0], step=track.children[1] ? track.children[1].offsetLeft-first.offsetLeft : 0;
       track.style.transform=`translateX(${-first.offsetWidth/2-position*step}px)`;
       const index=Math.round(position); if(index!==previous){tick(false);previous=index;}
-      if(p===1&&!revealed){revealed=true;track.children[target].classList.add('selected');overlay.classList.add('is-winner');result.textContent=winner.name+' · 선택 완료!';tick(true);}
+      if(p===1&&!revealed){revealed=true;track.children[target].classList.add('selected');overlay.classList.add('is-winner');overlay.style.setProperty('--winner-accent',art[winner.id]?.[1]||'#ffd37b');result.textContent=winner.name+' · 선택 완료!';tick(true);}
       if(elapsed<duration) frame=requestAnimationFrame(animate);
     }
     frame=requestAnimationFrame(animate);
