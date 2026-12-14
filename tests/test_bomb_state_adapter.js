@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict');
-const {createBombStateAdapter}=require('../games/bomb_friend/client/state-adapter.js');
+const {createBombStateAdapter}=(function(){const m={exports:{}};new Function('module',require('fs').readFileSync(require.resolve('../games/bomb_friend/client/state-adapter.js'),'utf8'))(m);return m.exports;})();
 const a=createBombStateAdapter();
 const player=(x,alive=true,connected=true)=>({x,z:0,dx:0,dz:-1,alive,connected});
 const state=(phase='playing',event=0)=>({phase,event,remaining:12,players:{'가':player(0),'나':player(3),'다':player(4)},bomb:{x:0,z:0,y:.46,mode:'chase',holder:null},ashes:[]});

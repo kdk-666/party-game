@@ -16,7 +16,7 @@ def test_survivor_moves_during_explosion_without_advancing_fuse():
 
 def test_real_explosion_snapshot_is_accepted_by_client():
     w=BombWorld(['가','나']);w.bomb.update(mode='held',holder='가');before=w.snapshot();w.eliminate('가');after=w.snapshot()
-    js="const {createBombStateAdapter}=require('./games/bomb_friend/client/state-adapter.js');const [a,b]=JSON.parse(require('fs').readFileSync(0,'utf8'));let s=createBombStateAdapter();s.accept(a,0);let e=s.accept(b,50);if(!e||e.length!==1||e[0].type!=='explosion')process.exit(1);"
+    js="const {createBombStateAdapter}=(function(){const m={exports:{}};new Function('module',require('fs').readFileSync(require.resolve('./games/bomb_friend/client/state-adapter.js'),'utf8'))(m);return m.exports;})();const [a,b]=JSON.parse(require('fs').readFileSync(0,'utf8'));let s=createBombStateAdapter();s.accept(a,0);let e=s.accept(b,50);if(!e||e.length!==1||e[0].type!=='explosion')process.exit(1);"
     subprocess.run(['node','-e',js],input=json.dumps([before,after]),text=True,check=True)
 
 def test_stale_input_stops_during_explosion():
