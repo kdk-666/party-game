@@ -79,6 +79,14 @@ ws.addEventListener('message', event => {
       }
       const tip = document.querySelector('#guide-extra .guide-tip');
       if (tip) tip.textContent = message.data.practice ? '왼쪽 카메라 켜기 버튼으로 연습하세요. 밝은 곳에서 손 전체가 화면에 들어오게 해 주세요.' : '준비 완료를 누르고 노트북 카메라를 허용하세요. 밝은 곳에서 손 전체가 화면에 들어오게 해 주세요.';
+    } else if (game === 'sword_parry') {
+      const rules = document.getElementById('guide-rules');
+      rules.replaceChildren();
+      for (const text of ['적이 검을 드는 방향(화살표)으로 휴대폰을 휘둘러 막고, 비틀거리는 적에게 반격해요.', '적이 빈틈을 보이면(파란 화살표) 먼저 베어 쓰러뜨려요.', '타이밍이 안 맞거나 방향이 틀리면 -1점! 회색 페인트는 참아요.']) {
+        const item = document.createElement('li'); item.textContent = text; rules.appendChild(item);
+      }
+      const tip = document.querySelector('#guide-extra .guide-tip');
+      if (tip) tip.textContent = '휴대폰에서 센서를 켜고 칼끝으로 쓸 면을 고른 뒤 준비 완료를 누르세요. 시작 전 앞 4초 동안 칼끝을 정면(노트북)으로 향하게 잡아요.';
     } else if (game === 'color_hunt') {
       return;
     } else if (game === 'red_light') {
