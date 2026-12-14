@@ -147,6 +147,32 @@ class RingFlight:
         self.inputs = {}
         self.elapsed = 0
 
+    @property
+    def connected(self):
+        return {name for name, pilot in self.pilots.items() if not pilot.left}
+
+    def reset_practice_pilot(self, name):
+        pilot = Pilot(s=-70, y=37, roll=None)
+        pilot.map_name = self.map_name
+        self.pilots[name] = pilot
+
+    async def run_practice(self, remaining):
+        self.running = True
+        try:
+            for name in self.connected:
+                self.reset_practice_pilot(name)
+            await self.broadcast({"type":"flight_practice_start","data":{"token":self.token}})
+            while self.connected and remaining() > 0:
+                await asyncio.sleep(.05)
+                for _ in range(3):
+                    self.tick()
+                for name in self.connected:
+                    if self.pilots[name].finish is not None:
+                        self.reset_practice_pilot(name)
+                await self.broadcast({"type":"flight_state","data":{"players":self.snapshot()}})
+        finally:
+            self.running = False
+
     def preparation_data(self):
         return {"rings": RINGS_BY_MAP[self.map_name], "map_name":self.map_name, "theme":MAPS[self.map_name]}
 

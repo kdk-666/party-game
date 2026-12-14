@@ -5,10 +5,12 @@ function setupRingFlight(ws, role, getName, guide) {
   panel.style.cssText = 'position:fixed;inset:0;z-index:35;background:#0c1a26;color:#e0ffff;padding:1rem;overflow:auto;font:18px system-ui';
   panel.hidden = true;
   document.body.append(panel);
-  let frame, token, audio, course, remoteWarning, mapName='바람 협곡';
+  let frame, token, audio, course, remoteWarning, mapName='바람 협곡', practice=false;
 
   function stop() {
     token = null;
+    practice = false;
+    panel.className = "";
     frame?.contentWindow?.flightView?.dispose();
     frame?.remove();
     frame = null;
@@ -111,7 +113,15 @@ function setupRingFlight(ws, role, getName, guide) {
         const gameData=data.game_data || {};
         mapName=typeof gameData.map_name==='string' ? gameData.map_name : '바람 협곡';
         prepare(gameData.theme);course=gameData.rings;
+        practice=!!data.practice;
       } else stop();
+    } else if (type==='flight_practice_start' && practice) {
+      token=data.token;
+      panel.className=host || remote ? 'rf-practice rf-practice-shared' : 'rf-practice';
+      panel.hidden=false;
+    } else if (type==='practice_end' && practice) {
+      token=null; practice=false; panel.hidden=true; panel.className='';
+      audio?.stopAll();
     } else if (type==='flight_start') {
       token=data.token;
       panel.hidden=false;

@@ -197,7 +197,7 @@ window.flightView={
       controls.turn=T.MathUtils.clamp(-state.bank/.56,-1,1);
       controls.climb=T.MathUtils.clamp(state.pitch/1.08,-1,1);
     }
-    const smooth=authority && performance.now()-lastState<250 && state.finish===null;
+    const smooth=authority && performance.now()-lastState<250 && state.finish===null && state.s>=authority.s && (state.roll===null)===(authority.roll===null);
     for(const axis of axes){
       offset[axis]=smooth ? pilot[axis]+offset[axis]-state[axis] : 0;
     }

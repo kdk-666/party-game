@@ -64,6 +64,7 @@ ws.addEventListener('message', event => {
       const tip = document.querySelector('#guide-extra .guide-tip');
       if (tip) tip.textContent = '휴대폰 연결 상태를 확인한 뒤 준비 완료를 누르세요.';
     } else if (game === 'ring_flight') {
+      if (message.data.practice) return;
       const rules = document.getElementById('guide-rules');
       const instruction = document.createElement('li');
       instruction.textContent = '휴대폰을 기울여 비행하며 링을 통과하세요. 필요하면 터치 조작으로 바꿀 수 있어요.';

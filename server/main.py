@@ -284,6 +284,11 @@ async def prepare_match_round(match, game_id, info):
             practice.practice = True
             practice.running = True
             game = practice
+        elif game_id == "ring_flight" and isinstance(actual, RingFlight):
+            practice = RingFlight(names, to_everyone, map_name=actual.map_name)
+            practice.virtual_players = set(actual.virtual_players)
+            practice.running = True
+            game = practice
         get_game_data = getattr(game, "preparation_data", None)
         game_data = get_game_data() if callable(get_game_data) else {}
         async with current.lock:
