@@ -67,6 +67,7 @@ class FingerShoot:
         self.next_spawn = 0.3
         self.phase = "intro"
         self.running = False
+        self.practice = False
         self.virtual_players = set()
         self.bot_next = {}
 
@@ -104,6 +105,26 @@ class FingerShoot:
         }
         await self.broadcast({"type": "fs_over", "data": result})
         return result
+
+    async def run_practice(self, remaining):
+        self.practice = True
+        self.running = True
+        self.phase = "play"
+        loop = asyncio.get_running_loop()
+        prev = loop.time()
+        try:
+            while self.connected and remaining() > 0:
+                await asyncio.sleep(TICK)
+                now = loop.time()
+                dt, prev = min(now - prev, 0.1), now
+                self.step(dt)
+                data = self.snapshot()
+                data.update(practice=True, left=max(0, remaining()))
+                await self.broadcast({"type": "fs_state", "data": data})
+                self.events = []
+        finally:
+            self.running = False
+            self.phase = "over"
 
     def step(self, dt):
         self.time += dt

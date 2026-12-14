@@ -77,7 +77,7 @@ ws.addEventListener('message', event => {
         const item = document.createElement('li'); item.textContent = text; rules.appendChild(item);
       }
       const tip = document.querySelector('#guide-extra .guide-tip');
-      if (tip) tip.textContent = '준비 완료를 누르고 노트북 카메라를 허용하세요. 밝은 곳에서 손 전체가 화면에 들어오게 해 주세요.';
+      if (tip) tip.textContent = message.data.practice ? '왼쪽 카메라 켜기 버튼으로 연습하세요. 밝은 곳에서 손 전체가 화면에 들어오게 해 주세요.' : '준비 완료를 누르고 노트북 카메라를 허용하세요. 밝은 곳에서 손 전체가 화면에 들어오게 해 주세요.';
     } else if (game === 'color_hunt') {
       return;
     } else if (game === 'red_light') {

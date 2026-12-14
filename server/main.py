@@ -100,7 +100,7 @@ async def relay_remote_shoot(owner):
     if roulette_active():
         return
     current = game
-    if owner not in players or not isinstance(current, FingerShoot) or not current.running or preparation is not None:
+    if owner not in players or not isinstance(current, FingerShoot) or not current.running or (preparation is not None and not current.practice):
         return
     name = players[owner]
     last = current.aim_updated_at.get(name)
@@ -274,6 +274,12 @@ async def prepare_match_round(match, game_id, info):
             game = practice
         elif game_id == "color_hunt" and isinstance(actual, ColorHunt):
             practice = ColorHunt(names, to_everyone)
+            practice.virtual_players = set(actual.virtual_players)
+            practice.practice = True
+            practice.running = True
+            game = practice
+        elif game_id == "finger_shoot" and isinstance(actual, FingerShoot):
+            practice = FingerShoot(names, to_everyone)
             practice.virtual_players = set(actual.virtual_players)
             practice.practice = True
             practice.running = True

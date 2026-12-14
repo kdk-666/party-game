@@ -159,6 +159,7 @@ function setupFingerShoot(ws, role, getName, preparationGuide) {
 
   let snapAt = 0;                                    // 마지막 상태를 받은 시각 (표적 시간 보간용)
   let names = [], timeLimit = 45, phase = "idle", snap = null, running = false;
+  let practice = false, cameraRequest = null;
   let panels = {};                                   // host: 이름 -> {cv, rank, hits}
   const fx = [];                                     // 명중 효과 {x, y, t, color}
   const lastShot = {};                               // 이름 -> {angle, t, hit}
@@ -337,7 +338,9 @@ function setupFingerShoot(ws, role, getName, preparationGuide) {
 
   function show() { root.hidden = false; if (!running) { running = true; requestAnimationFrame(frame); } }
   function hide() {
+    practice = false; root.classList.remove("fs-practice", "fs-practice-shared");
     root.hidden = true; running = false; phase = "idle"; snap = null;
+    if (cameraButton) cameraButton.hidden = true;
     stopTracking(); card.hidden = true; countEl.hidden = true; hud.hidden = true;
   }
 
@@ -395,7 +398,20 @@ function setupFingerShoot(ws, role, getName, preparationGuide) {
 
   ws.addEventListener("message", (event) => {
     const msg = JSON.parse(event.data), d = msg.data || {};
-    if (msg.type === "fs_count") onCount(d);
+    if (msg.type === "round_start" && d.game_id === "finger_shoot" && d.practice) {
+      hide(); practice = true;
+      root.classList.add("fs-practice");
+      if (isHost || remote) root.classList.add("fs-practice-shared");
+      names = d.players || []; if (isHost) buildPanels();
+      phase = "play"; show();
+      if (!isHost) { cameraButton.hidden = false; warmup(); }
+    } else if (msg.type === "practice_end" && practice) {
+      practice = false; root.classList.remove("fs-practice", "fs-practice-shared");
+      phase = "count"; snap = null; fx.length = 0; bullets.length = 0;
+      for (const name of Object.keys(lastShot)) delete lastShot[name];
+      cameraButton && (cameraButton.hidden = true);
+      if (!isHost && !hand.tracking) ensureCamera();
+    } else if (msg.type === "fs_count") onCount(d);
     else if (msg.type === "fs_state") onState(d);
     else if (msg.type === "fs_over") onOver(d);
     else if (["round_start", "round_result", "return_lobby", "match_cancelled", "match_error", "game_cancelled"].includes(msg.type)) {
@@ -459,6 +475,7 @@ function setupFingerShoot(ws, role, getName, preparationGuide) {
       v.setAttribute("playsinline", ""); v.muted = true; v.srcObject = stream;
       v.className = "fs-video"; document.body.appendChild(v);   // 거의 안 보이게 두고, 영상은 캔버스에 직접 그린다
       hand.video = v;
+      if (practice) { v.classList.add("live"); camBox.prepend(v); }
       const timeout = (ms, msg) => new Promise((_, rej) => setTimeout(() => rej(new Error(msg)), ms));
       await Promise.race([v.play(), timeout(8000, "play")]);
       // 첫 영상 프레임이 실제로 들어오는지 확인한다 (가끔 카메라가 켜졌다고 하고 영상이 안 오는 폰이 있다)
@@ -477,7 +494,24 @@ function setupFingerShoot(ws, role, getName, preparationGuide) {
         : "카메라나 손 인식을 시작하지 못했어요. 다시 시도해 주세요."};
     }
   }
-  if (!isHost && preparationGuide) preparationGuide.register("finger_shoot", prepareCamera);
+  function ensureCamera() {
+    if (!cameraRequest) cameraRequest = prepareCamera().finally(() => { cameraRequest = null; });
+    return cameraRequest;
+  }
+  const cameraButton = isHost ? null : document.createElement("button");
+  if (cameraButton) {
+    cameraButton.className = "fs-practice-camera";
+    cameraButton.textContent = "카메라 켜기"; cameraButton.hidden = true;
+    camBox.appendChild(cameraButton);
+    cameraButton.addEventListener("click", async () => {
+      cameraButton.disabled = true;
+      const result = await ensureCamera();
+      cameraButton.disabled = false;
+      if (result.ok) cameraButton.hidden = true;
+      else if (practice) statusEl.textContent = result.message;
+    });
+  }
+  if (!isHost && preparationGuide) preparationGuide.register("finger_shoot", ensureCamera);
 
   function startTracking() { if (hand.tracking) return; hand.tracking = true; hand.busy = false; requestAnimationFrame(trackLoop); }
   function stopTracking() {
