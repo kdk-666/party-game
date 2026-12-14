@@ -266,6 +266,7 @@ function setupMonsterEscape(ws, role, getName) {
   function resetAudio() { audio?.stopAll(); audioEnded = false; audioPhase = ''; audioPlayer = null; nextGroan = nextFoot = duckUntil = 0; }
   function randomSound(prefix, volume) { audio.play(prefix + (1 + Math.floor(Math.random()*6)), volume); }
   function syncAudio(data) {
+    if (data.practice) return;
     if (!audio || !data?.players) return;
     if (audioEnded) return;
     const now = performance.now(), me = data.players[getName()];
@@ -505,6 +506,11 @@ function setupMonsterEscape(ws, role, getName) {
       ctx.fillStyle = ['#55abf6', '#f17fa6', '#ffcd57', '#56dbac'][index % 4];
       ctx.fillRect(-size * .13, size * .28, size * .26, size * .055);
       drawPlayer(p, name, size);
+      if (p.alive && p.practice_protected) {
+        ctx.beginPath(); ctx.arc(0, 0, size * .46, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(100,210,255,.16)"; ctx.fill();
+        ctx.strokeStyle = "#8ce5ff"; ctx.lineWidth = Math.max(2, size * .045); ctx.stroke();
+      }
       const jumpLift = p.alive && p.jump ? Math.sin(Math.PI * Math.max(0, Math.min(1, p.jump.progress))) * size * .42 : 0;
       ctx.font = `bold ${Math.max(12, size * .18)}px sans-serif`; ctx.textAlign = 'center'; ctx.lineWidth = Math.max(3, size * .05); ctx.strokeStyle = '#273745'; ctx.strokeText(name, 0, -size * .45 - jumpLift, size * 2.2); ctx.fillStyle = '#fff'; ctx.fillText(name, 0, -size * .45 - jumpLift, size * 2.2);
       ctx.restore();
@@ -532,7 +538,13 @@ function setupMonsterEscape(ws, role, getName) {
   }
   ws.addEventListener('message', event => {
     const msg = JSON.parse(event.data), data = msg.data || {};
-    if (msg.type === 'round_start' || msg.type === 'return_lobby' || msg.type === 'match_cancelled' || msg.type === 'match_error') {
+    if (msg.type === 'practice_me_intro' || msg.type === 'practice_me_state') {
+      root.classList.add('me-practice');
+      msg.type = msg.type.replace('practice_', '');
+    } else if (['practice_end', 'round_start', 'return_lobby', 'match_cancelled', 'match_error', 'game_cancelled'].includes(msg.type)) {
+      root.classList.remove('me-practice');
+    }
+    if (msg.type === 'practice_end' || msg.type === 'round_start' || msg.type === 'return_lobby' || msg.type === 'match_cancelled' || msg.type === 'match_error') {
       resetAudio(); watched = null; spectator.hidden = true; control.hidden = host || remote;
       reset(); playing = false; root.hidden = true; finale.hidden = true; snapshot = null; previous = null; zombieDirections = []; zombieMovedAt = []; playerMovedAt = {}; playerDeathAt = {}; stopRendering();
     } else if (msg.type === 'me_intro') {
@@ -580,7 +592,7 @@ function setupMonsterEscape(ws, role, getName) {
       }
       if (!playing && pointer !== null) reset();
       updateSpectator(data);
-      syncAudio(data);
+      if (!data.practice) syncAudio(data);
       clock.style.color = data.remaining <= 30 && !data.ending ? '#ef4444' : '';
       const seconds = Math.max(0, Math.ceil(data.remaining));
       clock.textContent = `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
@@ -590,7 +602,7 @@ function setupMonsterEscape(ws, role, getName) {
         clock.textContent = '생존 결과 확인 중';
         status.textContent = data.ending === 'last_survivor' ? '마지막 생존자가 결정됐어요!' : data.ending === 'time_limit' ? '제한 시간이 끝났어요!' : '모든 플레이어가 탈락했어요.';
       } else if (!host && me && !me.alive) status.textContent = '탈락했어요 · 관전 중';
-      else status.textContent = '좀비를 피해 도망가요!';
+      else status.textContent = data.practice ? '연습 중 · 잡혀도 다시 시작해요' : '좀비를 피해 도망가요!';
       if (remote && !window.remoteControllerConnected && !data.ending) {
         status.textContent = '휴대폰 연결을 확인해 주세요. 오른쪽 위에서 새 QR을 만들 수 있어요.';
         status.classList.add('me-connection-error');

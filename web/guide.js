@@ -21,7 +21,7 @@ function setupGameGuide(ws, getName) {
   }
   function hide() {
     token = null; gameId = null; preparing = false;
-    clearInterval(interval); interval = null; overlay.hidden = true;
+    clearInterval(interval); interval = null; overlay.hidden = true; overlay.dataset.practice = "false";
   }
   function renderPlayers(data) {
     const names = Array.isArray(data.players) ? data.players : [];
@@ -121,13 +121,15 @@ function setupGameGuide(ws, getName) {
       const guide = data.guide && typeof data.guide === 'object' ? data.guide : {};
       requiresHook = !!guide.requires_hook;
       overlay.dataset.game = gameId;
+      overlay.dataset.practice = String(data.practice === true);
+      overlay.dataset.practicePlayer = String(!!readyButton && !(typeof window !== "undefined" && window.REMOTE_CONTROLLER_MODE));
       round.textContent = `ROUND ${data.round} / ${data.total_rounds}`;
       title.textContent = data.game_name || '게임 설명';
       renderRules(guide, data.instructions); renderExtra(guide, data.game_data);
       overlay.hidden = false; setTimer(data.remaining); renderPlayers(data);
     } else if (msg.type === 'preparation_update' && token && data.token === token) {
       setTimer(data.remaining); renderPlayers(data);
-    } else if (['countdown', 'game_cancelled', 'match_cancelled', 'match_error', 'match_over'].includes(msg.type)) {
+    } else if (['practice_end', 'countdown', 'game_cancelled', 'match_cancelled', 'match_error', 'match_over'].includes(msg.type)) {
       hide();
       if (msg.type === 'match_cancelled' || msg.type === 'match_error') {
         const status = document.getElementById('status') || document.getElementById('msg');

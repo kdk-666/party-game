@@ -65,3 +65,25 @@
   .guide-map { max-width: 300px; }
 }
 @media (max-width: 360px) { .guide-players { grid-template-columns: 1fr; } }
+
+/* Practice uses the existing game renderer; the guide remains readable beside it. */
+.guide-overlay[data-game="monster_escape"] { --guide-accent:#b8df91; --guide-bg:#18251e; --guide-panel:#26382b; }
+.guide-overlay[data-game="bomb_friend"] { --guide-accent:#ffab91; --guide-bg:#30201e; --guide-panel:#422c29; }
+.guide-overlay[data-game="ring_flight"] { --guide-accent:#8bd0ff; --guide-bg:#152638; --guide-panel:#22394e; }
+.guide-overlay[data-game="finger_shoot"] { --guide-accent:#f5d18a; --guide-bg:#29251e; --guide-panel:#3a3326; }
+.guide-overlay[data-practice="true"] { inset:0 0 0 65%; padding:12px; background:#18251e; backdrop-filter:none; z-index:60; }
+[data-practice="true"] .guide-card { padding:clamp(12px,2vw,24px); border-radius:16px; box-shadow:none; }
+[data-practice="true"] .guide-layout { grid-template-columns:1fr; gap:12px; }
+[data-practice="true"] .guide-players { grid-template-columns:1fr; }
+[data-practice="true"] .guide-rules li span span { font-size:clamp(14px,1.15vw,20px); }
+.guide-overlay[data-practice="true"][data-practice-player="true"] { inset:0 0 auto; padding:6px; background:#18251e; }
+[data-practice="true"][data-practice-player="true"] .guide-card { padding:8px 12px; }
+[data-practice="true"][data-practice-player="true"] .guide-kicker, [data-practice="true"][data-practice-player="true"] h2, [data-practice="true"][data-practice-player="true"] .guide-layout > div:first-child, [data-practice="true"][data-practice-player="true"] .guide-extra, [data-practice="true"][data-practice-player="true"] .guide-players, [data-practice="true"][data-practice-player="true"] .guide-hint { display:none; }
+[data-practice="true"][data-practice-player="true"] .guide-timer, [data-practice="true"][data-practice-player="true"] .guide-summary { margin:0; display:inline-block; margin-right:12px; }
+[data-practice="true"][data-practice-player="true"] .guide-button { margin:4px 0 0; min-height:40px; }
+
+/* Keep the guide usable on narrow participant displays too. */
+@media (max-width:700px), (orientation:portrait) {
+  .guide-overlay[data-practice="true"][data-practice-player="false"]:has(.guide-button) { inset:0 0 auto; max-height:42vh; overflow:auto; padding:6px; }
+}
+[data-practice="true"] .guide-rules li span span { word-break:keep-all; overflow-wrap:break-word; }

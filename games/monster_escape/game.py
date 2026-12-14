@@ -391,6 +391,7 @@ class MonsterEscape:
         self.initial_targets = [self.names[i] if i is not None else None for i in initial_owner_indices(len(self.names))]
         self.targets = list(self.initial_targets)
         self.death_time = {}
+        self.practice_protected_until = {}
         self.broadcast = broadcast
         self.running = False
         self.phase = 'waiting'
@@ -439,6 +440,42 @@ class MonsterEscape:
             result = self.result()
             await self.broadcast({'type': 'me_over', 'data': result})
             return result
+        finally:
+            self.running = False
+            self.phase = 'over'
+
+    async def run_practice(self, remaining):
+        """Use the real simulation, without producing a match result."""
+        self.running = True
+        self.phase = 'playing'
+        loop = asyncio.get_running_loop()
+        last = loop.time()
+        tick = 0
+        try:
+            await self.broadcast({'type': 'practice_me_intro', 'data': {'map': self.map, 'map_name': self.map_name}})
+            while self.connected and remaining() > 0:
+                now = loop.time()
+                dt = min(now - last, 0.2)
+                last = now
+                self.elapsed += dt
+                self.step(dt, now, tick)
+                tick += 1
+                for name in self.connected - self.alive:
+                    if self.elapsed - self.death_time.get(name, self.elapsed) < 1.0:
+                        continue
+                    # Keep the death position; temporary protection allows escape.
+                    self.practice_protected_until[name] = self.elapsed + 3.0
+                    self.inputs[name] = (0.0, 0.0, 0.0)
+                    self.jumping.pop(name, None)
+                    self.jumps_left[name] = JUMP_LIMIT
+                    self.jump_recharge[name] = 0.0
+                    self.death_time.pop(name, None)
+                    self.alive.add(name)
+                state = self.snapshot()
+                state['remaining'] = remaining()
+                state['practice'] = True
+                await self.broadcast({'type': 'practice_me_state', 'data': state})
+                await asyncio.sleep(TICK)
         finally:
             self.running = False
             self.phase = 'over'
@@ -630,6 +667,8 @@ class MonsterEscape:
                 if math.dist(self.monsters[i], target) < 0.06:
                     self.paths[i].pop(0)
         for name in list(self.alive):
+            if self.elapsed < self.practice_protected_until.get(name, 0):
+                continue
             if self.virtual_invincible and name in self.virtual_players:
                 continue
             if name not in self.jumping and any(math.dist(self.positions[name], m) < 0.55 for m in self.monsters):
@@ -646,7 +685,8 @@ class MonsterEscape:
                              'connected': name in self.connected, 'facing': self.facing[name],
                              'jumps_left': self.jumps_left[name],
                              'jump_recharge_in': round(max(0, JUMP_RECHARGE_SECONDS - self.jump_recharge[name]), 2) if name in self.alive and name in self.connected and self.jumps_left[name] < JUMP_LIMIT else None,
-                             'jump': {'progress': progress} if jump else None}
+                             'jump': {'progress': progress} if jump else None,
+                             'practice_protected': self.elapsed < self.practice_protected_until.get(name, 0)}
         return {'map': self.map, 'map_name': self.map_name, 'remaining': max(0, TIME_LIMIT - self.elapsed),
                 'reinforcements_in': max(0, CENTER_RELEASE_SECONDS - self.elapsed),
                 'players': players, 'monsters': self.monsters}

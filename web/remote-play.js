@@ -54,6 +54,7 @@ ws.addEventListener('message', event => {
       const tip = document.querySelector('#guide-extra .guide-tip');
       if (tip) tip.textContent = '휴대폰 연결 상태를 확인한 뒤 준비 완료를 누르세요.';
     } else if (game === 'monster_escape') {
+      if (message.data.practice) return; // Preserve full instructions beside live practice.
       const rules = document.getElementById('guide-rules');
       const instruction = document.createElement('li');
       instruction.textContent = '휴대폰 조이스틱으로 이동하고 벽 넘기 버튼을 사용하세요.';

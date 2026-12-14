@@ -231,7 +231,7 @@ async def handle_ready(ws, data):
             if current.mark_ready(players[ws]):
                 await send_preparation_update(current)
 async def prepare_match_round(match, game_id, info):
-    global preparation
+    global preparation, game
 
     connected = set(players.values())
     if not connected.intersection(match.players):
@@ -245,7 +245,16 @@ async def prepare_match_round(match, game_id, info):
     for name in getattr(match, "virtual_players", ()):
         current.mark_ready(name)
     preparation = current
+    actual = game
+    practice = None
+    practice_task = None
     try:
+        if game_id == "monster_escape" and isinstance(actual, MonsterEscape):
+            practice = MonsterEscape(names, to_everyone, map_name=actual.map_name)
+            practice.virtual_players = set(actual.virtual_players)
+            practice.virtual_invincible = actual.virtual_invincible
+            practice.running = True
+            game = practice
         get_game_data = getattr(game, "preparation_data", None)
         game_data = get_game_data() if callable(get_game_data) else {}
         async with current.lock:
@@ -261,12 +270,27 @@ async def prepare_match_round(match, game_id, info):
                 "ready": sorted(current.ready),
                 "remaining": current.remaining(),
                 "game_data": game_data,
+                "practice": practice is not None,
             }})
 
+        if practice is not None:
+            practice_task = asyncio.create_task(practice.run_practice(current.remaining))
         can_start = await current.wait()
         async with current.lock:
             return can_start and any(name in players.values() for name in current.players)
     finally:
+        if practice is not None:
+            try:
+                if practice_task is not None:
+                    practice_task.cancel()
+                    await asyncio.gather(practice_task, return_exceptions=True)
+                for name in set(actual.connected) - set(practice.connected):
+                    await actual.remove_player(name)
+            finally:
+                game = actual
+                if preparation is current:
+                    preparation = None
+            await to_everyone({"type": "practice_end", "data": {}})
         if preparation is current:
             preparation = None
 async def send_match_start(match, game_id, info):

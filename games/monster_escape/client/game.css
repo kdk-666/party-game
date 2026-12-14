@@ -187,3 +187,23 @@
 @media (max-height: 720px) {
   .me-player .me-board { width: min(100%, 60vh); width: min(100%, 60dvh, max(49dvh, calc(100dvh - 210px - env(safe-area-inset-bottom, 0px)))); }
 }
+
+.me-host.me-practice { right:35%; }
+.me-host.me-practice .me-panel { max-width:none; }
+.me-host.me-practice .me-board { width:min(100%, 75vh); }
+.me-player.me-practice { top:132px; }
+.me-player.me-practice .me-board { width:min(100%, 40vh); }
+
+/* Participant laptop: keep the real player camera beside the full guide. */
+@media (min-width: 701px) and (orientation: landscape) {
+  .me-player.me-remote.me-practice { inset:0 35% 0 0; }
+  .me-player.me-remote.me-practice .me-panel { display:flex; flex-direction:column; align-items:center; height:auto; min-height:100vh; gap:8px; }
+  .me-player.me-remote.me-practice .me-panel > header { width:100%; justify-content:center; }
+  .me-player.me-remote.me-practice .me-panel [data-time] { display:none; }
+  .me-player.me-remote.me-practice .me-board { width:min(100%, 75vh); align-self:center; }
+  .me-player.me-remote.me-practice .me-map-strip { width:100%; justify-content:center; text-align:center; padding:0; }
+  .me-player.me-remote.me-practice .me-panel > [data-status]:not(.me-connection-error) { position:static; width:auto; height:auto; clip-path:none; overflow:visible; }
+}
+.me-host.me-practice .me-panel [data-time] { display:none; }
+
+@media (max-width:700px), (orientation:portrait) { .me-player.me-remote.me-practice { top:42vh; } }
