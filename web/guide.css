@@ -164,3 +164,105 @@
   [data-practice="true"][data-practice-player="false"] .guide-timer { padding:4px 0; margin:4px 0 10px; }
   [data-practice="true"][data-practice-player="false"] .guide-timer strong { font-size:32px; }
 }
+
+/* V3: cheerful party-game briefing + two-step motion manual. */
+.guide-motion { display:none; }
+.guide-overlay[data-practice="true"][data-practice-player="false"]:has(.guide-motion:not([hidden])) {
+  --v3-theme:#f5c94e; --v3-paper:#fff8e5; --v3-ink:#352d25;
+  background:var(--v3-paper); border-left:0;
+}
+[data-game="monster_escape"] { --v3-game:#a8d86b; }
+[data-game="bomb_friend"] { --v3-game:#ff9673; }
+[data-game="tilt_ball"] { --v3-game:#8edbb7; }
+[data-game="red_light"] { --v3-game:#f6c76b; }
+[data-game="color_hunt"] { --v3-game:#c7b4ff; }
+[data-game="finger_shoot"] { --v3-game:#f5ca64; }
+[data-game="ring_flight"] { --v3-game:#91d6fa; }
+[data-practice="true"][data-practice-player="false"] .guide-card:has(.guide-motion:not([hidden])) {
+  --v3-theme:var(--v3-game,#f5c94e); background:var(--v3-paper); color:var(--v3-ink);
+  padding:0 clamp(12px,1.5vw,24px) 16px; position:relative; gap:0;
+}
+[data-practice="true"][data-practice-player="false"] .guide-card:has(.guide-motion:not([hidden])) :is(.guide-kicker,h2) {
+  background:var(--v3-theme); color:var(--v3-ink); margin-inline:calc(-1 * clamp(12px,1.5vw,24px)); padding-inline:clamp(12px,1.5vw,24px); padding-right:94px;
+}
+[data-practice="true"][data-practice-player="false"] .guide-card:has(.guide-motion:not([hidden])) .guide-kicker { padding-top:18px; margin-bottom:0; }
+[data-practice="true"][data-practice-player="false"] .guide-card:has(.guide-motion:not([hidden])) h2 { padding-top:6px; padding-bottom:18px; font-size:clamp(22px,2.3vw,38px); }
+[data-practice="true"][data-practice-player="false"] .guide-card:has(.guide-motion:not([hidden])) .guide-timer {
+  position:absolute; top:12px; right:12px; width:66px; height:66px; box-sizing:border-box; border:3px solid #ffffffb0; border-radius:50%; background:#fff8e5; color:var(--v3-ink); margin:0; padding:5px; flex-wrap:wrap; align-content:center; gap:0; font-size:10px; line-height:1;
+}
+[data-practice="true"][data-practice-player="false"] .guide-card:has(.guide-motion:not([hidden])) .guide-timer strong { color:var(--v3-ink); font-size:28px; margin:0 2px; }
+[data-practice="true"][data-practice-player="false"] .guide-motion:not([hidden]) { display:block; padding:12px 0 10px; }
+.guide-motion h3 { font-size:14px; margin:0 0 6px; color:#67533e; }
+.guide-motion-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+.guide-motion-step { text-align:center; min-width:0; font-size:clamp(11px,1vw,15px); }
+.guide-motion-art { height:clamp(54px,10vh,100px); display:grid; place-items:center; background:color-mix(in srgb,var(--v3-theme) 23%,white); border-radius:16px; margin-bottom:5px; overflow:hidden; }
+.guide-motion-device { width:34px; height:54px; border:4px solid #354354; border-radius:9px; background:#d9f0ff; box-shadow:0 4px 0 #0002; display:grid; place-items:center; color:#354354; font-size:24px; font-weight:900; box-sizing:border-box; }
+[data-motion="tilt-left"] .guide-motion-device { animation:v3-left 1.8s ease-in-out infinite; }
+[data-motion="tilt-right"] .guide-motion-device { animation:v3-right 1.8s ease-in-out infinite; }
+[data-motion="shake"] .guide-motion-device { animation:v3-shake .8s ease-in-out infinite; background:#a8e6ad; }
+[data-motion="stop"] .guide-motion-device { background:#ffb6ae; }
+[data-motion="bank"] .guide-motion-device,[data-motion="pitch"] .guide-motion-device { width:65px; height:37px; animation:v3-left 2s ease-in-out infinite alternate; }
+[data-motion="pitch"] .guide-motion-device { animation:v3-pitch 2s ease-in-out infinite; }
+[data-motion="jump"] .guide-motion-device,[data-motion="throw"] .guide-motion-device,[data-motion="photo"] .guide-motion-device { animation:v3-pop 1.6s ease-in-out infinite; }
+[data-motion="stick"] .guide-motion-device span { animation:v3-shake 1.5s ease-in-out infinite; }
+[data-motion="color"] .guide-motion-device span { color:#e76b75; animation:v3-pop 1.6s infinite; }
+[data-motion="aim"] .guide-motion-device,[data-motion="fire"] .guide-motion-device { border:0; background:none; box-shadow:none; font-size:42px; width:auto; }
+[data-motion="aim"] .guide-motion-device { animation:v3-left 2s infinite; }
+[data-motion="fire"] .guide-motion-device { animation:v3-pop 1s infinite; }
+@keyframes v3-left { 0%,100%{transform:rotate(0)} 50%{transform:rotate(-24deg)} }
+@keyframes v3-right { 0%,100%{transform:rotate(0)} 50%{transform:rotate(24deg)} }
+@keyframes v3-shake { 0%,100%{transform:translateX(-5px)} 50%{transform:translateX(5px)} }
+@keyframes v3-pitch { 0%,100%{transform:perspective(100px) rotateX(-30deg)} 50%{transform:perspective(100px) rotateX(30deg)} }
+@keyframes v3-pop { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-6px)} }
+.guide-motion-goal { display:grid; gap:3px; background:var(--v3-theme); border-radius:12px; padding:8px 12px; margin-top:10px; }
+.guide-motion-goal small { font-weight:800; font-size:11px; }
+.guide-motion-goal strong { font-size:clamp(13px,1.2vw,18px); }
+[data-practice="true"][data-practice-player="false"] .guide-card:has(.guide-motion:not([hidden])) .guide-layout { gap:6px; }
+[data-practice="true"][data-practice-player="false"] .guide-card:has(.guide-motion:not([hidden])) .guide-section-title { color:#67533e; margin:0 0 5px; }
+[data-practice="true"][data-practice-player="false"] .guide-card:has(.guide-motion:not([hidden])) .guide-rules { grid-template-columns:1fr; gap:5px; }
+[data-practice="true"][data-practice-player="false"] .guide-card:has(.guide-motion:not([hidden])) .guide-rules li { flex-direction:row; align-items:center; gap:6px; }
+[data-practice="true"][data-practice-player="false"] .guide-card:has(.guide-motion:not([hidden])) .guide-rule-icon { width:24px; height:auto; font-size:18px; }
+[data-practice="true"][data-practice-player="false"] .guide-card:has(.guide-motion:not([hidden])) .guide-rules li strong { color:var(--v3-ink); font-size:12px; }
+[data-practice="true"][data-practice-player="false"] .guide-card:has(.guide-motion:not([hidden])) :is(.guide-rules li span span,.guide-tip,.guide-hint) { color:#655747; font-size:12px; }
+[data-practice="true"][data-practice-player="false"] .guide-card:has(.guide-motion:not([hidden])) .guide-summary { color:var(--v3-ink); border-color:#d8cbb5; padding-top:8px; }
+[data-practice="true"][data-practice-player="false"] .guide-card:has(.guide-motion:not([hidden])) .guide-players li { color:var(--v3-ink); border-color:#d8cbb5; }
+[data-practice="true"][data-practice-player="false"] .guide-card:has(.guide-motion:not([hidden])) .guide-players li strong { color:#356745; }
+[data-practice="true"][data-practice-player="false"] .guide-card:has(.guide-motion:not([hidden])) .guide-button { background:var(--v3-theme); color:var(--v3-ink); border-radius:18px; box-shadow:0 4px 0 #0003; }
+[data-practice="true"][data-practice-player="false"] .guide-card:has(.guide-motion:not([hidden])) .guide-button:disabled { background:#d8d4c8; color:#615c51; box-shadow:none; }
+@media(prefers-reduced-motion:reduce) { .guide-motion-device,.guide-motion-device span { animation:none !important; } }
+
+/* V3.1: typography only; local system fonts, no network dependency. */
+.guide-card:has(.guide-motion:not([hidden])) {
+  --v31-body: "Pretendard", "Noto Sans KR", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+  --v31-display: "Jalnan 2", "Jua", "NanumSquareRound", "Malgun Gothic", sans-serif;
+  font-family:var(--v31-body); font-weight:500; letter-spacing:-.025em;
+  word-break:keep-all; overflow-wrap:anywhere;
+}
+[data-practice="true"][data-practice-player="false"] .guide-card:has(.guide-motion:not([hidden])) h2 {
+  font-family:var(--v31-display); font-weight:900; letter-spacing:-.055em;
+  line-height:1.18; text-shadow:0 1px 0 #352d2522;
+}
+[data-practice="true"][data-practice-player="false"] .guide-card:has(.guide-motion:not([hidden])) .guide-kicker {
+  font-weight:800; letter-spacing:.09em;
+}
+.guide-motion h3,.guide-motion-goal small { font-weight:800; letter-spacing:-.015em; }
+.guide-motion-step strong,.guide-motion-goal strong { font-weight:800; line-height:1.35; letter-spacing:-.035em; }
+[data-practice="true"][data-practice-player="false"] .guide-card:has(.guide-motion:not([hidden])) .guide-rules li strong { font-weight:800; letter-spacing:-.03em; }
+[data-practice="true"][data-practice-player="false"] .guide-card:has(.guide-motion:not([hidden])) :is(.guide-rules li span span,.guide-tip,.guide-hint) { font-weight:500; line-height:1.5; }
+[data-practice="true"][data-practice-player="false"] .guide-card:has(.guide-motion:not([hidden])) .guide-timer strong {
+  font-family:"Arial Rounded MT Bold", "Arial Black", var(--v31-body); font-weight:900;
+  font-variant-numeric:tabular-nums; letter-spacing:-.055em;
+}
+[data-practice="true"][data-practice-player="false"] .guide-card:has(.guide-motion:not([hidden])) .guide-button {
+  font-family:var(--v31-display); font-size:clamp(16px,1.5vw,23px); font-weight:900; letter-spacing:-.04em; line-height:1.2;
+}
+
+/* Tilt Ball: two axes, portrait controller, moving ball. */
+[data-motion="tilt-roll"] .guide-motion-device { animation:tb-guide-roll 2.8s ease-in-out infinite; }
+[data-motion="tilt-pitch"] .guide-motion-device { animation:tb-guide-pitch 2.8s ease-in-out infinite; }
+[data-motion="tilt-roll"] .guide-motion-device span { display:inline-block; color:#347fdf; animation:tb-guide-ball-x 2.8s ease-in-out infinite; }
+[data-motion="tilt-pitch"] .guide-motion-device span { display:inline-block; color:#347fdf; animation:tb-guide-ball-y 2.8s ease-in-out infinite; }
+@keyframes tb-guide-roll { 0%,50%,100%{transform:rotate(0)} 25%{transform:rotate(-24deg)} 75%{transform:rotate(24deg)} }
+@keyframes tb-guide-pitch { 0%,50%,100%{transform:perspective(120px) rotateX(0)} 25%{transform:perspective(120px) rotateX(-35deg)} 75%{transform:perspective(120px) rotateX(35deg)} }
+@keyframes tb-guide-ball-x { 0%,50%,100%{transform:translateX(0)} 25%{transform:translateX(-8px)} 75%{transform:translateX(8px)} }
+@keyframes tb-guide-ball-y { 0%,50%,100%{transform:translateY(0)} 25%{transform:translateY(-13px)} 75%{transform:translateY(13px)} }

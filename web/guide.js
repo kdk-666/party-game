@@ -82,6 +82,46 @@ function setupGameGuide(ws, getName) {
       if (mine) hint.textContent = '다른 참가자를 기다리고 있어요.';
     }
   }
+  // Original vector-style motion cards; only the full practice sidebar uses them.
+  const motionGuides = {
+    monster_escape: [['stick','조이스틱 이동'],['jump','벽 넘기']],
+    bomb_friend: [['stick','조이스틱 이동'],['throw','폭탄 던지기']],
+    tilt_ball: [['tilt-roll','좌우 기울이기'],['tilt-pitch','앞뒤 기울이기']],
+    red_light: [['shake','초록불 · 흔들기'],['stop','빨간불 · 멈추기']],
+    color_hunt: [['color','색 찾기'],['photo','사진 촬영']],
+    finger_shoot: [['aim','검지로 조준'],['fire','검지 구부리기']],
+    ring_flight: [['bank','좌우 기울이기'],['pitch','당기기 / 밀기']],
+  };
+  const goals = {
+    monster_escape:'좀비를 피해 끝까지 생존!', bomb_friend:'폭탄을 피해 마지막까지 생존!',
+    tilt_ball:'가장 먼저 결승점에 도착!', red_light:'먼저 도착하거나 가장 앞선 생존자가 승리!',
+    color_hunt:'제시된 색과 최대한 비슷하게!', finger_shoot:'제한 시간 동안 가장 높은 점수!',
+    ring_flight:'42개 링 중 최대한 많이 통과!',
+  };
+  const symbols = {stick:'✚',jump:'↑',throw:'●', 'tilt-left':'●','tilt-right':'●','tilt-roll':'●','tilt-pitch':'●',shake:'↔',stop:'Ⅱ',color:'●',photo:'◎',aim:'☝',fire:'☝',bank:'✈',pitch:'↕'};
+  function renderMotion() {
+    const panel = document.getElementById('guide-motion');
+    if (!panel) return;
+    panel.replaceChildren();
+    const steps = motionGuides[gameId];
+    panel.hidden = !steps;
+    if (!steps) return;
+    const heading = document.createElement('h3'); heading.textContent = '조작 방법';
+    const grid = document.createElement('div'); grid.className = 'guide-motion-grid';
+    steps.forEach(([kind, label]) => {
+      const step = document.createElement('div'); step.className = 'guide-motion-step'; step.dataset.motion = kind;
+      const art = document.createElement('div'); art.className = 'guide-motion-art'; art.setAttribute('aria-hidden','true');
+      const device = document.createElement('div'); device.className = 'guide-motion-device';
+      const symbol = document.createElement('span'); symbol.textContent = symbols[kind];
+      device.append(symbol); art.append(device);
+      const caption = document.createElement('strong'); caption.textContent = label;
+      step.append(art, caption); grid.append(step);
+    });
+    const goal = document.createElement('div'); goal.className = 'guide-motion-goal';
+    const tag = document.createElement('small'); tag.textContent = '🏆  승리 조건';
+    const description = document.createElement('strong'); description.textContent = goals[gameId];
+    goal.append(tag, description); panel.append(heading, grid, goal);
+  }
   function renderRules(guide, instructions) {
     rules.replaceChildren();
     const list = Array.isArray(guide.rules) ? guide.rules : (Array.isArray(instructions) ? instructions : []);
@@ -163,7 +203,7 @@ function setupGameGuide(ws, getName) {
       overlay.dataset.practicePlayer = String(!!readyButton && !(typeof window !== "undefined" && window.REMOTE_CONTROLLER_MODE));
       round.textContent = `ROUND ${data.round} / ${data.total_rounds}`;
       title.textContent = data.game_name || '게임 설명';
-      renderRules(guide, data.instructions); renderExtra(guide, data.game_data);
+      renderRules(guide, data.instructions); renderExtra(guide, data.game_data); renderMotion();
       overlay.hidden = false; setTimer(data.remaining); renderPlayers(data);
       prepActive = true; playPrepMusic();
     } else if (msg.type === 'preparation_update' && token && data.token === token) {
