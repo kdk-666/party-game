@@ -88,6 +88,26 @@ class TiltBall:
         await self.broadcast({"type": "tb_over", "data": result})
         return result
 
+    async def run_practice(self, remaining):
+        self.world.practice = True
+        self.running, self.phase = True, "race"
+        loop = asyncio.get_running_loop()
+        prev = loop.time()
+        try:
+            await self.broadcast({"type": "practice_tb_intro", "data": {
+                **self.preparation_data(), "names": self.names,
+                "time_limit": TIME_LIMIT, "unified_preparation": True}})
+            while self.connected and remaining() > 0:
+                now = loop.time()
+                self.update_virtual_players()
+                self.world.step(min(now - prev, .1))
+                prev = now
+                await self.broadcast({"type": "practice_tb_state", "data": {
+                    "left": remaining(), "players": self.world.snapshot(), "ts": self.last_ts}})
+                await asyncio.sleep(TICK)
+        finally:
+            self.running, self.phase = False, "over"
+
     async def _race(self):
         loop = asyncio.get_running_loop()
         prev, grace_set = loop.time(), False

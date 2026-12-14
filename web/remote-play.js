@@ -39,6 +39,7 @@ ws.addEventListener('message', event => {
     notifyControllerGame();
     if(directBound && !phonePaired)remoteUi.notConnected();
     if (game === 'tilt_ball') {
+      if (message.data.practice) return;
       const rules = document.getElementById('guide-rules');
       const instruction = document.createElement('li');
       instruction.textContent = '휴대폰 기울기 센서 또는 방향 버튼으로 공을 움직여 미로를 통과하세요.';

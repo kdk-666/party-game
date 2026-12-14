@@ -61,3 +61,9 @@
 @keyframes tb-toast-in { 0% { transform: translateX(-50%) translateY(-14px) scale(.8); opacity: 0; } 100% { transform: translateX(-50%) translateY(0) scale(1); opacity: 1; } }
 .tb-banner { background: rgba(20,12,6,.72); border: 1px solid rgba(255,225,180,.3); }
 .tb-recal { background: rgba(255,248,235,.92); color: #4a2c12; border: 1px solid rgba(120,80,30,.35); }
+
+.tb-screen.tb-practice { top:132px; }
+.tb-screen.tb-practice.tb-practice-shared { inset:0 35% 0 0; }
+@media (max-width:700px), (orientation:portrait) {
+  .tb-screen.tb-practice.tb-practice-shared { inset:42vh 0 0; }
+}

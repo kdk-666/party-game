@@ -47,6 +47,7 @@ function setupTiltBall(ws, role, getName, preparationGuide) {
   const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
 
   let maze = null, names = [], colors = {}, snap = null, recvAt = 0, shown = {};
+  let practice = false;
   let phase = "idle", timeLimit = 90, lastSaves = 0, toastTimer = null, running = false;
   let lastTs = null, lagSamples = [];                       // 지연(ms) 측정용
   const debug = localStorage.getItem("tbDebug") === "1";   // 지연 표시는 개발자용: 콘솔에서 localStorage.tbDebug="1"
@@ -241,13 +242,14 @@ function setupTiltBall(ws, role, getName, preparationGuide) {
     hud.querySelector('[data-k="left"]').textContent = isHost
       ? "남은 시간 " + Math.floor(left / 60) + ":" + String(left % 60).padStart(2, "0")      // 노트북: 1:23 처럼 크게
       : "⏱ " + left + "초";
-    hud.classList.toggle("low", left <= 10);                                                   // 10초 이하면 빨갛게
+    if (practice) hud.querySelector('[data-k="left"]').textContent = "연습 중";
+    hud.classList.toggle("low", !practice && left <= 10);                                                   // 10초 이하면 빨갛게
     const me = !isHost && snap[getName()];
     if (me) {
       hud.querySelector('[data-k="info"]').textContent = Math.round(me.progress * 100) + "%";
       if (me.cp_saves > lastSaves) say("🚩 체크포인트 저장!");
       lastSaves = me.cp_saves;
-      setBanner(me.state === "fallen" ? "구멍에 빠졌어요!" : me.state === "finished" ? "🏁 도착! " + sec(me.finish_time) + "초" : "");
+      setBanner(me.state === "fallen" ? "구멍에 빠졌어요!" : me.state === "finished" ? (practice ? "🏁 도착! 다시 시작해요" : "🏁 도착! " + sec(me.finish_time) + "초") : "");
       const mine = d.ts && d.ts[getName()];
       if (typeof mine === "number" && mine !== lastTs) {            // 새로 도착한 측정값만 쓴다 (같은 값을 계속 쓰면 숫자가 계속 커진다)
         lastTs = mine;
@@ -292,12 +294,28 @@ function setupTiltBall(ws, role, getName, preparationGuide) {
 
   ws.addEventListener("message", (event) => {
     const msg = JSON.parse(event.data), d = msg.data || {};
-    if (msg.type === "tb_intro") showIntro(d);
+    if (msg.type === "practice_tb_intro") {
+      practice = true;
+      root.classList.add("tb-practice");
+      if (isHost || window.REMOTE_CONTROLLER_MODE) root.classList.add("tb-practice-shared");
+      showIntro(d);
+    }
+    else if (msg.type === "practice_tb_state" && practice) onState(d);
+    else if (msg.type === "practice_end" && practice) {
+      practice = false;
+      root.classList.remove("tb-practice"); root.classList.remove("tb-practice-shared");
+      root.hidden = true; phase = "intro";
+      clearInterval(tiltTimer); tiltTimer = null;
+      // Keep the existing sensor baseline until the real round begins.
+    }
+    else if (msg.type === "tb_intro") { showIntro(d); resize(); }
     else if (msg.type === "tb_ready_update") renderReady(d.ready || [], d.total || names.length);
     else if (msg.type === "tb_count") { phase = "count"; card.hidden = true; countEl.hidden = false; countEl.textContent = d.n; countEl.style.animation = "none"; void countEl.offsetWidth; countEl.style.animation = ""; show(); }
     else if (msg.type === "tb_state") onState(d);
     else if (msg.type === "tb_over") showOver(d);
-    else if (["round_start", "round_result", "return_lobby", "match_cancelled", "match_error", "game_cancelled"].includes(msg.type)) hide();
+    else if (["round_start", "round_result", "return_lobby", "match_cancelled", "match_error", "game_cancelled"].includes(msg.type)) {
+      practice = false; root.classList.remove("tb-practice"); root.classList.remove("tb-practice-shared"); hide();
+    }
   });
   ws.addEventListener("close", () => {
     clearInterval(tiltTimer); stopSensor(); recal.hidden = true;

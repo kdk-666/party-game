@@ -38,7 +38,7 @@ def test_tilt_unified_preparation_and_server_transition(monkeypatch, mode):
             async with main.preparation.lock:
                 main.players.pop(phone2)
                 main.preparation.remove_player('서연')
-            await game.remove_player('서연')
+            await main.game.remove_player('서연')
         assert await asyncio.wait_for(waiting, .5) is True
         assert main.preparation is None
 

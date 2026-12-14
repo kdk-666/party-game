@@ -260,6 +260,12 @@ async def prepare_match_round(match, game_id, info):
             practice.virtual_players = set(actual.virtual_players)
             practice.running = True
             game = practice
+        elif game_id == "tilt_ball" and isinstance(actual, TiltBall):
+            actual.preparation_data()
+            practice = TiltBall(names, to_everyone, map_name=actual.maze.name)
+            practice.virtual_players = set(actual.virtual_players)
+            practice.running = True
+            game = practice
         get_game_data = getattr(game, "preparation_data", None)
         game_data = get_game_data() if callable(get_game_data) else {}
         async with current.lock:

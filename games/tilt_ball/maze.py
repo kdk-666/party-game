@@ -386,6 +386,7 @@ class TiltWorld:
         self.balls = {n: Ball(maze, self.space) for n in names}
         self.time_limit = time_limit
         self.time = 0.0
+        self.practice = False
 
     def remove_ball(self, name):
         """참가자가 나갔을 때 그 공을 치운다 (순위와 종료 판정에서 빠진다)."""
@@ -424,6 +425,15 @@ class TiltWorld:
 
     def _after_physics(self, b, h):
         if b.state == "finished":
+            if self.practice:
+                b.fall_timer -= h
+                if b.fall_timer <= 0:
+                    b.place(self.maze.start[0] + .5, self.maze.start[1] + .5)
+                    b.state, b.finish_time = "rolling", None
+                    b.checkpoint = self.maze.start
+                    b.reached.clear()
+                    b.cp_saves = b.falls = 0
+                    b.best_progress = 0.0
             return
         if b.state == "fallen":
             b.fall_timer -= h
@@ -450,13 +460,15 @@ class TiltWorld:
                     b.cp_saves += 1
         if cell == m.goal:
             b.state, b.finish_time = "finished", self.time
+            if self.practice:
+                b.fall_timer = 1.0
             b.best_progress = 1.0
             b.place(x, y)
 
     @property
     def finished(self):
         """모두 도착했거나 제한시간이 끝나면 True."""
-        return self.time >= self.time_limit or all(b.state == "finished" for b in self.balls.values())
+        return self.time >= self.time_limit or (not self.practice and all(b.state == "finished" for b in self.balls.values()))
 
     # ----- 결과 -----
     def ranking(self):
