@@ -29,7 +29,7 @@ function createRemoteColorSync(options) {
       closedTokens.add(eventToken);
       if (lastToken && eventToken !== lastToken) return;
     }
-    if (event.type === 'ch_over') runClosed = true;
+    if (event.type === 'ch_over' || event.type === 'practice_end') runClosed = true;
     options.dispatch(event);
   }
 

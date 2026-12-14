@@ -44,6 +44,7 @@ function setupColorHunt(ws, role, getName) {
 
   function hide() {
     stopCamera(); clearInterval(timerId); round = null; pendingToken = null; photoData = null;
+    root.classList?.remove?.("ch-practice");
     root.hidden = true; root.innerHTML = ""; root.style.background = "";
   }
   function startTimer(seconds) {
@@ -198,7 +199,8 @@ function setupColorHunt(ws, role, getName) {
     stopCamera();
     round = d; submitted = false; pendingToken = null; photoData = null; lastPhoneConnected = null;
     root.hidden = false;
-    const head = '<p class="ch-note">컬러헌트 ' + d.index + ' / ' + d.total + ' · 남은 시간 <b id="ch-time"></b>초</p>' +
+    root.classList?.toggle?.("ch-practice", !!d.practice && (remotePlayer || role === "host"));
+    const head = '<p class="ch-note">' + (d.practice ? "연습 · 도전 " + d.index : "컬러헌트 " + d.index + " / " + d.total) + ' · 남은 시간 <b id="ch-time"></b>초</p>' +
       '<p class="ch-big">' + esc(d.color_name) + ' 색을 찾아라!</p>' +
       '<canvas class="ch-swatch" data-color="' + d.hex + '"></canvas>';
     if (role === "host") {
@@ -240,7 +242,7 @@ function setupColorHunt(ws, role, getName) {
       const r = d.results[n];
       return '<div class="ch-row"><canvas class="ch-chip" data-color="' + rgbCss(r.rgb) + '"></canvas>' +
         '<span>' + esc(n) + '</span><b>' + (r.rgb ? r.score + "점" : "미제출 0점") + '</b>' +
-        '<span class="ch-note">(합계 ' + d.totals[n] + ')</span></div>';
+        (d.practice ? "" : '<span class="ch-note">(합계 ' + d.totals[n] + ')</span>') + '</div>';
     }).join("");
     root.hidden = false;
     root.innerHTML = '<p class="ch-note">' + esc(d.color_name) + ' 결과</p>' +
@@ -357,6 +359,6 @@ function setupColorHunt(ws, role, getName) {
     }
     else if (msg.type === "ch_round_result") showResult(d);
     else if (msg.type === "ch_over") showOver(d);
-    else if (["round_start", "round_result", "return_lobby", "match_cancelled", "match_error", "game_cancelled"].includes(msg.type)) hide();
+    else if (["practice_end", "countdown", "round_start", "round_result", "return_lobby", "match_cancelled", "match_error", "game_cancelled"].includes(msg.type)) hide();
   });
 }

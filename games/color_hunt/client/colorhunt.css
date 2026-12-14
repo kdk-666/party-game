@@ -23,3 +23,8 @@
 /* 촬영 영역 표시: 제시된 색의 원 테두리만 (색은 colorhunt.js 에서 칠한다). 지름은 games/color_hunt/color_utils.py 의 CIRCLE_RATIO 와 같아야 한다 */
 .ch-aim { position: absolute; left: 36%; top: 50%; width: 28%; aspect-ratio: 1 / 1; transform: translateY(-50%); pointer-events: none; }
 .ch-banner { position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; background: #b91c1c; color: #fff; padding: 10px; font-size: 16px; text-align: center; }
+
+.ch-screen.ch-practice { inset:0 35% 0 0; display:flex; flex-direction:column; justify-content:center; align-items:center; }
+.ch-screen.ch-practice[hidden] { display:none; }
+.ch-practice .ch-swatch { width:70%; height:clamp(100px,30vh,300px); flex-shrink:0; }
+@media (max-width:760px) { .ch-screen.ch-practice { inset:42vh 0 0; } }

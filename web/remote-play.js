@@ -78,6 +78,8 @@ ws.addEventListener('message', event => {
       }
       const tip = document.querySelector('#guide-extra .guide-tip');
       if (tip) tip.textContent = '준비 완료를 누르고 노트북 카메라를 허용하세요. 밝은 곳에서 손 전체가 화면에 들어오게 해 주세요.';
+    } else if (game === 'color_hunt') {
+      return;
     } else if (game === 'red_light') {
       if (message.data.practice) return;
       const rules = document.getElementById('guide-rules');

@@ -118,7 +118,7 @@ async def relay_remote_motion(owner, value):
 async def relay_remote_photo(owner, data):
     if roulette_active():
         return
-    if owner in players and isinstance(game, ColorHunt) and game.running and preparation is None:
+    if owner in players and isinstance(game, ColorHunt) and game.running and (preparation is None or game.practice):
         await game.on_photo(players[owner], data)
 
 
@@ -268,6 +268,12 @@ async def prepare_match_round(match, game_id, info):
             game = practice
         elif game_id == "red_light" and isinstance(actual, RedLight):
             practice = RedLight(names, to_everyone)
+            practice.virtual_players = set(actual.virtual_players)
+            practice.practice = True
+            practice.running = True
+            game = practice
+        elif game_id == "color_hunt" and isinstance(actual, ColorHunt):
+            practice = ColorHunt(names, to_everyone)
             practice.virtual_players = set(actual.virtual_players)
             practice.practice = True
             practice.running = True

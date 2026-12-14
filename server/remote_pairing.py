@@ -55,7 +55,7 @@ color_round = None
 color_round_deadline = None
 color_run_id = 0
 controller_phase = {'phase':'waiting', 'game':None, 'seq':0}
-COLOR_EVENTS = {'ch_round', 'ch_submitted', 'ch_photo_error', 'ch_photo_rejected', 'ch_round_result', 'ch_over', 'round_result', 'game_cancelled', 'match_cancelled', 'match_error'}
+COLOR_EVENTS = {'practice_end', 'ch_round', 'ch_submitted', 'ch_photo_error', 'ch_photo_rejected', 'ch_round_result', 'ch_over', 'round_result', 'game_cancelled', 'match_cancelled', 'match_error'}
 
 
 async def send_color_event(session, event, run_id=None, round_token=None):
@@ -132,7 +132,7 @@ async def prepare_color_mode(game_id, owners):
 async def broadcast_color_event(event, deadline=None):
     global color_round, color_round_deadline, color_run_id
     kind = event.get('type')
-    if kind not in COLOR_EVENTS:
+    if kind not in COLOR_EVENTS or (kind == 'practice_end' and color_round is None and not any(s.game == 'color_hunt' for s in sessions)):
         return
     old_token = color_round['data'].get('round_token') if color_round else None
     if kind == 'ch_round':
@@ -140,7 +140,7 @@ async def broadcast_color_event(event, deadline=None):
             color_run_id = 1
         color_round = {'type':'ch_round', 'data':dict(event['data'])}
         color_round_deadline = deadline if deadline is not None else time.monotonic() + event['data']['seconds']
-    elif kind in {'ch_round_result', 'ch_over', 'round_result', 'game_cancelled', 'match_cancelled', 'match_error'}:
+    elif kind in {'practice_end', 'ch_round_result', 'ch_over', 'round_result', 'game_cancelled', 'match_cancelled', 'match_error'}:
         color_round = None
         color_round_deadline = None
     targets = [s for s in list(sessions) if s.game == 'color_hunt']
@@ -149,6 +149,10 @@ async def broadcast_color_event(event, deadline=None):
     else:
         run_id = color_run_id
         await asyncio.gather(*(send_color_event(s, event, run_id, old_token) for s in targets))
+        if kind == 'practice_end':
+            color_run_id += 1
+            for session in targets:
+                session.last_color_token = None
 
 
 async def broadcast_controller_phase(event, owners):
@@ -164,7 +168,7 @@ async def broadcast_controller_phase(event, owners):
     elif kind == 'countdown':
         phase = 'starting'
     elif kind in {'tb_state', 'me_state', 'bomb_state', 'flight_state', 'fs_state', 'ch_round'} or (kind == 'state' and game == 'red_light'):
-        if old['phase'] not in {'prepare', 'starting'}:
+        if data.get('practice') or old['phase'] not in {'prepare', 'starting'}:
             return
         phase = 'playing'
     elif kind in {'round_result', 'match_over'}:

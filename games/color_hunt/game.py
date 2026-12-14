@@ -42,6 +42,7 @@ class ColorHunt:
         self.round_deadline = None
         self.accepting = False     # 지금 사진을 받는 중인가
         self.running = False
+        self.practice = False
         self.all_in = asyncio.Event()
         self.broadcast = broadcast
 
@@ -79,17 +80,33 @@ class ColorHunt:
         await self.broadcast({"type": "ch_over", "data": result})
         return result
 
-    async def play_round(self, index, total, color_name, hex_color):
+    async def run_practice(self, remaining):
+        self.practice = True
+        self.running = True
+        index = 0
+        colors = list(COLORS)
+        random.shuffle(colors)
+        try:
+            while self.connected and remaining() > 0:
+                name, color = colors[index % len(colors)]
+                await self.play_round(index, 0, name, color, seconds=min(ROUND_SECONDS, remaining()))
+                index += 1
+        finally:
+            self.accepting = False
+            self.running = False
+
+    async def play_round(self, index, total, color_name, hex_color, seconds=None):
+        seconds = ROUND_SECONDS if seconds is None else seconds
         self.target = hex_to_rgb(hex_color)
         self.round_scores = {}
         self.round_rgb = {}
         self.all_in.clear()
         self.round_token = secrets.token_urlsafe(16)
-        self.round_deadline = asyncio.get_running_loop().time() + ROUND_SECONDS
+        self.round_deadline = asyncio.get_running_loop().time() + seconds
         self.accepting = True
         await self.broadcast({"type": "ch_round", "data": {
             "index": index + 1, "total": total, "color_name": color_name,
-            "hex": hex_color, "seconds": ROUND_SECONDS, "round_token": self.round_token}})
+            "hex": hex_color, "seconds": seconds, "round_token": self.round_token, "practice": self.practice}})
         bots = [asyncio.create_task(self.submit_virtual_photo(n, self.round_token, self.target))
                 for n in sorted(set(self.virtual_players) & self.connected)]
         try:
@@ -111,9 +128,9 @@ class ColorHunt:
             self.totals[n] += score
             results[n] = {"score": score, "rgb": self.round_rgb.get(n)}
         await self.broadcast({"type": "ch_round_result", "data": {
-            "hex": hex_color, "color_name": color_name, "results": results,
+            "hex": hex_color, "color_name": color_name, "results": results, "practice": self.practice,
             "totals": {n: self.totals[n] for n in self.connected}}})
-        await asyncio.sleep(RESULT_SECONDS)
+        await asyncio.sleep(2 if self.practice else RESULT_SECONDS)
 
     async def submit_virtual_photo(self, name, token, target):
         # Simulate searching for a nearby object, not a perfect target match.
