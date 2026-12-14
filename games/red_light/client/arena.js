@@ -23,6 +23,7 @@ function setupRedLightArena(ws, role, getName) {
   const list = root.querySelector('[data-k="players"]'), overlayMessage = root.querySelector('[data-k="overlay-message"]');
   const palette = ['#3b82f6', '#f36c88', '#f6b53f', '#8e78e8'];
   let names = [], distances = Object.create(null), shown = Object.create(null), alive = new Set(), connected = new Set(), eliminated = new Set(), arrived = new Set();
+  let practice = false;
   let state = 'waiting', startDistance = 10, remaining = null, receivedAt = 0, frame = null, lastFrame = 0, disconnected = false;
 
   function shownStatus(name) {
@@ -49,9 +50,9 @@ function setupRedLightArena(ws, role, getName) {
     const phoneLost = remote && !window.remoteControllerConnected;
     const sensorOff = remote && !phoneLost && !window.remoteMotionReady;
     overlayMessage.hidden = !disconnected && !mineOut && !phoneLost && !sensorOff;
-    setText(overlayMessage, disconnected ? '서버 연결이 끊겼어요' : mineOut ? '탈락 · 관전 중' : phoneLost ? '휴대폰 연결이 끊겼어요' : sensorOff ? '휴대폰 센서 상태를 확인해 주세요' : '');
+    setText(overlayMessage, disconnected ? '서버 연결이 끊겼어요' : mineOut ? (practice ? '탈락 · 잠시 후 재시작' : '탈락 · 관전 중') : phoneLost ? '휴대폰 연결이 끊겼어요' : sensorOff ? '휴대폰 센서 상태를 확인해 주세요' : '');
     const titleText = disconnected ? '서버 연결이 끊겼어요' : mineOut ? '탈락했어요' : state === 'green' ? '초록불 · 움직여요!' : state === 'red' ? '빨간불 · 멈춰요!' : '곧 시작해요';
-    const hintText = disconnected ? (remote ? '대회 중에는 호스트에게 알려 주세요.' : '새로고침한 뒤 다시 접속해 주세요.') : mineOut ? '다른 참가자의 경기를 지켜봐요.' : state === 'green' ? '휴대폰을 흔들어 술래에게 다가가요' : state === 'red' ? '지금은 휴대폰을 움직이지 마세요' : '잠깐만 기다려 주세요!';
+    const hintText = disconnected ? (remote ? '대회 중에는 호스트에게 알려 주세요.' : '새로고침한 뒤 다시 접속해 주세요.') : mineOut ? (practice ? '잠시 후 출발선에서 다시 시작해요.' : '다른 참가자의 경기를 지켜봐요.') : state === 'green' ? '휴대폰을 흔들어 술래에게 다가가요' : state === 'red' ? '지금은 휴대폰을 움직이지 마세요' : '잠깐만 기다려 주세요!';
     setText(signalTitle, titleText); setText(signalHint, hintText);
     myCard.hidden = isHost;
     if (!isHost) {
@@ -165,11 +166,16 @@ function setupRedLightArena(ws, role, getName) {
       hide(); state = 'waiting'; distances = Object.create(null); shown = Object.create(null); remaining = null; disconnected = false;
       names = Array.isArray(data.players) ? data.players.slice() : [];
       connected = new Set(names); alive = new Set(names); eliminated = new Set(); arrived = new Set();
+      practice = data.game_id === 'red_light' && data.practice === true;
+      root.classList.toggle('rl-practice', practice);
+      root.classList.toggle('rl-practice-shared', practice && (isHost || remote));
       updateInfo(); updateTimer();
-    } else if (msg.type === 'countdown') { state = 'waiting'; show(); updateInfo(); }
-    else if (msg.type === 'state') { state = data.state === 'red' ? 'red' : 'green'; applySnapshot(data); show(); }
-    else if (msg.type === 'dist') { applySnapshot(data); }
-    else if (msg.type === 'eliminated') { eliminated.add(data.name); if (Array.isArray(data.alive)) alive = new Set(data.alive); updateInfo(); }
+      if (practice) show();
+    } else if (msg.type === 'practice_end') { practice = false; root.classList.remove('rl-practice'); root.classList.remove('rl-practice-shared'); hide(); }
+    else if (msg.type === 'countdown') { state = 'waiting'; show(); updateInfo(); }
+    else if (msg.type === 'state' || (practice && msg.type === 'practice_rl_state')) { state = data.state === 'red' ? 'red' : 'green'; applySnapshot(data); show(); }
+    else if (msg.type === 'dist' || (practice && msg.type === 'practice_rl_dist')) { applySnapshot(data); }
+    else if (msg.type === 'eliminated' || (practice && msg.type === 'practice_rl_eliminated')) { eliminated.add(data.name); if (Array.isArray(data.alive)) alive = new Set(data.alive); updateInfo(); }
     else if (msg.type === 'player_left') { connected.delete(data.name); updateInfo(); }
     else if (['game_over', 'round_result', 'return_lobby', 'game_cancelled', 'match_cancelled', 'match_error'].includes(msg.type)) { hide(); }
   });

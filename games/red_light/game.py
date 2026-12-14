@@ -32,6 +32,8 @@ class RedLight:
         self.virtual_players = set()
         self.bot_profiles = {}
         self.bot_green_since = None
+        self.practice = False
+        self.respawn_at = {}
 
     async def run(self):
         self.running = True
@@ -126,11 +128,48 @@ class RedLight:
         await self.broadcast({"type": "game_over", "data": result})
         return result
 
+    async def run_practice(self, remaining):
+        self.practice = True
+        self.running = True
+        self.end_time = asyncio.get_running_loop().time() + remaining()
+        task = asyncio.create_task(self.move_loop())
+        try:
+            while remaining() > 0 and self.connected:
+                await self.set_state("green")
+                await asyncio.sleep(min(random.uniform(3, 6), max(0, remaining())))
+                if remaining() <= 0:
+                    break
+                self.red_since = asyncio.get_running_loop().time()
+                await self.set_state("red")
+                await asyncio.sleep(min(random.uniform(2, 4), max(0, remaining())))
+        finally:
+            self.running = False
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
+
+    def reset_practice_players(self, now):
+        for name, deadline in list(self.respawn_at.items()):
+            if now < deadline:
+                continue
+            del self.respawn_at[name]
+            if name not in self.connected:
+                continue
+            self.dist[name] = START_DIST
+            self.motion[name] = 0.0
+            self.motion_time[name] = 0.0
+            self.alive.add(name)
+            if name in self.out:
+                self.out.remove(name)
+            if name in self.arrived:
+                self.arrived.remove(name)
+
     async def move_loop(self):
         # 0.1초마다 초록불인 동안 거리를 줄이고 화면에 알린다
         while True:
             await asyncio.sleep(TICK)
             now = asyncio.get_running_loop().time()
+            if self.practice:
+                self.reset_practice_players(now)
             await self.update_virtual_players(now)
             if self.state == "green":
 
@@ -142,9 +181,11 @@ class RedLight:
                     if self.dist[n] <= 0:
                         self.alive.discard(n)
                         self.arrived.append(n)
-                if self.arrived:
+                        if self.practice:
+                            self.respawn_at[n] = now + 1.0
+                if self.arrived and not self.practice:
                     self.end_event.set()  # 도착자가 생기면 종료 신호
-            await self.broadcast({"type": "dist", "data": self.screen_state()})
+            await self.broadcast({"type": "practice_rl_dist" if self.practice else "dist", "data": self.screen_state()})
 
     async def update_virtual_players(self, now):
         if not self.running or self.end_event.is_set():
@@ -174,7 +215,7 @@ class RedLight:
         self.state = state
         if state == "green":
             self.bot_green_since = asyncio.get_running_loop().time()
-        await self.broadcast({"type": "state", "data": {"state": state, **self.screen_state()}})
+        await self.broadcast({"type": "practice_rl_state" if self.practice else "state", "data": {"state": state, **self.screen_state()}})
 
     async def on_motion(self, name, value):
         if not self.running or name not in self.alive:
@@ -187,10 +228,12 @@ class RedLight:
             return
         if value > THRESHOLD:
             self.alive.discard(name)
-            if not self.alive:
+            if self.practice:
+                self.respawn_at[name] = asyncio.get_running_loop().time() + 1.0
+            elif not self.alive:
                 self.end_event.set()
             self.out.append(name)
-            await self.broadcast({"type": "eliminated", "data": {"name": name, "alive": sorted(self.alive)}})
+            await self.broadcast({"type": "practice_rl_eliminated" if self.practice else "eliminated", "data": {"name": name, "alive": sorted(self.alive)}})
 
     async def remove_player(self, name):
         self.connected.discard(name)

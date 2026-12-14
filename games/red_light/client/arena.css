@@ -92,3 +92,12 @@
 .rl-overlay-message[hidden] { display: none !important; }
 .rl-overlay-message { position: absolute; z-index: 2; left: 50%; top: 14%; transform: translateX(-50%); margin: 0; padding: 9px 16px;
   border-radius: 999px; background: rgba(40,55,46,.9); color: white; white-space: nowrap; font-size: 15px; font-weight: 900; }
+
+.rl-arena.rl-practice { top:132px; }
+.rl-arena.rl-practice.rl-practice-shared { inset:0 35% 0 0; }
+.rl-arena.rl-practice .rl-arena-shell { height:100%; }
+.rl-arena.rl-practice.is-remote .rl-signal { left:18px; }
+.rl-arena.rl-practice.is-remote .rl-top { right:18px; }
+@media (max-width:700px), (orientation:portrait) {
+  .rl-arena.rl-practice.rl-practice-shared { inset:42vh 0 0; }
+}

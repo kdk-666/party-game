@@ -111,7 +111,7 @@ async def relay_remote_shoot(owner):
 async def relay_remote_motion(owner, value):
     if roulette_active():
         return
-    if owner in players and isinstance(game, RedLight) and game.running and preparation is None:
+    if owner in players and isinstance(game, RedLight) and game.running and (preparation is None or game.practice):
         await game.on_motion(players[owner], value)
 
 
@@ -264,6 +264,12 @@ async def prepare_match_round(match, game_id, info):
             actual.preparation_data()
             practice = TiltBall(names, to_everyone, map_name=actual.maze.name)
             practice.virtual_players = set(actual.virtual_players)
+            practice.running = True
+            game = practice
+        elif game_id == "red_light" and isinstance(actual, RedLight):
+            practice = RedLight(names, to_everyone)
+            practice.virtual_players = set(actual.virtual_players)
+            practice.practice = True
             practice.running = True
             game = practice
         get_game_data = getattr(game, "preparation_data", None)
@@ -511,7 +517,7 @@ async def ws_player(ws: WebSocket):
                 if type(ident) is int and 0 <= ident <= 2147483647:
                     await ws.send_json({'type':'remote_motion_status', 'data':{'id':ident, 'ready':remote_motion_ready(ws)}})
             elif msg["type"] == "motion" and ws in players:
-                if preparation is not None:
+                if preparation is not None and not (isinstance(game, RedLight) and game.practice):
                     continue
                 v = msg["data"]["value"]
                 await to_hosts({"type": "motion", "data": {"name": players[ws], "value": v}})
