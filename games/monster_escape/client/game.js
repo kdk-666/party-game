@@ -266,11 +266,18 @@ function setupMonsterEscape(ws, role, getName) {
   function resetAudio() { audio?.stopAll(); audioEnded = false; audioPhase = ''; audioPlayer = null; nextGroan = nextFoot = duckUntil = 0; }
   function randomSound(prefix, volume) { audio.play(prefix + (1 + Math.floor(Math.random()*6)), volume); }
   function syncAudio(data) {
-    if (data.practice) return;
     if (!audio || !data?.players) return;
     if (audioEnded) return;
     const now = performance.now(), me = data.players[getName()];
     if (me && audioPlayer?.alive && !me.alive) { audio.play('hit'); duckUntil = now + 1400; }
+    if (data.practice) {
+      audio.stop('normal'); audio.stop('heart');
+      if (me?.alive && audioPlayer?.alive && now >= nextFoot && !me.jump && (audioPlayer.jump || Math.hypot(me.x-audioPlayer.x,me.y-audioPlayer.y) > .015)) {
+        randomSound('foot', audioPlayer.jump ? .48 : .22); nextFoot = now + 350;
+      }
+      audioPlayer = me ? {alive: me.alive, x: me.x, y: me.y, jump: !!me.jump} : null;
+      return;
+    }
     if (data.ending) {
       audioEnded = true;
       audio.stop('heart');
@@ -592,7 +599,7 @@ function setupMonsterEscape(ws, role, getName) {
       }
       if (!playing && pointer !== null) reset();
       updateSpectator(data);
-      if (!data.practice) syncAudio(data);
+      syncAudio(data);
       clock.style.color = data.remaining <= 30 && !data.ending ? '#ef4444' : '';
       const seconds = Math.max(0, Math.ceil(data.remaining));
       clock.textContent = `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;

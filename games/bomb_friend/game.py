@@ -52,6 +52,7 @@ class BombWorld:
         self.names=list(names); self.connected=set(names); self.alive=set(names)
         self.players={n:{'x':STARTS[i][0],'z':STARTS[i][1],'dx':0.,'dz':-1.,'input':(0.,0.,-1e9)} for i,n in enumerate(names)}
         self.elapsed=0.; self.dead={}; self.ashes=[]; self.phase='playing'; self.pause=0.; self.event=0
+        self.practice=False; self.protected_until={}
         self.reset_bomb()
 
     def reset_bomb(self,x=0.,z=0.):
@@ -84,7 +85,7 @@ class BombWorld:
             self.bomb.update(mode='chase',holder=None,y=.46,immune=None)
             self.hold_until=None
         if not self.connected: self.phase='cancelled'
-        elif len(self.names)>1 and len(self.alive)<=1: self.phase='over'
+        elif not self.practice and len(self.names)>1 and len(self.alive)<=1: self.phase='over'
 
     def eliminate(self,name):
         if name not in self.alive: return
@@ -110,7 +111,14 @@ class BombWorld:
             self.move_players(dt)
             self.pause-=dt
             if self.pause<=1e-9:
-                if len(self.alive)<=1: self.phase='over'
+                if self.practice:
+                    ash=self.ashes[-1]
+                    for name in self.connected-self.alive:
+                        self.alive.add(name); self.dead.pop(name,None)
+                        self.players[name]['input']=(0.,0.,-1e9)
+                        self.protected_until[name]=self.elapsed+3.
+                    self.ashes.clear(); self.reset_bomb(ash['x'],ash['z']); self.phase='playing'
+                elif len(self.alive)<=1: self.phase='over'
                 else:
                     # 새 폭탄은 마지막 폭발 위치에 나타난다. 첫 폭탄만 중앙에서 시작한다.
                     ash=self.ashes[-1]; self.reset_bomb(ash['x'],ash['z']); self.phase='playing'
@@ -119,7 +127,7 @@ class BombWorld:
         self.elapsed+=dt; b=self.bomb
         if b['mode']=='idle':
             self.move_players(dt)
-            nearby=[n for n in self.names if n in self.alive and n in self.connected and math.hypot(self.players[n]['x']-b['x'],self.players[n]['z']-b['z'])<.7]
+            nearby=[n for n in self.names if n in self.alive and n in self.connected and self.elapsed>=self.protected_until.get(n,0) and math.hypot(self.players[n]['x']-b['x'],self.players[n]['z']-b['z'])<.7]
             if nearby:
                 owner=min(nearby,key=lambda n:math.hypot(self.players[n]['x']-b['x'],self.players[n]['z']-b['z']))
                 p=self.players[owner];b.update(mode='held',holder=owner,x=p['x'],z=p['z'],y=1.65,dx=p['dx'],dz=p['dz'])
@@ -145,7 +153,7 @@ class BombWorld:
             if speed>1e-5:b.update(dx=vx/speed,dz=vz/speed)
             if b['y']<=.46: b.update(y=.46,mode='chase')
         else:
-            possible=[n for n in self.names if n in self.alive and (n!=b['immune'] or self.elapsed>=b['until'])]
+            possible=[n for n in self.names if n in self.alive and self.elapsed>=self.protected_until.get(n,0) and (n!=b['immune'] or self.elapsed>=b['until'])]
             if not possible: return
             target=min(possible,key=lambda n:math.hypot(self.players[n]['x']-b['x'],self.players[n]['z']-b['z']))
             p=self.players[target]; distance=math.hypot(p['x']-b['x'],p['z']-b['z'])
@@ -164,7 +172,7 @@ class BombWorld:
         bomb['hold_remaining']=max(0.,self.hold_until-self.elapsed) if bomb['mode']=='held' and self.hold_until is not None else (HOLD_SECONDS if bomb['mode']=='held' else None)
         # 화면 연출만을 위한 진행률. 시간 숫자를 화면에 표시하지 않는다.
         bomb['idle_progress']=max(0.,min(1.,1-self.idle_remaining/IDLE_SECONDS)) if bomb['mode']=='idle' else 0.
-        return {'map_name':self.map_name,'phase':self.phase,'remaining':self.remaining,'players':{n:{'x':p['x'],'z':p['z'],'dx':p['dx'],'dz':p['dz'],'alive':n in self.alive,'connected':n in self.connected} for n,p in self.players.items()},'bomb':bomb,'ashes':list(self.ashes),'event':self.event}
+        return {'map_name':self.map_name,'phase':self.phase,'remaining':self.remaining,'players':{n:{'x':p['x'],'z':p['z'],'dx':p['dx'],'dz':p['dz'],'alive':n in self.alive,'connected':n in self.connected, **({'practice_protected':self.elapsed<self.protected_until.get(n,0)} if self.practice else {})} for n,p in self.players.items()},'bomb':bomb,'ashes':list(self.ashes),'event':self.event}
 
     def result(self):
         names=[n for n in self.names if n in self.connected]
@@ -194,6 +202,19 @@ class BombGame:
                 await self.broadcast({'type':'game_cancelled','data':{}}); return None
             result=self.world.result(); await self.broadcast({'type':'bomb_over','data':result}); return result
         finally: self.running=False; self.phase='over'
+    @property
+    def connected(self): return self.world.connected
+
+    async def run_practice(self, remaining):
+        self.world.practice=True; self.running=True; self.phase='playing'
+        loop=asyncio.get_running_loop(); last=loop.time()
+        try:
+            while self.connected and remaining()>0:
+                now=loop.time(); self.update_virtual_players(); self.world.step(min(.1,now-last)); last=now
+                await self.broadcast({'type':'practice_bomb_state','data':{**self.world.snapshot(),'practice':True}})
+                await asyncio.sleep(TICK)
+        finally: self.running=False; self.phase='over'
+
     def update_virtual_players(self):
         world=self.world
         if world.phase not in ('playing','exploding'): return

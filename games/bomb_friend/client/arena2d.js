@@ -30,6 +30,7 @@ export function createBombArena2D(canvas,{reducedMotion=false}={}) {
       if(!playerMotions.has(name))playerMotions.set(name,createPlayerMotion({reducedMotion,index:i}));
       const pose=playerMotions.get(name).step(p,now),x=px(p.x),y=py(p.z);
       if(state.phase==='playing'&&state.bomb.mode==='held'&&state.bomb.holder===name){const gauge=holdGauge(state.bomb);ctx.lineWidth=Math.max(3,unit*.14);ctx.strokeStyle='#ccdcd0';ctx.beginPath();ctx.arc(x,y,r*1.40,0,Math.PI*2);ctx.stroke();if(gauge.ratio>0){ctx.strokeStyle=gauge.color;ctx.beginPath();ctx.arc(x,y,r*1.40,0,-Math.PI*2*gauge.ratio,true);ctx.stroke()}}
+      if(p.practice_protected){ctx.strokeStyle='#42bfff';ctx.lineWidth=3;ctx.beginPath();ctx.arc(x,y,r*1.25,0,Math.PI*2);ctx.stroke()}
       ctx.fillStyle='#6d987529';ctx.beginPath();ctx.ellipse(x,y+r*.8,r,r*.35,0,0,Math.PI*2);ctx.fill();
       ctx.save();ctx.translate(x,y-pose.bob*unit*.4);ctx.rotate(-pose.angle+pose.tilt);
       ctx.fillStyle=colors[i%4];for(const side of [-1,1]){const stride=Math.sin(pose.gait+(side<0?Math.PI:0))*.18*r*pose.weight;ctx.beginPath();ctx.ellipse(side*r*.52,r*.75+stride,r*.27,r*.21,0,0,Math.PI*2);ctx.fill()}

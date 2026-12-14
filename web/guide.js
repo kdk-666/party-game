@@ -14,12 +14,50 @@ function setupGameGuide(ws, getName) {
   let token = null, gameId = null, deadline = 0, interval = null;
   let clicked = false, preparing = false, requiresHook = false, preparationError = '';
 
+  // One shared preparation track on the player display, not on the phone or host.
+  const prepMusic = readyButton &&
+    typeof window !== 'undefined' &&
+    window.REMOTE_CONTROLLER_MODE === true &&
+    typeof Audio !== 'undefined' ? new Audio('/static/audio/preparation.ogg') : null;
+  let prepActive = false, prepFade = null;
+  const prepVolume = .35;
+  if (prepMusic) { prepMusic.loop = true; prepMusic.volume = prepVolume; }
+  function playPrepMusic() {
+    if (!prepActive || !prepMusic) return;
+    try { if (localStorage.getItem('party-audio-music') === '1') return; } catch (_) {}
+    clearInterval(prepFade); prepFade = null;
+    prepMusic.volume = prepVolume;
+    prepMusic.play()
+      
+      .catch(error => console.error('[준비 BGM] 재생 실패', error));
+  }
+  function stopPrepMusic(immediate = false) {
+    prepActive = false;
+    if (!prepMusic) return;
+    if (prepFade && !immediate) return;
+    clearInterval(prepFade); prepFade = null;
+    const finish = () => {
+      clearInterval(prepFade); prepFade = null;
+      prepMusic.pause(); prepMusic.currentTime = 0; prepMusic.volume = prepVolume;
+    };
+    if (immediate || prepMusic.paused) { finish(); return; }
+    const start = performance.now(), volume = prepMusic.volume;
+    prepFade = setInterval(() => {
+      const progress = Math.min(1, (performance.now() - start) / 1000);
+      prepMusic.volume = volume * (1 - progress);
+      if (progress === 1) finish();
+    }, 40);
+  }
+  if (prepMusic && typeof document.addEventListener === 'function') {
+    document.addEventListener('pointerdown', playPrepMusic);
+  }
   function setTimer(seconds) {
     deadline = performance.now() + Math.max(0, Number(seconds) || 0) * 1000;
     const render = () => { timer.textContent = String(Math.max(0, Math.ceil((deadline - performance.now()) / 1000))); };
     clearInterval(interval); render(); interval = setInterval(render, 250);
   }
   function hide() {
+    stopPrepMusic();
     token = null; gameId = null; preparing = false;
     clearInterval(interval); interval = null; overlay.hidden = true; overlay.dataset.practice = "false";
   }
@@ -127,9 +165,10 @@ function setupGameGuide(ws, getName) {
       title.textContent = data.game_name || '게임 설명';
       renderRules(guide, data.instructions); renderExtra(guide, data.game_data);
       overlay.hidden = false; setTimer(data.remaining); renderPlayers(data);
+      prepActive = true; playPrepMusic();
     } else if (msg.type === 'preparation_update' && token && data.token === token) {
       setTimer(data.remaining); renderPlayers(data);
-    } else if (['practice_end', 'countdown', 'game_cancelled', 'match_cancelled', 'match_error', 'match_over'].includes(msg.type)) {
+    } else if (['practice_end', 'countdown', 'game_cancelled', 'match_cancelled', 'match_error', 'match_over', 'return_lobby'].includes(msg.type)) {
       hide();
       if (msg.type === 'match_cancelled' || msg.type === 'match_error') {
         const status = document.getElementById('status') || document.getElementById('msg');
@@ -138,6 +177,7 @@ function setupGameGuide(ws, getName) {
     }
   });
   ws.addEventListener('close', () => {
+    stopPrepMusic(true);
     if (!token) return;
     token = null; preparing = false; clearInterval(interval); timer.textContent = '—';
     if (readyButton) readyButton.disabled = true;

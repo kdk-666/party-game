@@ -191,7 +191,7 @@ async def broadcast_controller_phase(event, owners):
 
 
 async def broadcast_bomb_status(event, owners):
-    if event.get('type') != 'bomb_state':
+    if event.get('type') not in {'bomb_state', 'practice_bomb_state'}:
         return
     data=event.get('data') or {}; players=data.get('players') or {}; bomb=data.get('bomb') or {}
     targets=[s for s in list(sessions) if s.active and s.owner in owners and s.owner is not None and s.server_game=='bomb_friend' and s.controller is not None and s.phase_ready and s.color_delivery_ready and s.owner_name in players]
