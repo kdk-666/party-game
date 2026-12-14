@@ -19,6 +19,7 @@ from games.monster_escape.game import MonsterEscape
 from games.ring_flight.game import RingFlight
 from games.color_hunt.game import ColorHunt
 from games.finger_shoot.game import FingerShoot
+from games.sword_parry.game import SwordParry
 from server.game_pages import render_game_page as build_game_page
 from server.games.registry import GAME_REGISTRY
 from server.match import Match
@@ -91,6 +92,11 @@ async def relay_remote_shoot(owner):
     last = current.aim_updated_at.get(name)
     if last is not None and 0 <= time.monotonic() - last <= 1.5:
         current.shoot(name, current.aims[name])
+
+
+async def relay_remote_sword(owner, message):
+    if owner in players and isinstance(game, SwordParry) and game.running and preparation is None:
+        await game.on_remote_message(players[owner], message)
 
 
 async def relay_remote_motion(owner, value):
@@ -427,7 +433,9 @@ async def ws_player(ws: WebSocket):
                             await relay_remote_photo(ws, data)
                         async def handle_remote_shoot():
                             await relay_remote_shoot(ws)
-                        data['remote_bind_key'] = issue_binding(ws, handle_remote_input, handle_remote_jump, handle_remote_motion, handle_remote_photo, name, handle_remote_shoot)
+                        async def handle_remote_sword(message):
+                            await relay_remote_sword(ws, message)
+                        data['remote_bind_key'] = issue_binding(ws, handle_remote_input, handle_remote_jump, handle_remote_motion, handle_remote_photo, name, handle_remote_shoot, handle_remote_sword)
                     await ws.send_json({"type": "join_ok", "data": data})
                     await send_lobby()
             elif msg["type"] == "photo" and ws in players:

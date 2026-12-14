@@ -3,7 +3,7 @@ function createRemoteOrientation({doc, screenObject, container, button, status})
   let target = null, locked = false, ownedFullscreen = false, pending = false;
   let revision = 0, leavingFullscreen = false;
   const orientation = () => screenObject && screenObject.orientation;
-  const desired = game => game === 'tilt_ball' ? 'portrait-primary'
+  const desired = game => (game === 'tilt_ball' || game === 'sword_parry') ? 'portrait-primary'
     : (game === 'monster_escape' || game === 'ring_flight') ? 'landscape' : null;
   const label = value => value === 'portrait-primary' ? '세로' : '가로';
   function render() {

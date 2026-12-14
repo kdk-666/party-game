@@ -24,6 +24,7 @@ class DisplaySession:
     input_handler: object = None
     jump_handler: object = None
     shoot_handler: object = None
+    sword_handler: object = None
     motion_handler: object = None
     photo_handler: object = None
     owner_name: str | None = None
@@ -158,7 +159,7 @@ async def broadcast_controller_phase(event, owners):
         phase, game = 'prepare', data.get('game_id')
     elif kind == 'countdown':
         phase = 'starting'
-    elif kind in {'tb_state', 'me_state', 'flight_state', 'fs_state', 'ch_round'} or (kind == 'state' and game == 'red_light'):
+    elif kind in {'tb_state', 'me_state', 'flight_state', 'fs_state', 'sp_state', 'ch_round'} or (kind == 'state' and game == 'red_light'):
         if old['phase'] not in {'prepare', 'starting'}:
             return
         phase = 'playing'
@@ -185,13 +186,13 @@ async def broadcast_controller_phase(event, owners):
     await asyncio.gather(*(deliver(s) for s in targets))
 
 
-def issue_binding(owner, handler, jump_handler=None, motion_handler=None, photo_handler=None, owner_name=None, shoot_handler=None):
+def issue_binding(owner, handler, jump_handler=None, motion_handler=None, photo_handler=None, owner_name=None, shoot_handler=None, sword_handler=None):
     now = time.monotonic()
     for key, entry in list(binding_keys.items()):
         if entry[0] is owner or entry[6] <= now:
             del binding_keys[key]
     key = secrets.token_urlsafe(32)
-    binding_keys[key] = (owner, handler, jump_handler, motion_handler, photo_handler, owner_name, now + 120, shoot_handler)
+    binding_keys[key] = (owner, handler, jump_handler, motion_handler, photo_handler, owner_name, now + 120, shoot_handler, sword_handler)
     return key
 
 
@@ -230,6 +231,7 @@ async def remove_owner(owner):
             session.input_handler = None
             session.jump_handler = None
             session.shoot_handler = None
+            session.sword_handler = None
             session.motion_handler = None
             session.photo_handler = None
             session.color_poll_token = None
@@ -369,6 +371,7 @@ async def remote_display(ws: WebSocket):
                     (session.owner, session.input_handler, session.jump_handler,
                      session.motion_handler, session.photo_handler, session.owner_name) = entry[:6]
                     session.shoot_handler = entry[7]
+                    session.sword_handler = entry[8] if len(entry) > 8 else None
                     await ws.send_json({'type': 'direct_bound', 'data': {}})
                     # The initial QR can be scanned just before laptop binding completes.
                     async with session.controller_lock:
@@ -537,6 +540,9 @@ async def remote_controller(ws: WebSocket):
             elif (isinstance(message, dict) and message.get('type') == 'fs_fire'
                   and session.game == 'finger_shoot' and session.active and session.shoot_handler):
                 await session.shoot_handler()
+            elif (isinstance(message, dict) and message.get('type') in ('sp_swing', 'sp_pose')
+                  and session.game == 'sword_parry' and session.active and session.sword_handler):
+                await session.sword_handler(message)      # 검 패링: 폰의 휘두름/기울기를 게임으로 넘긴다
             elif isinstance(message, dict) and message.get('type') == 'photo' and session.game == 'color_hunt' and session.photo_handler:
                 data = message.get('data')
                 image = data.get('image') if isinstance(data, dict) else None
