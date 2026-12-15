@@ -404,6 +404,12 @@ async def run_match(match):
     global game, match_task, active_match
     return_to_lobby = False
     try:
+        if match.selected_game_id is None:
+            intro_seconds = 4
+            await to_everyone({"type": "tournament_intro", "data": {
+                "players": list(match.players), "total_rounds": len(match.game_ids), "seconds": intro_seconds,
+            }})
+            await asyncio.sleep(intro_seconds)
         completed = await match.run_all(
             lambda game_id, info: make_match_game(match, info),
             lambda game_id, result: send_match_result(match, game_id, result),

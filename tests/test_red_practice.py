@@ -12,6 +12,11 @@ def test_practice_elimination_and_respawn():
         game.state = 'red'
         game.red_since = asyncio.get_running_loop().time() - 2
         await game.on_motion('a', 5)
+        assert not game.out
+        await asyncio.sleep(.16)
+        await game.on_motion('a', 5)
+        await asyncio.sleep(.16)
+        await game.on_motion('a', 5)
         assert 'a' in game.out and not game.end_event.is_set()
         assert events[-1]['type'] == 'practice_rl_eliminated'
         game.reset_practice_players(game.respawn_at['a'])
@@ -28,6 +33,7 @@ def test_practice_arrival_does_not_end_game():
         game.practice = game.running = True
         game.dist['a'] = .01
         await game.on_motion('a', 5)
+        await game.on_message('a', 'rl_pose', {'cap':4,'running':True,'motion':.1,'threshold':.24})
         task = asyncio.create_task(game.move_loop())
         try:
             await asyncio.sleep(.25)

@@ -1,11 +1,12 @@
 ﻿import asyncio
 import time
 import random
+import math
 GAME_TIME = 600.0  # 기존 게임 설정값. 실제 제한 시간은 GAME_TIME / 10초.
-THRESHOLD = 2.0      # 빨간불에 이 값보다 크게 움직이면 탈락
-GRACE = 0.5          # 빨간불 직후 봐주는 시간(초)
-START_DIST = 10.0   # 술래까지 거리(m)
-MAX_SPEED = 5.0      # 최대 속도(m/초)
+THRESHOLD = 2.8      # 빨간불에 이 값보다 크게 움직이면 탈락
+GRACE = 0.9          # 빨간불 직후 봐주는 시간(초)
+START_DIST = 60.0   # 술래까지 거리(m)
+MAX_SPEED = 4.0      # 최대 속도(m/초)
 SPEED_RATE = 1.0     # 움직임 값 1당 속도(m/초). 올리면 더 빨리 감
 TICK = 0.1           # 거리 갱신 간격(초)
 MOTION_TIMEOUT = 0.5  # 0.5초 동안 새 센서 값이 없으면 움직임을 0으로 처리
@@ -34,13 +35,18 @@ class RedLight:
         self.bot_green_since = None
         self.practice = False
         self.respawn_at = {}
+        self.pose = {}
+        self.violation_since = {}
+        self.violation_last = {}
+        self.phone_history = {n: [] for n in names}
+        self.fusion_enabled = True
 
     async def run(self):
         self.running = True
 
 
 
-        await self.broadcast({"type": "countdown", "data": {}})
+        await self.broadcast({"type": "countdown", "data": {"seconds": 3}})
         await self.wait_or_end(3)
 
         if not self.end_event.is_set():
@@ -154,6 +160,9 @@ class RedLight:
             del self.respawn_at[name]
             if name not in self.connected:
                 continue
+            self.pose.pop(name, None)
+            self.violation_since.pop(name, None)
+            self.phone_history[name].clear()
             self.dist[name] = START_DIST
             self.motion[name] = 0.0
             self.motion_time[name] = 0.0
@@ -176,7 +185,7 @@ class RedLight:
                 for n in list(self.alive):
                     elapsed = now - self.motion_time[n]
                     motion = self.motion[n] if elapsed <= MOTION_TIMEOUT else 0.0
-                    speed = min(motion * SPEED_RATE, MAX_SPEED)
+                    speed = self.fused_speed(n, now) if self.fusion_enabled and n not in self.virtual_players else min(motion * SPEED_RATE, MAX_SPEED)
                     self.dist[n] = max(0.0, self.dist[n] - speed * TICK)
                     if self.dist[n] <= 0:
                         self.alive.discard(n)
@@ -185,6 +194,9 @@ class RedLight:
                             self.respawn_at[n] = now + 1.0
                 if self.arrived and not self.practice:
                     self.end_event.set()  # 도착자가 생기면 종료 신호
+            if self.state == "red":
+                for n in list(self.alive):
+                    await self.judge(n, now)
             await self.broadcast({"type": "practice_rl_dist" if self.practice else "dist", "data": self.screen_state()})
 
     async def update_virtual_players(self, now):
@@ -192,9 +204,9 @@ class RedLight:
             return
         for name in sorted(self.virtual_players & self.alive & self.connected):
             if name not in self.bot_profiles:
-                self.bot_profiles[name] = (random.uniform(1.4, 2.8),
+                self.bot_profiles[name] = (random.uniform(2.2, 4.0),
                                            random.uniform(.15, .45),
-                                           random.uniform(.15, .65))
+                                           random.uniform(.15, 1.35))
             speed, start_delay, stop_delay = self.bot_profiles[name]
             if self.state == "green":
                 elapsed = now - self.bot_green_since if self.bot_green_since is not None else 0
@@ -213,27 +225,73 @@ class RedLight:
 
     async def set_state(self, state):
         self.state = state
+        self.violation_since.clear()
+        self.violation_last.clear()
         if state == "green":
             self.bot_green_since = asyncio.get_running_loop().time()
         await self.broadcast({"type": "practice_rl_state" if self.practice else "state", "data": {"state": state, **self.screen_state()}})
 
+    @staticmethod
+    def number(value, maximum):
+        if type(value) not in (int, float) or not 0 <= value <= maximum:
+            return None
+        return float(value)
+
+    def fused_speed(self, name, now):
+        pose = self.pose.get(name)
+        if not pose or now - pose[0] > .5 or now - self.motion_time[name] > .5 or not pose[2]:
+            return 0.0
+        samples = [v for t, v in self.phone_history[name] if now-t <= .35]
+        rms = math.sqrt(sum(v*v for v in samples)/len(samples)) if samples else 0
+        return min(pose[1], 4 * min(1, max(0, (rms-.15)/6.85))**.88)
+
+    async def on_message(self, name, kind, data):
+        if kind != 'rl_pose' or not self.running or name not in self.alive or not isinstance(data, dict):
+            return
+        cap = self.number(data.get('cap'), 4)
+        any_motion = self.number(data.get('motion'), 100)
+        threshold = self.number(data.get('threshold'), 10)
+        if cap is None or threshold is None or threshold < .15 or type(data.get('running')) is not bool:
+            return
+        now = asyncio.get_running_loop().time()
+        self.pose[name] = (now, cap, data['running'], any_motion, threshold)
+        await self.judge(name, now)
+
     async def on_motion(self, name, value):
-        if not self.running or name not in self.alive:
+        value = self.number(value, 100)
+        if value is None or not self.running or name not in self.alive:
             return
+        now = asyncio.get_running_loop().time()
         self.motion[name] = value
-        self.motion_time[name] = asyncio.get_running_loop().time()
-        if self.state != "red":
+        self.motion_time[name] = now
+        self.phone_history[name] = [(t,v) for t,v in self.phone_history[name] if now-t <= .35] + [(now,value)]
+        await self.judge(name, now)
+
+    async def judge(self, name, now):
+        elapsed = now-self.red_since
+        if name not in self.alive or self.state != 'red' or elapsed < GRACE:
+            self.violation_since.pop(name, None)
+            self.violation_last.pop(name, None)
             return
-        if asyncio.get_event_loop().time() - self.red_since < GRACE:
+        relaxed = elapsed < 1.2
+        pose = self.pose.get(name)
+        violation = (now-self.motion_time[name] <= .25 and self.motion[name] > (THRESHOLD * 1.3 if relaxed else THRESHOLD)) or (pose is not None and now-pose[0] <= .25 and pose[3] is not None and pose[3] > pose[4]*1.5*(1.3 if relaxed else 1))
+        if not violation:
+            self.violation_since.pop(name, None)
+            self.violation_last.pop(name, None)
             return
-        if value > THRESHOLD:
-            self.alive.discard(name)
-            if self.practice:
-                self.respawn_at[name] = asyncio.get_running_loop().time() + 1.0
-            elif not self.alive:
-                self.end_event.set()
-            self.out.append(name)
-            await self.broadcast({"type": "practice_rl_eliminated" if self.practice else "eliminated", "data": {"name": name, "alive": sorted(self.alive)}})
+        if now - self.violation_last.get(name, now) > .25:
+            self.violation_since.pop(name, None)
+        self.violation_last[name] = now
+        if now-self.violation_since.setdefault(name, now) < .3:
+            return
+        self.alive.discard(name)
+        if self.practice:
+            self.respawn_at[name] = now + 1.0
+        elif not self.alive:
+            self.end_event.set()
+        self.out.append(name)
+        await self.broadcast({"type": "practice_rl_eliminated" if self.practice else "eliminated", "data": {"name": name, "alive": sorted(self.alive)}})
 
     async def remove_player(self, name):
         self.connected.discard(name)

@@ -304,7 +304,11 @@ def test_red_light_direct_motion_is_isolated_and_respects_red_rule(monkeypatch):
                     phone.send_json({'type':'motion', 'value':-1})
                     phone.send_json({'type':'motion', 'value':True})
                     time.sleep(.05); assert game.motion['가람'] == 3
-                    game.state = 'red'; game.red_since = time.monotonic() - 1
+                    game.state = 'red'; game.red_since = time.monotonic() - 2
+                    phone.send_json({'type':'motion', 'value':3.0})
+                    time.sleep(.16)
+                    phone.send_json({'type':'motion', 'value':3.0})
+                    time.sleep(.16)
                     phone.send_json({'type':'motion', 'value':3.0})
                     deadline = time.monotonic() + 2
                     while '가람' not in game.out and time.monotonic() < deadline: time.sleep(.01)

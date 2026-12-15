@@ -1,0 +1,11 @@
+import {Motion} from './motion.mjs';
+import {FilesetResolver,PoseLandmarker} from './vision_bundle.mjs';
+export function attachPose(ws, root) {
+ const button=document.createElement('button');button.textContent='웹캠 켜기';root.append(button);
+ const status=document.createElement('span');root.append(status);
+ const video=document.createElement('video');video.muted=true;video.playsInline=true;video.style.cssText='width:120px;max-height:90px';root.append(video);
+ let epoch=0,stream,model,frame,last=0,loading=false;const motion=new Motion();
+ function stop(){epoch++;loading=false;last=0;cancelAnimationFrame(frame);stream?.getTracks().forEach(t=>t.stop());stream=null;video.srcObject=null;model?.close();model=null;motion.reset();button.textContent='웹캠 켜기';status.textContent='카메라 대기';}
+ button.onclick=async()=>{if(stream||loading){stop();return}loading=true;const token=++epoch;try{status.textContent='카메라 연결 중';const s=await navigator.mediaDevices.getUserMedia({video:{width:640,height:480},audio:false});if(token!==epoch){s.getTracks().forEach(t=>t.stop());return}stream=s;video.srcObject=s;await video.play();if(token!==epoch)return;const files=await FilesetResolver.forVisionTasks(new URL('.',import.meta.url).href);if(token!==epoch)return;const m=await PoseLandmarker.createFromOptions(files,{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task',delegate:'CPU'},runningMode:'VIDEO',numPoses:1});if(token!==epoch){m.close();return}model=m;loading=false;button.textContent='웹캠 끄기';function loop(t){if(token!==epoch)return;frame=requestAnimationFrame(loop);if(t-last<65||video.readyState<2)return;last=t;try{const value=motion.update(model.detectForVideo(video,t).landmarks[0],t),threshold=.24,cap=motion.speedCap(t,threshold),running=motion.running(t,threshold);status.textContent=motion.mode+' · '+cap.toFixed(2)+' m/s';if(ws.readyState===1)ws.send(JSON.stringify({type:'rl_pose',data:{cap,running,motion:value,threshold}}));}catch(e){status.textContent='인식 오류';motion.reset();}}frame=requestAnimationFrame(loop);}catch(e){if(token===epoch){stop();status.textContent='카메라 실패: '+e.message}}};
+ ws.addEventListener('close',stop);window.addEventListener('pagehide',stop);return {stop,ready:()=>!!model};
+}

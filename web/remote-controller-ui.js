@@ -1,13 +1,13 @@
 // Presentation state only: game input and camera handling remain in their game controllers.
 function createControllerUi({root, header, gameLabel, phaseLabel, playerLabel, waiting, finished, finishTitle, onWaiting}) {
   const titles = {tilt_ball:'공 굴리기', monster_escape:'좀비 피하기', bomb_friend:'폭탄 친구', ring_flight:'링 플라이트', red_light:'무궁화 꽃이 피었습니다', color_hunt:'컬러헌트', finger_shoot:'손가락 사격', sword_parry:'검 패링'};
-  const labels = {waiting:'대기 중', roulette:'게임 추첨 중', prepare:'게임 준비', starting:'곧 시작', playing:'게임 진행 중', finished:'게임 종료'};
+  const labels = {intro:'파티 시작',waiting:'대기 중', roulette:'게임 추첨 중', prepare:'게임 준비', starting:'곧 시작', playing:'게임 진행 중', finished:'게임 종료'};
   let connected = false, currentGame = 'waiting', state = {phase:'waiting', game:null, seq:-1};
   function render() {
-    const drawing = connected && state.phase === 'roulette';
+    const drawing = connected && ['roulette','intro'].includes(state.phase);
     const idle = connected && currentGame === 'waiting';
     const relevant = state.game === currentGame && currentGame !== 'waiting';
-    const phase = drawing ? 'roulette' : relevant ? state.phase : (idle ? 'waiting' : 'prepare');
+    const phase = drawing ? state.phase : relevant ? state.phase : (idle ? 'waiting' : 'prepare');
     const end = connected && relevant && phase === 'finished' && currentGame !== 'color_hunt';
     root.dataset.controllerPhase = end ? 'finished' : phase;
     root.dataset.controllerGame = currentGame;
