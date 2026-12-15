@@ -16,3 +16,7 @@
 .rf-practice { inset:132px 0 0 !important; }
 .rf-practice.rf-practice-shared { inset:0 35% 0 0 !important; }
 @media (max-width:760px), (orientation:portrait) { .rf-practice.rf-practice-shared { inset:42vh 0 0 !important; } }
+
+@media (min-width:761px) and (orientation:landscape){
+ body:has(#game-guide.tilt-briefing[data-game="ring_flight"]:not([hidden])) .rf-practice-shared{inset:88px 34% 112px 0 !important;overflow:hidden!important;background:#142b40!important;}
+}

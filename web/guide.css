@@ -503,3 +503,37 @@ body:has(#game-guide.tilt-briefing:not([hidden])) > .remote-connection-compact {
 }
 @keyframes me-guide-knob-v4{0%,100%{transform:translate(0,0)}12%,35%{transform:translate(4px,-4px)}45%{transform:translate(0,0)}65%,90%{transform:translate(-4px,4px)}}
 #game-guide.tilt-briefing[data-game="monster_escape"] [data-motion="stick"] .guide-motion-device span::after{animation-name:me-guide-knob-v4;animation-timing-function:linear;}
+
+/* Ring Flight briefing: landscape phone and matching aircraft response. */
+#game-guide.tilt-briefing[data-game="ring_flight"] .guide-card{background:linear-gradient(to right,transparent 66%,#edf5fa 66%);}
+#game-guide.tilt-briefing[data-game="ring_flight"] .tilt-brief-aside{background:#edf5fa;gap:12px;}
+#game-guide.tilt-briefing[data-game="ring_flight"] .guide-button:not(:disabled){background:#285b82;}
+#game-guide.tilt-briefing[data-game="ring_flight"] .guide-motion-art{height:clamp(75px,15vh,135px);gap:8px;background:#d8eaf5;}
+#game-guide.tilt-briefing[data-game="ring_flight"] .guide-motion-device{width:clamp(42px,4vw,70px);height:clamp(28px,2.5vw,44px);flex:none;font-size:18px;border-width:3px;animation:rf-bank 3s ease-in-out infinite;}
+#game-guide.tilt-briefing[data-game="ring_flight"] [data-motion="pitch"] .guide-motion-device{width:12px;height:48px;border-radius:4px;font-size:0;animation:rf-pitch-phone 3s ease-in-out infinite;}
+#game-guide.tilt-briefing[data-game="ring_flight"] .rf-motion-result{position:relative;width:clamp(48px,6vw,105px);height:clamp(44px,8vh,80px);flex:none;overflow:hidden;border-radius:8px;background:linear-gradient(#92c6e8 49%,#eaf7ff 50%,#a3c5a5 52%);}
+#game-guide.tilt-briefing[data-game="ring_flight"] .rf-motion-result::before{content:'';position:absolute;inset:0;background:linear-gradient(transparent 48%,#fff 49% 51%,transparent 52%);}
+#game-guide.tilt-briefing[data-game="ring_flight"] .rf-motion-result::after{content:'';position:absolute;left:50%;top:50%;width:42px;height:36px;background:#244b68;clip-path:polygon(50% 0,58% 36%,100% 65%,100% 76%,58% 61%,58% 84%,72% 94%,72% 100%,50% 94%,28% 100%,28% 94%,42% 84%,42% 61%,0 76%,0 65%,42% 36%);animation:rf-bank-plane 3s ease-in-out infinite;}
+#game-guide.tilt-briefing[data-game="ring_flight"] [data-motion="pitch"] .rf-motion-result::after{animation:rf-pitch-plane 3s ease-in-out infinite;}
+@keyframes rf-bank{0%,100%{transform:rotate(-20deg)}50%{transform:rotate(20deg)}}
+@keyframes rf-bank-plane{0%,100%{transform:translate(-75%,-50%) rotate(-20deg)}50%{transform:translate(-25%,-50%) rotate(20deg)}}
+@keyframes rf-pitch-phone{0%,100%{transform:rotate(25deg)}50%{transform:rotate(-25deg)}}
+@keyframes rf-pitch-plane{0%,100%{transform:translate(-50%,-85%) rotate(65deg)}50%{transform:translate(-50%,-15%) rotate(115deg)}}
+#game-guide.tilt-briefing[data-game="ring_flight"] .guide-rules li{padding-block:clamp(3px,.7vh,8px);gap:12px;}
+@media(prefers-reduced-motion:reduce){#game-guide.tilt-briefing[data-game="ring_flight"] .guide-motion-device,#game-guide.tilt-briefing[data-game="ring_flight"] .rf-motion-result::after{animation:none;transform:translate(-50%,-50%);}#game-guide.tilt-briefing[data-game="ring_flight"] .guide-motion-device{transform:none;}}
+
+/* Ring Flight V2: rear-facing bank view and side-facing pitch view. */
+#game-guide.tilt-briefing[data-game="ring_flight"] .guide-motion-art{position:relative;gap:12px;}
+#game-guide.tilt-briefing[data-game="ring_flight"] .guide-motion-art::after{content:'\2194';position:absolute;left:24%;bottom:5px;transform:translateX(-50%);font-size:20px;line-height:1;color:#285b82;font-weight:800;}
+#game-guide.tilt-briefing[data-game="ring_flight"] [data-motion="pitch"] .guide-motion-art::after{content:'\21c5';}
+#game-guide.tilt-briefing[data-game="ring_flight"] .rf-motion-result::after{width:56px;height:32px;clip-path:polygon(0 48%,39% 43%,44% 32%,47% 8%,53% 8%,56% 32%,61% 43%,100% 48%,100% 60%,61% 56%,57% 75%,50% 88%,43% 75%,39% 56%,0 60%);}
+#game-guide.tilt-briefing[data-game="ring_flight"] [data-motion="pitch"] .rf-motion-result::after{width:52px;height:28px;clip-path:polygon(0 12%,13% 12%,27% 43%,69% 43%,83% 36%,100% 49%,92% 61%,60% 65%,42% 96%,29% 96%,35% 65%,8% 62%);}
+@keyframes rf-pitch-plane{0%,100%{transform:translate(-50%,-80%) rotate(-22deg)}50%{transform:translate(-50%,-20%) rotate(22deg)}}
+
+/* Ring Flight: direction labels synchronized with the three-second motion. */
+#game-guide.tilt-briefing[data-game="ring_flight"] .guide-motion-art{padding-bottom:20px;box-sizing:border-box;}
+#game-guide.tilt-briefing[data-game="ring_flight"] .guide-motion-art::before{content:'좌회전 ←';position:absolute;left:72%;bottom:5px;transform:translateX(-50%);font-size:clamp(11px,1vw,15px);line-height:1.2;font-weight:800;color:#244b68;white-space:nowrap;animation:rf-bank-label 3s step-end infinite;}
+#game-guide.tilt-briefing[data-game="ring_flight"] [data-motion="pitch"] .guide-motion-art::before{content:'상승 ↑';animation-name:rf-pitch-label;}
+@keyframes rf-bank-label{0%,75%,100%{content:'좌회전 ←'}25%{content:'우회전 →'}}
+@keyframes rf-pitch-label{0%,75%,100%{content:'상승 ↑'}25%{content:'하강 ↓'}}
+@media(prefers-reduced-motion:reduce){#game-guide.tilt-briefing[data-game="ring_flight"] .guide-motion-art::before{animation:none;content:'좌 / 우';}#game-guide.tilt-briefing[data-game="ring_flight"] [data-motion="pitch"] .guide-motion-art::before{content:'상승 / 하강';}}
