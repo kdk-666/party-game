@@ -148,6 +148,10 @@ function setupGameGuide(ws, getName) {
         const result = document.createElement('span'); result.className = 'tilt-motion-result';
         art.append(result);
       }
+      if (gameId === 'bomb_friend') {
+        const result = document.createElement('span'); result.className = 'bomb-motion-result';
+        art.append(result);
+      }
       const caption = document.createElement('strong'); caption.textContent = label;
       step.append(art, caption); grid.append(step);
     });
@@ -238,7 +242,7 @@ function setupGameGuide(ws, getName) {
       round.textContent = `ROUND ${data.round} / ${data.total_rounds}`;
       title.textContent = data.game_name || '게임 설명';
       renderRules(guide, data.instructions); renderExtra(guide, data.game_data); renderMotion();
-      arrangeTiltBriefing(gameId === 'tilt_ball' && data.practice === true && overlay.dataset.practicePlayer === 'false');
+      arrangeTiltBriefing(['tilt_ball', 'bomb_friend'].includes(gameId) && data.practice === true && overlay.dataset.practicePlayer === 'false');
       overlay.hidden = false; setTimer(data.remaining); renderPlayers(data);
       prepActive = true; playPrepMusic();
     } else if (msg.type === 'preparation_update' && token && data.token === token) {

@@ -14,7 +14,7 @@ function setupBombFriend(ws,role,getName){
   function ensure(){
     if(loading)return loading;const version=epoch;
     root=document.createElement('section');root.className='bf-screen';root.classList.toggle('bf-practice',practice);root.classList.toggle('bf-shared',host||remote);
-    root.innerHTML='<div class="bf-wrap"><div class="bf-head"><h1>💣 폭탄 친구</h1><div><button data-music>BGM 켜기</button><button data-sound>효과음 켜기</button></div></div><div class="bf-status"><span data-status>준비 중</span><span class="bf-map" data-map></span><span aria-hidden="true"></span></div><div class="bf-stage"><canvas width="800" height="600" aria-label="폭탄 경기장"></canvas></div><div class="bf-aim" data-aim hidden>점선: 예상 경로 · 원: 예상 착지</div><div class="bf-control" hidden><button class="bf-throw" data-throw>던지기</button><span data-hint>방향키 또는 WASD로 이동 · 스페이스로 던지기</span></div><p class="bf-result" data-result></p></div>';
+    root.innerHTML='<div class="bf-wrap"><div class="bf-head"><h1>💣 폭탄 친구</h1><div><button data-music>BGM 켜기</button><button data-sound>효과음 켜기</button></div></div><div class="bf-status"><span data-status>준비 중</span><span class="bf-map" data-map></span><span aria-hidden="true"></span></div><div class="bf-stage"><canvas width="800" height="600" aria-label="폭탄 경기장"></canvas></div><div class="bf-control" hidden><button class="bf-throw" data-throw>던지기</button><span data-hint>방향키 또는 WASD로 이동 · 스페이스로 던지기</span></div><p class="bf-result" data-result></p></div>';
     if(practice){root.querySelector('h1').textContent+=' · 연습';root.querySelector('[data-music]').hidden=true;}
     document.body.appendChild(root);const localRoot=root;
     const throwButton=root.querySelector('[data-throw]');
@@ -37,9 +37,9 @@ function setupBombFriend(ws,role,getName){
     if(msg.type==='bomb_state'||(msg.type==='practice_bomb_state'&&practice)){
       latest=data;playing=data.phase==='playing'||data.phase==='exploding';if(!root)ensure();else if(controller)controller.receive(data);
       if(!host&&!remote&&!timer)timer=setInterval(move,100);
-      if(root){root.querySelector('[data-aim]').hidden=!(data.phase==='playing'&&data.bomb?.mode==='held'&&data.remaining>0);const me=data.players?.[getName()];root.querySelector('.bf-control').hidden=host||remote||data.phase!=='playing'||!me?.alive;root.querySelector('[data-throw]').disabled=data.phase!=='playing'||!me?.alive||data.bomb?.mode!=='held'||data.bomb?.holder!==getName()||data.remaining<=0;root.classList.toggle('bf-carrying',data.phase==='playing'&&me?.alive&&data.bomb?.mode==='held'&&data.bomb?.holder===getName())}
+      if(root){const me=data.players?.[getName()];root.querySelector('.bf-control').hidden=host||remote||data.phase!=='playing'||!me?.alive;root.querySelector('[data-throw]').disabled=data.phase!=='playing'||!me?.alive||data.bomb?.mode!=='held'||data.bomb?.holder!==getName()||data.remaining<=0;root.classList.toggle('bf-carrying',data.phase==='playing'&&me?.alive&&data.bomb?.mode==='held'&&data.bomb?.holder===getName())}
     }else if(msg.type==='bomb_over'){
-      playing=false;if(root){root.querySelector('[data-result]').textContent=data.winners?.length?`🏆 ${data.winners.join(' · ')} 우승!`:'생존자가 없어요';root.querySelector('[data-throw]').disabled=true;root.querySelector('.bf-control').hidden=true;root.querySelector('[data-aim]').hidden=true}
+      playing=false;if(root){root.querySelector('[data-result]').textContent=data.winners?.length?`🏆 ${data.winners.join(' · ')} 우승!`:'생존자가 없어요';root.querySelector('[data-throw]').disabled=true;root.querySelector('.bf-control').hidden=true}
     }
   });
 }
