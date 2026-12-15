@@ -29,6 +29,14 @@ function setupTiltBall(ws, role, getName, preparationGuide) {
   const COLORS = ["#ef4444", "#3b82f6", "#10b981", "#f59e0b"];
   const VIEW_CELLS = tbViewCells(!!window.REMOTE_CONTROLLER_MODE); // 화면 가로에 보이는 칸 수
   const isHost = role === "host";
+  // 배경 음악 (공통 PartyAudio, Howler 기반). 내 화면(노트북 플레이어 화면)에서만 낸다. Frets (Pro Sensory, CC0)
+  const audio = !isHost && typeof PartyAudio === "function" ? PartyAudio("/game-assets/tilt_ball/audio/", {
+    bgm: {file: "bgm.mp3", group: "music", volume: .3, loop: true},
+    roll: {file: "roll.mp3", group: "effects", volume: .0, loop: true},      // 구슬 구르는 소리. 속도에 따라 크기와 높낮이를 바꾼다
+    chime: {file: "chime.mp3", group: "effects", volume: .7},                 // 체크포인트
+    firework: {file: "firework.mp3", group: "effects", volume: .8},           // 목적지 도착: 폭죽
+  }) : null;
+  if (audio) for (const ev of ["touchend", "pointerup", "click"]) document.addEventListener(ev, () => audio.enable(), {capture: true});
 
   root.innerHTML =
     '<canvas></canvas>' +
@@ -47,7 +55,11 @@ function setupTiltBall(ws, role, getName, preparationGuide) {
   const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
 
   let maze = null, names = [], colors = {}, snap = null, recvAt = 0, shown = {};
+<<<<<<< Updated upstream
   let practice = false;
+=======
+  let rollK = 0;                                                        // 구르는 소리 크기(0~1)
+>>>>>>> Stashed changes
   let phase = "idle", timeLimit = 90, lastSaves = 0, toastTimer = null, running = false;
   let lastTs = null, lagSamples = [];                       // 지연(ms) 측정용
   const debug = localStorage.getItem("tbDebug") === "1";   // 지연 표시는 개발자용: 콘솔에서 localStorage.tbDebug="1"
@@ -65,7 +77,7 @@ function setupTiltBall(ws, role, getName, preparationGuide) {
     window.removeEventListener("deviceorientation", onOrientation); releaseWake();
     sensorButton.hidden = true; sensorButton.disabled = false;
   }
-  function hide() { root.hidden = true; running = false; phase = "idle"; clearInterval(tiltTimer); tiltTimer = null;
+  function hide() { if (audio) audio.stopAll(); root.hidden = true; running = false; phase = "idle"; clearInterval(tiltTimer); tiltTimer = null;
                     stopSensor(); recal.hidden = true; resetRecal(); }
   // 노트북은 해상도 상한을 둬서 가볍게 한다
   function resize() { const r = Math.min(window.devicePixelRatio || 1, isHost ? 1.25 : 2); cv.width = Math.round(cv.clientWidth * r); cv.height = Math.round(cv.clientHeight * r); }
@@ -265,6 +277,7 @@ function setupTiltBall(ws, role, getName, preparationGuide) {
     }
   }
   function showOver(d) {
+    if (audio) { audio.fadeOut("bgm", 1200); audio.stop("roll"); }
     phase = "over"; clearInterval(tiltTimer); stopSensor(); setBanner(""); hud.hidden = true; countEl.hidden = true; recal.hidden = true;
     const why = {all_finished: "모두 결승선에 도착했어요!", last_one: "한 명을 제외하고 모두 도착했어요.", time: "시간이 다 됐어요."}[d.reason] || "경주가 끝났어요!";
     const me = isHost ? null : getName();
@@ -310,7 +323,7 @@ function setupTiltBall(ws, role, getName, preparationGuide) {
     }
     else if (msg.type === "tb_intro") { showIntro(d); resize(); }
     else if (msg.type === "tb_ready_update") renderReady(d.ready || [], d.total || names.length);
-    else if (msg.type === "tb_count") { phase = "count"; card.hidden = true; countEl.hidden = false; countEl.textContent = d.n; countEl.style.animation = "none"; void countEl.offsetWidth; countEl.style.animation = ""; show(); }
+    else if (msg.type === "tb_count") { if (audio) audio.play("bgm"); phase = "count"; card.hidden = true; countEl.hidden = false; countEl.textContent = d.n; countEl.style.animation = "none"; void countEl.offsetWidth; countEl.style.animation = ""; show(); }
     else if (msg.type === "tb_state") onState(d);
     else if (msg.type === "tb_over") showOver(d);
     else if (["round_start", "round_result", "return_lobby", "match_cancelled", "match_error", "game_cancelled"].includes(msg.type)) {
@@ -454,6 +467,15 @@ function setupTiltBall(ws, role, getName, preparationGuide) {
       const p = snap[n], q = prev && prev[n];
       if (p.state === "fallen" && (!q || q.state !== "fallen")) fallAt[n] = performance.now();
       if (p.state === "finished" && (!q || q.state !== "finished")) burst("confetti", p.x, p.y, colors[n], n);
+      if (audio && n === getName() && q) {                                    // 내 구슬의 소리만 낸다
+        if (p.state === "finished" && q.state !== "finished") { audio.play("firework"); audio.play("roll", 0); rollK = 0; }
+        else if ((p.reached || []).length > (q.reached || []).length) audio.play("chime");
+        // 구르는 소리: 구슬 속도에 맞춘다. 느리게 굴러가면 아주 작고, 빨라질수록 커지고 음도 높아진다. (최대 속도 7칸/초)
+        const speed = p.state === "rolling" ? Math.hypot(p.vx || 0, p.vy || 0) : 0;
+        const target = speed < 0.3 ? 0 : Math.pow(Math.min(1, speed / 6), 1.6);   // 느린 속도에서는 훨씬 조용하게 (곡선으로 눌러 준다)
+        rollK += (target - rollK) * (target > rollK ? 0.5 : 0.25);                  // 빨리 커지고 천천히 작아진다
+        if (p.state !== "finished") { audio.play("roll", rollK < 0.02 ? 0 : 0.03 + 0.85 * rollK); audio.rate("roll", 0.85 + 0.45 * rollK); }
+      }
     }
   }
   function drawParticles(X, Y, s, owner, dt) {
@@ -525,7 +547,7 @@ function setupTiltBall(ws, role, getName, preparationGuide) {
     ctx.globalAlpha = 1;
   }
   function drawLabel(n, x, y, s, mine) {                                  // 이름표는 벽 위에 그려서 항상 읽히게 한다
-    if (!(isHost || !mine) || snap[n].state === "fallen") return;
+    if (!(isHost || mine) || snap[n].state === "fallen") return;     // 플레이어 화면에서는 내 이름만, 노트북(호스트)에서는 모두 보여 준다
     const fs = Math.max(15, s * 0.34), r = 0.3 * s;
     ctx.font = "bold " + fs + "px sans-serif"; ctx.textAlign = "center";
     const w = ctx.measureText(n).width + fs * 0.9, h = fs * 1.35, by = y - r * 1.6 - fs * 1.05;
