@@ -158,8 +158,13 @@ async def to_everyone(msg):
         await send_all(hosts + list(players), msg)
 
 
+test_mode_override = None   # 호스트 화면의 버튼으로 바꾼 값. None이면 환경변수(PARTY_TEST_MODE)를 따른다
+
+
 def test_mode_enabled():
-    # 기본적으로 꺼져 있으며, 서버 시작 환경에서 명시적으로 켜야 한다.
+    # 기본값은 환경변수(PARTY_TEST_MODE)이고, 호스트 화면의 '테스트 모드' 버튼으로 서버가 켜져 있는 동안 바꿀 수 있다.
+    if test_mode_override is not None:
+        return test_mode_override
     return os.environ.get('PARTY_TEST_MODE') == '1'
 
 
@@ -444,6 +449,12 @@ async def ws_host(ws: WebSocket):
             msg = json.loads(await ws.receive_text())
             if msg["type"] == "controller_status_query" and os.environ.get('PARTY_REMOTE_EXPERIMENT') == '1':
                 await ws.send_json({'type': 'controller_status', 'data': controller_status_snapshot()})
+            elif msg["type"] == "set_test_mode":
+                global test_mode_override
+                enabled = (msg.get("data") or {}).get("enabled")
+                if type(enabled) is bool and not ((game is not None and game.running) or (match_task is not None and not match_task.done())):
+                    test_mode_override = enabled
+                    await send_lobby()
             elif msg["type"] == "start" and players and not (
                     (game is not None and game.running)
                     or (match_task is not None and not match_task.done())

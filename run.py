@@ -5,6 +5,7 @@ import sys
 
 import uvicorn
 
+os.environ.setdefault('PARTY_REMOTE_EXPERIMENT', '1')   # 원격 컨트롤러 모드는 기본으로 켠다 (끄려면 PARTY_REMOTE_EXPERIMENT=0)
 PORT = 8000
 CERT = os.path.join("certs", "cert.pem")
 KEY = os.path.join("certs", "key.pem")
