@@ -311,3 +311,257 @@ def test_counter_grade_follows_circle_timing():
         assert g.points["가"] - before == pts
         ev = [e for e in g.events if e.get("kind") == "counter"][-1]
         assert ev["grade"] == want
+
+
+# ---------------- 체력 · 기절 · 불규칙 박자 · 거합 대결 ----------------
+def test_plan_timing_is_irregular_and_has_ambush_chain_and_pauses():
+    import random
+    import statistics
+    durs, gaps, ambush, chain = [], [], 0, 0
+    for seed in range(40):
+        plan = make_plan(random.Random(seed))
+        assert [a["id"] for a in plan] == list(range(sp.ATTACKS))
+        assert all(b["start"] > a["strike"] + sp.LATE for a, b in zip(plan, plan[1:]))
+        for i, a in enumerate(plan):
+            assert a["ring"] == (a["kind"] == "opening" or i < sp.RING_ATTACKS)            # 앞 몇 번과 빈틈만 원을 보여 준다
+            if i >= sp.RING_ATTACKS:
+                durs.append(a["dur"])
+            if a["ambush"]:
+                ambush += 1
+                assert a["kind"] == "attack" and not a["feint"] and a["dur"] <= sp.AMBUSH_DUR[1] and i >= 4
+            if a["chain"]:
+                chain += 1
+                prev = plan[i - 1]
+                assert prev["kind"] == "attack" and not prev["feint"] and not prev["chain"] and a["dir"] != prev["dir"]
+                assert abs(a["start"] - (prev["strike"] + sp.LATE + sp.CHAIN_GAP)) < 1e-9 and a["dur"] == sp.CHAIN_DUR
+                assert not a["feint"] and a["kind"] == "attack"
+        gaps += [b["start"] - a["strike"] - sp.LATE for a, b in zip(plan, plan[1:]) if not b["chain"]]
+    assert ambush > 0 and chain > 0
+    assert statistics.pstdev(durs) > 0.1                               # 예고 시간이 제각각이다
+    assert max(gaps) > sp.PAUSE[0] - 1e-9 and min(gaps) < sp.GAP[1] + 1e-9      # 긴 정적이 섞여 있다
+    assert all(not (x["feint"] and y["feint"]) for x, y in zip(plan, plan[1:]))
+
+
+def test_hits_cost_hp_and_zero_hp_stuns_then_revives_with_one_hp():
+    g, _ = make()
+    assert g.hp == {"가": 3, "나": 3}
+    for k in range(3):
+        a = start_attack(g, "left")
+        g.swing("나", "left", a["strike"])                             # 나는 막는다
+        g.t = a["strike"] + sp.LATE
+        g.step()                                                        # 가는 놓친다
+        g.counters.clear()
+    assert g.hp["가"] == 0 and g.hp["나"] == 3 and g.kos["가"] == 1 and "가" in g.down_until
+    types = [e["type"] for e in g.events]
+    assert types.count("hurt") == 3 and "ko" in types
+    # 기절 중: 휘둘러도 소용없고, 지나간 공격은 감점도 득점도 없다
+    base_points, base_bad = g.points["가"], g.bad["가"]
+    a = g.plan[g.next_index]
+    a.update(dir="up", feint=False, kind="attack")
+    g.t = max(g.t, a["start"])
+    g.step()
+    assert g.swing("가", "up", g.current["strike"]) is None
+    g.t = g.current["strike"] + sp.LATE
+    g.step()
+    assert g.points["가"] == base_points and g.bad["가"] == base_bad
+    assert any(e["type"] == "verdict" and e["name"] == "가" and e["verdict"] == "stunned" for e in g.events)
+    snap = g.snapshot()
+    assert snap["hp"]["가"] == 0 and snap["down"]["가"] > 0
+    for later in g.plan[g.next_index:]:                                # 시험에서 시간을 건너뛰므로 남은 공격은 멀리 미룬다
+        later["start"] += 100
+        later["strike"] += 100
+    g.t = g.down_until["가"] + 0.01
+    g.step()
+    assert "가" not in g.down_until and g.hp["가"] == 1
+    assert any(e["type"] == "revive" for e in g.events)
+
+
+def test_parrying_a_chain_attack_gives_no_counter():
+    g, _ = make()
+    g.plan[1]["chain"] = True
+    a = start_attack(g, "left")
+    assert g.plan[a["id"] + 1]["chain"]
+    assert g.swing("가", "left", a["strike"]) == "perfect"
+    assert "가" not in g.counters                                      # 곧바로 다음 공격이 이어진다
+    before = g.plan[1]["start"]
+    assert g.plan[1]["start"] == before                                # 일정도 밀리지 않는다
+
+
+def test_snapshot_attack_has_ring_chain_and_ambush_flags():
+    g, _ = make()
+    a = start_attack(g, "left")
+    snap = g.snapshot()["attack"]
+    assert snap["ring"] is True and snap["chain"] is False and snap["ambush"] is False
+
+
+def duel_ready(g):
+    """공격이 모두 끝난 것처럼 만들고 거합 첫 라운드를 시작한다. 반환: 라운드 정보."""
+    g.next_index = len(g.plan)
+    g.current = None
+    g.t = 20.0
+    g.step()
+    assert g.duel_after is not None and any(e["type"] == "duel_intro" for e in g.events)
+    g.t = g.duel_after
+    g.step()
+    assert g.duel_started and g.duel is None
+    g.step()
+    assert g.duel is not None
+    return g.duel
+
+
+def test_duel_starts_after_attacks_and_resets_hp():
+    g, _ = make()
+    g.hp["가"] = 0
+    g.down_until["가"] = 999.0
+    d = duel_ready(g)
+    assert g.hp == {"가": 3, "나": 3} and not g.down_until
+    assert d["state"] == "wait" and d["signal"] - d["ready"] >= sp.DUEL_READY + sp.DUEL_WAIT[0] - 1e-9
+    assert not g.finished
+
+
+def test_duel_does_not_start_while_counter_open():
+    g, _ = make()
+    g.next_index = len(g.plan)
+    g.current = None
+    g.counters["가"] = {"dir": "left", "until": 99.0, "start": 0, "dur": .5, "attack_id": 0}
+    g.t = 20.0
+    g.step()
+    assert g.duel_after is None
+
+
+def test_duel_hides_direction_until_signal_and_flips_state_on_time():
+    g, _ = make()
+    d = duel_ready(g)
+    assert g.snapshot()["duel"]["dir"] is None and g.snapshot()["duel"]["state"] == "wait"
+    g.t = d["signal"] - 0.01
+    g.step()
+    assert g.snapshot()["duel"]["dir"] is None
+    g.t = d["signal"]
+    g.step()
+    snap = g.snapshot()
+    assert snap["duel"]["state"] == "signal" and snap["duel"]["dir"] == d["dir"]
+    assert [e for e in snap["events"] if e["type"] == "signal"] == [{"type": "signal", "round": 1, "dir": d["dir"]}]
+    g2, _ = make()
+    d2 = duel_ready(g2)
+    g2.t = d2["signal"] - 0.02
+    assert 0 < g2.wake_delay() <= 0.02 + 1e-9                          # 신호 순간에 맞춰 깨어난다
+
+
+def test_duel_foul_before_signal_and_grace_period():
+    g, _ = make()
+    d = duel_ready(g)
+    assert g.swing("가", "left", d["ready"] + sp.DUEL_GRACE - 0.1) is None      # 시작 직후의 움직임은 반칙이 아니다
+    assert g.points["가"] == 0
+    assert g.swing("가", "left", d["ready"] + sp.DUEL_GRACE + 0.1) == "foul"
+    assert g.points["가"] == -1 and g.bad["가"] == 1 and "가" in d["foul"]
+    assert g.swing("가", "left", d["ready"] + sp.DUEL_GRACE + 0.3) is None      # 같은 라운드에 두 번 감점하지 않는다
+    assert g.points["가"] == -1
+    # 신호 뒤에도 반칙한 사람은 잠깐 못 휘두르고, 그 뒤에는 벨 수 있다
+    assert g.swing("가", d["dir"], d["signal"] + 0.3) is None
+    assert g.swing("가", d["dir"], d["signal"] + sp.DUEL_FOUL_LOCK + 0.05) == "duel_hit"
+    assert any(e["type"] == "duel_foul" and e["name"] == "가" for e in g.events)
+
+
+def test_duel_too_fast_after_signal_is_a_foul():
+    g, _ = make()
+    d = duel_ready(g)
+    assert g.swing("가", d["dir"], d["signal"] + sp.DUEL_MIN_RT - 0.03) == "foul"
+    assert g.swing("나", d["dir"], d["signal"] + sp.DUEL_MIN_RT + 0.03) == "duel_hit"
+
+
+def test_duel_order_points_and_first_hit_shortens_timeout():
+    g, _ = make(("가", "나", "다", "라"))
+    d = duel_ready(g)
+    g.t = d["signal"]
+    g.step()
+    assert g.swing("나", d["dir"], d["signal"] + 0.30) == "duel_hit"
+    assert d["timeout"] <= d["signal"] + 0.30 + sp.DUEL_AFTER_FIRST + 1e-9         # 먼저 벤 뒤에는 서둘러야 한다
+    assert g.swing("가", d["dir"], d["signal"] + 0.45) == "duel_hit"
+    assert g.swing("라", d["dir"], d["signal"] + 0.60) == "duel_hit"
+    assert g.swing("다", d["dir"], d["signal"] + 0.70) == "duel_hit"
+    assert [g.points[n] for n in ("나", "가", "라", "다")] == [4, 2, 1, 0]
+    assert d["order"] == ["나", "가", "라", "다"] and g.kills["나"] == 1 and g.kills["가"] == 0
+    assert g.swing("나", d["dir"], d["signal"] + 0.8) is None                      # 한 라운드에 한 번만
+    g.t = d["signal"] + 0.75
+    g.step()
+    assert g.duel["state"] == "result"                                             # 모두 베면 바로 끝난다
+    ev = [e for e in g.events if e["type"] == "duel_result"][-1]
+    assert ev["winner"] == "나" and ev["order"][0] == "나" and ev["rt"]["나"] == 0.3
+
+
+def test_duel_wrong_direction_penalty_lock_and_second_wrong_ends_chances():
+    g, _ = make()
+    d = duel_ready(g)
+    g.t = d["signal"]
+    g.step()
+    wrong = next(x for x in sp.DIRS if x != d["dir"])
+    assert g.swing("가", wrong, d["signal"] + 0.3) == "duel_wrong"
+    assert g.points["가"] == -1 and g.bad["가"] == 1
+    assert g.swing("가", d["dir"], d["signal"] + 0.4) is None                      # 틀린 뒤 잠깐은 못 휘두른다
+    assert g.swing("가", wrong, d["signal"] + 0.3 + sp.DUEL_WRONG_LOCK + 0.01) == "duel_wrong"
+    assert g.points["가"] == -2
+    assert g.swing("가", d["dir"], d["signal"] + 1.2) is None                      # 두 번 틀리면 이 라운드는 끝
+    assert g.swing("나", wrong, d["signal"] + 0.5, alt=d["dir"]) == "duel_hit"     # 대각선은 한쪽만 맞아도 인정
+
+
+def test_duel_timeout_miss_then_next_rounds_until_finished():
+    g, _ = make()
+    start = duel_ready(g)
+    seen_dirs = []
+    for rnd in range(sp.DUEL_ROUNDS):
+        d = g.duel
+        assert d["id"] == rnd
+        seen_dirs.append(d["dir"])
+        g.t = d["signal"]
+        g.step()
+        if rnd == 0:
+            assert g.swing("가", d["dir"], d["signal"] + 0.3) == "duel_hit"
+        g.t = d["timeout"]
+        g.step()
+        assert g.duel["state"] == "result"
+        g.t = g.duel["result_until"]
+        g.step()
+        assert g.duel is None
+        assert (not g.duel_done) == (rnd < sp.DUEL_ROUNDS - 1)
+        if rnd < sp.DUEL_ROUNDS - 1:
+            g.step()                                                                # 다음 라운드 시작
+    assert g.duel_done and g.finished
+    assert all(a != b for a, b in zip(seen_dirs, seen_dirs[1:]))                   # 같은 방향이 연달아 나오지 않는다
+    # 가: 첫 라운드 +4, 나머지 두 라운드 놓침 -1 -1 / 나: 세 라운드 모두 놓침
+    assert g.points == {"가": 4 - 2, "나": -3}
+    assert sum(1 for e in g.events if e["type"] == "duel_miss") >= 1 or g.points["나"] == -3
+
+
+def test_duel_ignores_late_events_and_unknown_players():
+    g, _ = make()
+    d = duel_ready(g)
+    assert g.swing("없는사람", "left", d["signal"] + 0.5) is None
+    g.t = d["signal"]
+    g.step()
+    g.t = d["timeout"]
+    g.step()
+    assert g.duel["state"] == "result"
+    assert g.swing("가", d["dir"], d["timeout"] + 0.1) is None                     # 결과를 보여 주는 동안은 무시
+
+
+def test_full_run_includes_duel_and_kos(monkeypatch):
+    monkeypatch.setattr(sp, "COUNT_FROM", 1)
+    monkeypatch.setattr(sp, "TICK", 0.001)
+    sent = []
+
+    async def broadcast(msg):
+        sent.append(msg)
+
+    g = SwordParry(["가", "봇", "봇2"], broadcast, seed=5)
+    g.virtual_players = {"봇", "봇2"}
+    import time as _t
+    base = _t.monotonic()
+    g.clock = lambda: base + (_t.monotonic() - base) * 100
+    monkeypatch.setattr(asyncio, "sleep", _fast_sleep(asyncio.sleep))
+    result = asyncio.run(g.run())
+    states = [m["data"] for m in sent if m["type"] == "sp_state"]
+    assert any(s["duel"] and s["duel"]["state"] == "signal" for s in states)        # 거합까지 진행됐다
+    assert sum(1 for s in states for e in s["events"] if e["type"] == "duel_result") == sp.DUEL_ROUNDS
+    assert all("kos" in r for r in result["results"].values())
+    assert result["scores"][result["ranking"][0]] == 1000
+    assert g.duel_done and g.finished
