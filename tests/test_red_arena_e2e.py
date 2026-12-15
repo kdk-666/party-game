@@ -42,18 +42,19 @@ def test_two_players_receive_shared_positions_and_time(monkeypatch):
             ws.send_json({'type': 'ready', 'data': {'token': t1}})
         state = until(p1, 'state')
         assert state['state'] == 'green'
-        assert state['dist'] == {'민지': 10, '서연': 10}
+        assert state['dist'] == {'민지': 60, '서연': 60}
         assert state['connected'] == ['민지', '서연']
-        assert state['start_distance'] == 10
+        assert state['start_distance'] == 60
         assert initial_remaining_is_valid(state['remaining'], .6)
+        p1.send_json({'type':'rl_pose','data':{'cap':4,'running':True,'motion':.1,'threshold':.24}})
         p1.send_json({'type': 'motion', 'data': {'value': 3}})
         snapshot = until(p1, 'dist')
         assert set(snapshot['dist']) == {'민지', '서연'} and snapshot['remaining'] <= state['remaining']
         for _ in range(4):
-            if snapshot['dist']['민지'] < 10:
+            if snapshot['dist']['민지'] < 60:
                 break
             snapshot = until(p1, 'dist')
-        assert snapshot['dist']['민지'] < 10
+        assert snapshot['dist']['민지'] < 60
         assert until(p2, 'state')['dist'] == state['dist']
         final = until(p1, 'game_over')
         assert set(final['scores']) == {'민지', '서연'}

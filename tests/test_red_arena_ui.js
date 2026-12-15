@@ -1,4 +1,9 @@
 const assert = require('assert'), fs = require('fs'), path = require('path'), vm = require('vm');
+// Browser-only imports are not executed by this DOM/Canvas unit harness.
+// Node 18 VM dynamic import can crash without experimental VM modules.
+function browserScript(source) {
+  return source.replace(/\bimport\(('[^']+'|"[^"]+")\)/g, 'loadBrowserModule($1)');
+}
 const source = fs.readFileSync(path.join(__dirname, '..', 'games/red_light/client/arena.js'), 'utf8');
 function element() {
   const classes = new Set();
@@ -10,19 +15,33 @@ function harness(role = 'player', height = 380, remote = false) {
   const listeners = {}, drawn = [], nodes = {}, callbacks = new Map(); let now = 1000, next = 0, root;
   const ctx = new Proxy({}, {get(target, key) { if (key === 'fillText') return (...args) => drawn.push(args); return target[key] || (() => {}); }, set(target, key, value) { target[key] = value; return true; }});
   const canvas = element(); canvas.getContext = () => ctx; canvas.getBoundingClientRect = () => ({width: 390, height});
-  const keys = ['signal', 'signal-title', 'signal-hint', 'time', 'my-card', 'my-distance', 'my-status', 'player-count', 'players', 'overlay-message'];
+  const keys = ['signal', 'signal-title', 'signal-hint', 'time', 'my-card', 'my-distance', 'my-status', 'player-count', 'players', 'overlay-message', 'clock-label', 'transition'];
   keys.forEach(key => { nodes[key] = element(); });
-  const document = {createElement() { const e = element(); if (!root) { root = e; root.querySelector = s => s === 'canvas' ? canvas : nodes[s.match(/data-k="([^"]+)"/)[1]]; } return e; }, body: {appendChild() {}}};
+  const document = {createElement() { const e = element(); if (!root) { root = e; root.querySelector = s => s === 'canvas' ? canvas : s === '.rl-board' ? element() : nodes[s.match(/data-k="([^"]+)"/)[1]]; } return e; }, body: {appendChild() {}}};
   const ws = {addEventListener(type, fn) { (listeners[type] ||= []).push(fn); }};
   const context = {document, window: {devicePixelRatio: 1, REMOTE_CONTROLLER_MODE:remote, remoteControllerConnected:true, remoteMotionReady:true}, performance: {now: () => now},
     requestAnimationFrame(fn) { const id = ++next; callbacks.set(id, fn); return id; }, cancelAnimationFrame(id) { callbacks.delete(id); },
-    Math, Number, String, Object, Array, JSON, Set};
-  vm.createContext(context); vm.runInContext(source, context);
+    Math, Number, String, Object, Array, JSON, Set,
+    loadBrowserModule: () => new Promise(() => {})};
+  vm.createContext(context); vm.runInContext(browserScript(source), context);
   context.setupRedLightArena(ws, role, () => role === 'player' ? '민지' : null);
   const event = (type, data = {}) => (listeners.message || []).forEach(fn => fn({data: JSON.stringify({type, data})}));
   const tick = () => { const pending = [...callbacks]; callbacks.clear(); pending.forEach(([, fn]) => fn(now)); };
   return {nodes, window:context.window, get root() { return root; }, event, tick, drawn, setTime(t) { now = t; }, close() { (listeners.close || []).forEach(fn => fn()); }, callbacks};
 }
+const practiceUI = harness();
+practiceUI.event('round_start',{game_id:'red_light',practice:true,players:['민지']});
+practiceUI.event('practice_rl_state',{state:'green',remaining:40,dist:{'민지':20}});
+assert.strictEqual(practiceUI.nodes.time.textContent,'00:40');
+practiceUI.event('practice_end');
+assert(!practiceUI.root.hidden && !practiceUI.nodes.transition.hidden);
+assert.strictEqual(practiceUI.nodes.time.textContent,'--:--');
+practiceUI.event('countdown',{seconds:3});
+assert(practiceUI.nodes.transition.textContent.endsWith('3'));
+practiceUI.setTime(2100); practiceUI.tick();
+assert(practiceUI.nodes.transition.textContent.endsWith('2'));
+practiceUI.event('state',{state:'green',remaining:60,dist:{'민지':60}});
+assert(practiceUI.nodes.transition.hidden && practiceUI.nodes.time.textContent==='01:00');
 const h = harness();
 h.event('round_start', {game_id: 'red_light', players: ['민지', '서연']});
 assert(h.root.hidden && h.root.className.includes('is-player'));
@@ -56,7 +75,7 @@ const host = harness('host'); host.event('round_start', {players:['민지']}); h
 assert(host.root.className.includes('is-host') && host.nodes['my-card'].hidden && host.nodes['signal-title'].textContent.includes('빨간불'));
 assert(host.nodes['time'].classList.contains('low'));
 const tall = harness('player', 780); tall.event('round_start', {players:['민지', '서연']}); tall.event('countdown');
-tall.event('state', {state:'green', dist:{'민지':10, '서연':2}, connected:['민지','서연'], remaining:20}); tall.tick();
+tall.event('state', {state:'green', dist:{'민지':60, '서연':12}, connected:['민지','서연'], remaining:20}); tall.tick();
 const tallMine = tall.drawn.find(call => call[0] === '민지 · 나'), tallOther = tall.drawn.find(call => call[0] === '서연');
 assert(tallMine && tallOther && tallMine[2] > 1000 && tallMine[2] > tallOther[2], '긴 휴대폰에서도 위치가 경기장 전체에 비례한다');
 const odd = harness('host'); odd.event('round_start', {players:['__proto__', '<img src=x>']}); odd.event('countdown');
@@ -80,7 +99,7 @@ async function remoteReady() {
   // Match the real game router socket: it exposes addEventListener, not removeEventListener.
   const ws={readyState:1, addEventListener(type,fn){listeners[type].add(fn);},
     send(raw){const msg=JSON.parse(raw);if(msg.type==='remote_motion_query')queueMicrotask(()=>{for(const fn of listeners.message)fn({data:JSON.stringify({type:'remote_motion_status',data:{id:msg.data.id,ready:sensor}})});});}};
-  const ctx={window:{REMOTE_CONTROLLER_MODE:true,remoteControllerConnected:false,remoteMotionReady:false},
+  const ctx={document:{createElement:element,body:{append(){}}},window:{REMOTE_CONTROLLER_MODE:true,remoteControllerConnected:false,remoteMotionReady:false},
     WebSocket:{OPEN:1},setTimeout,clearTimeout,JSON,setupRedLightResult(){},setupRedLightArena(){}};
   vm.createContext(ctx);vm.runInContext(playerSource,ctx);
   ctx.setupRedLightPlayerUI(ws,'player',()=> '민지',{register(id,hook){ready=hook}});
@@ -88,7 +107,7 @@ async function remoteReady() {
   ctx.window.remoteControllerConnected=true;
   assert.strictEqual((await ready()).ok,false, '센서가 꺼져 있으면 차단');
   sensor=true;
-  assert.strictEqual((await ready()).ok,true, '센서를 켠 후 재시도 성공');
+  assert.strictEqual((await ready()).ok,false, '웹캠이 준비되지 않으면 센서만으로 시작할 수 없다');
   sensor=false;
   assert.strictEqual((await ready()).ok,false, '센서가 다시 꺼지면 차단');
 }

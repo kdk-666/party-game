@@ -21,6 +21,11 @@ def test_screen_snapshot_uses_server_time_and_tracks_player_states():
         assert state['connected'] == ['민지', '서연', '준호']
         game.red_since = loop.time() - 2
         await game.on_motion('민지', red_light.THRESHOLD + 1)
+        assert not game.out
+        await asyncio.sleep(.16)
+        await game.on_motion('민지', red_light.THRESHOLD + 1)
+        await asyncio.sleep(.16)
+        await game.on_motion('민지', red_light.THRESHOLD + 1)
         await game.remove_player('준호')
         snapshot = game.screen_state()
         assert snapshot['eliminated'] == ['민지']
@@ -41,8 +46,8 @@ def test_periodic_updates_reflect_green_motion_and_stop_on_red(monkeypatch):
         game = red_light.RedLight(['민지'], broadcast)
         game.running = True
         game.end_time = asyncio.get_running_loop().time() + 2
-        game.motion['민지'] = 2
-        game.motion_time['민지'] = asyncio.get_running_loop().time()
+        await game.on_motion('민지', 2)
+        await game.on_message('민지', 'rl_pose', {'cap': 4, 'running': True, 'motion': .1, 'threshold': .24})
         task = asyncio.create_task(game.move_loop())
         await asyncio.sleep(.04)
         assert 0 < game.dist['민지'] < red_light.START_DIST
@@ -94,12 +99,17 @@ def test_virtual_red_light_late_reaction_uses_normal_elimination():
         game = red_light.RedLight(['bot'], broadcast)
         game.running = True
         game.virtual_players = {'bot'}
-        game.bot_profiles['bot'] = (2.5, .2, 1.0)
-        game.motion['bot'] = 2.5
+        game.bot_profiles['bot'] = (4.0, .2, 1.6)
+        game.motion['bot'] = 4.0
         now = asyncio.get_running_loop().time()
-        game.red_since = now - .55
+        game.red_since = now - 1.0
         await game.set_state('red')
         await game.update_virtual_players(now)
+        assert not game.out
+        await asyncio.sleep(.16)
+        await game.update_virtual_players(asyncio.get_running_loop().time())
+        await asyncio.sleep(.16)
+        await game.update_virtual_players(asyncio.get_running_loop().time())
         assert game.out == ['bot']
         assert game.end_event.is_set()
     asyncio.run(run())

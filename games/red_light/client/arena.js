@@ -8,9 +8,9 @@ function setupRedLightArena(ws, role, getName) {
   root.setAttribute('aria-label', '무궁화 게임 경기장');
   root.innerHTML = '<div class="rl-arena-shell">' +
     '<header class="rl-top"><div><p class="rl-kicker">RELAY MINI · RED LIGHT</p><h1>무궁화 꽃이 피었습니다</h1></div>' +
-    '<div class="rl-clock"><span>남은 시간</span><strong data-k="time">--:--</strong></div></header>' +
+    '<div class="rl-clock"><span data-k="clock-label">남은 시간</span><strong data-k="time">--:--</strong></div></header>' +
     '<div class="rl-signal" data-k="signal" role="status"><span class="rl-signal-dot"></span><div><strong data-k="signal-title">곧 시작해요</strong><span data-k="signal-hint">잠깐만 기다려 주세요!</span></div></div>' +
-    '<div class="rl-layout"><div class="rl-board"><canvas aria-label="술래와 참가자 위치를 표시한 경기장"></canvas><div class="rl-board-note">위쪽이 술래 · 아래쪽이 출발선</div><p class="rl-overlay-message" data-k="overlay-message" hidden></p></div>' +
+    '<div class="rl-layout"><div class="rl-board"><canvas aria-label="술래와 참가자 위치를 표시한 경기장"></canvas><div class="rl-board-note">위쪽이 술래 · 아래쪽이 출발선</div><div class="rl-transition" data-k="transition" hidden role="status"></div><p class="rl-overlay-message" data-k="overlay-message" hidden></p></div>' +
     '<aside class="rl-info"><div class="rl-my-card" data-k="my-card"><span>술래까지 내 거리</span><strong data-k="my-distance">--.-<small> m</small></strong><p data-k="my-status">경기 시작을 기다려요</p></div>' +
     '<div class="rl-player-head"><h2>참가자 위치</h2><span data-k="player-count"></span></div><ul class="rl-players" data-k="players" aria-label="참가자별 거리와 상태"></ul>' +
     '<p class="rl-explain">각 칸에서 위로 갈수록 술래에 가까워요.</p></aside></div></div>';
@@ -23,8 +23,9 @@ function setupRedLightArena(ws, role, getName) {
   const list = root.querySelector('[data-k="players"]'), overlayMessage = root.querySelector('[data-k="overlay-message"]');
   const palette = ['#3b82f6', '#f36c88', '#f6b53f', '#8e78e8'];
   let names = [], distances = Object.create(null), shown = Object.create(null), alive = new Set(), connected = new Set(), eliminated = new Set(), arrived = new Set();
-  let practice = false;
-  let state = 'waiting', startDistance = 10, remaining = null, receivedAt = 0, frame = null, lastFrame = 0, disconnected = false;
+  const clockLabel = root.querySelector('[data-k="clock-label"]'), transition = root.querySelector('[data-k="transition"]');
+  let practice = false, preparing = false, countdownUntil = null;
+  let state = 'waiting', startDistance = 60, remaining = null, receivedAt = 0, frame = null, lastFrame = 0, disconnected = false;
 
   function shownStatus(name) {
     if (!connected.has(name)) return '나감';
@@ -37,6 +38,11 @@ function setupRedLightArena(ws, role, getName) {
     return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
   }
   function updateTimer() {
+    if (preparing) {
+      time.textContent = '--:--'; time.classList.toggle('low', false);
+      transition.textContent = countdownUntil === null ? '연습 종료 · 본 경기 준비' : '본 경기 시작까지 ' + Math.max(1, Math.ceil((countdownUntil - performance.now()) / 1000));
+      return;
+    }
     if (remaining === null) { time.textContent = '--:--'; return; }
     const seconds = disconnected ? remaining : remaining - (performance.now() - receivedAt) / 1000;
     time.textContent = formatTime(seconds);
@@ -50,7 +56,7 @@ function setupRedLightArena(ws, role, getName) {
     const phoneLost = remote && !window.remoteControllerConnected;
     const sensorOff = remote && !phoneLost && !window.remoteMotionReady;
     overlayMessage.hidden = !disconnected && !mineOut && !phoneLost && !sensorOff;
-    setText(overlayMessage, disconnected ? '서버 연결이 끊겼어요' : mineOut ? (practice ? '탈락 · 잠시 후 재시작' : '탈락 · 관전 중') : phoneLost ? '휴대폰 연결이 끊겼어요' : sensorOff ? '휴대폰 센서 상태를 확인해 주세요' : '');
+    setText(overlayMessage, disconnected ? '서버 연결이 끊겼어요' : mineOut ? (practice ? '탈락 · 잠시 후 재시작' : (spectateName ? spectateName+' 시점 관전 중' : '탈락 · 관전 중')) : phoneLost ? '휴대폰 연결이 끊겼어요' : sensorOff ? '휴대폰 센서 상태를 확인해 주세요' : '');
     const titleText = disconnected ? '서버 연결이 끊겼어요' : mineOut ? '탈락했어요' : state === 'green' ? '초록불 · 움직여요!' : state === 'red' ? '빨간불 · 멈춰요!' : '곧 시작해요';
     const hintText = disconnected ? (remote ? '대회 중에는 호스트에게 알려 주세요.' : '새로고침한 뒤 다시 접속해 주세요.') : mineOut ? (practice ? '잠시 후 출발선에서 다시 시작해요.' : '다른 참가자의 경기를 지켜봐요.') : state === 'green' ? '휴대폰을 흔들어 술래에게 다가가요' : state === 'red' ? '지금은 휴대폰을 움직이지 마세요' : '잠깐만 기다려 주세요!';
     setText(signalTitle, titleText); setText(signalHint, hintText);
@@ -157,23 +163,53 @@ function setupRedLightArena(ws, role, getName) {
       drawPlayer(name,index,count,shown[name],boardHeight);
     });
   }
-  function tick(now) { if (root.hidden) { frame = null; return; } drawBoard(now); updateTimer(); frame = requestAnimationFrame(tick); }
-  function show() { root.hidden = false; if (frame === null) { lastFrame = 0; frame = requestAnimationFrame(tick); } }
-  function hide() { root.hidden = true; if (frame !== null) cancelAnimationFrame(frame); frame = null; }
+  function tick(now) { if (root.hidden) { frame = null; return; } drawBoard(now); sync3d(); updateTimer(); frame = requestAnimationFrame(tick); }
+  let dispose3d, poseClient, generation=0, hit=0, lastOut=false, lastDistance=60, lastAt=0, speed3d=0;
+  const board=remote ? root.querySelector('.rl-board') : null;
+  let audio, soundContext, lastSignal = "waiting", spectateAt=Infinity, spectateName=null;
+  function beep(f, duration, volume=.075, end=f, delay=0, type="sine") {
+    if (!soundContext || soundContext.state !== "running") return;
+    const t=soundContext.currentTime+delay, o=soundContext.createOscillator(), g=soundContext.createGain();
+    o.type=type; o.frequency.setValueAtTime(f,t); o.frequency.exponentialRampToValueAtTime(end,t+duration); g.gain.setValueAtTime(volume,t); g.gain.exponentialRampToValueAtTime(.0001,t+duration);
+    o.connect(g).connect(soundContext.destination); o.start(t); o.stop(t+duration);
+  }
+  if(remote) root.addEventListener?.("click",()=>{try{soundContext??=new AudioContext();soundContext.resume().catch(()=>{});}catch(_){}});
+  if(remote){board.addEventListener?.("runner-step",()=>{if(state=== "green")beep(115,.09,.035,48,0,"triangle");beep(380,.035,.012,140,0,"triangle");});board.addEventListener?.("rival-eliminated",()=>{beep(1450,.18,.04,180,0,"sawtooth");beep(95,.55,.07,28,.24,"triangle");});}
+  function sync3d(){
+    if(!remote || root.hidden)return;
+    const distance=distances[getName()] ?? startDistance, now=performance.now();
+    if(distance!==lastDistance){speed3d=Math.max(0,Math.min(4,(lastDistance-distance)/Math.max(.1,(now-lastAt)/1000)));lastDistance=distance;lastAt=now;}
+    const out=eliminated.has(getName());if(out!==lastOut){lastOut=out;if(out){spectateAt=now+1800;hit++;beep(1450,.18,.065,180,0,"sawtooth");beep(95,.55,.12,28,.24,"triangle");}board.dispatchEvent(new Event(out?'runner-eliminated':'runner-reset'));if(!out){spectateAt=Infinity;spectateName=null;}}
+    if(out&&!practice&&now>=spectateAt){const eligible=names.filter(n=>n!==getName()&&alive.has(n)&&connected.has(n)&&!eliminated.has(n));const next=eligible.includes(spectateName)?spectateName:eligible[0]??null;if(next!==spectateName){spectateName=next;updateInfo();}}
+    if(state!==lastSignal){if(state==='red')beep(880,.48);lastSignal=state;}
+    if(audio){if(!practice&&!preparing&&state==='green'){if(audio.paused)audio.play().catch(()=>{});}else audio.pause();}
+  }
+  async function mount3d(){if(!remote||dispose3d)return;const token=++generation;try{const mod=await import('/game-assets/red_light/arena.mjs');if(token!==generation||root.hidden)return;dispose3d=mod.createArena(board,()=>({distance:distances[getName()]??startDistance,speed:state==='green'&&performance.now()-lastAt<500?speed3d:0,signal:state==='red'?'빨간불':state==='green'?'초록불':'대기',hit,spectateIndex:spectateName===null?-1:names.filter(n=>n!==getName()).indexOf(spectateName),others:names.filter(n=>n!==getName()).map(n=>({distance:distances[n]??startDistance,out:eliminated.has(n),disconnected:!connected.has(n)}))}));canvas.style.display='none';audio??=new Audio('/game-assets/red_light/bgm.mp3');audio.loop=true;audio.volume=.45;}catch(e){console.warn('3D fallback',e);}}
+  function show() { const wasHidden=root.hidden; root.hidden = false; if(remote&&wasHidden)mount3d(); if (frame === null) { lastFrame = 0; frame = requestAnimationFrame(tick); } }
+  function hide() { generation++;dispose3d?.();dispose3d=null;canvas.style.display="";audio?.pause();if(audio)audio.currentTime=0;lastSignal="waiting";lastOut=false;spectateAt=Infinity;spectateName=null;hit=0;lastDistance=startDistance;lastAt=0;speed3d=0;root.hidden = true; if (frame !== null) cancelAnimationFrame(frame); frame = null; }
   ws.addEventListener('message', event => {
     const msg = JSON.parse(event.data), data = msg.data || {};
     if (msg.type === 'round_start') {
-      hide(); state = 'waiting'; distances = Object.create(null); shown = Object.create(null); remaining = null; disconnected = false;
+      hide(); preparing = false; countdownUntil = null; transition.hidden = true; state = 'waiting'; distances = Object.create(null); shown = Object.create(null); remaining = null; disconnected = false;
       names = Array.isArray(data.players) ? data.players.slice() : [];
       connected = new Set(names); alive = new Set(names); eliminated = new Set(); arrived = new Set();
       practice = data.game_id === 'red_light' && data.practice === true;
+      clockLabel.textContent = practice ? '연습 남은 시간' : '경기 남은 시간';
       root.classList.toggle('rl-practice', practice);
       root.classList.toggle('rl-practice-shared', practice && (isHost || remote));
       updateInfo(); updateTimer();
       if (practice) show();
-    } else if (msg.type === 'practice_end') { practice = false; root.classList.remove('rl-practice'); root.classList.remove('rl-practice-shared'); hide(); }
-    else if (msg.type === 'countdown') { state = 'waiting'; show(); updateInfo(); }
-    else if (msg.type === 'state' || (practice && msg.type === 'practice_rl_state')) { state = data.state === 'red' ? 'red' : 'green'; applySnapshot(data); show(); }
+    } else if (msg.type === 'practice_end' && practice) {
+      practice = false; preparing = true; countdownUntil = null; state = 'waiting'; remaining = null;
+      distances = Object.create(null); shown = Object.create(null); alive = new Set(names.filter(n=>connected.has(n))); eliminated.clear(); arrived.clear();
+      lastDistance=startDistance; lastAt=0; speed3d=0; lastOut=false; spectateAt=Infinity; spectateName=null;
+      if(remote) board.dispatchEvent(new Event('runner-reset'));
+      audio?.pause(); if(audio)audio.currentTime=0;
+      root.classList.remove('rl-practice'); root.classList.remove('rl-practice-shared');
+      clockLabel.textContent = '경기 준비'; transition.hidden = false; updateInfo(); updateTimer();
+    }
+    else if (msg.type === 'countdown') { state = 'waiting'; preparing = true; countdownUntil = performance.now() + (data.seconds ?? 3)*1000; transition.hidden = false; clockLabel.textContent = '경기 준비'; show(); updateInfo(); updateTimer(); }
+    else if (msg.type === 'state' || (practice && msg.type === 'practice_rl_state')) { preparing = false; countdownUntil = null; transition.hidden = true; clockLabel.textContent = practice ? '연습 남은 시간' : '경기 남은 시간'; state = data.state === 'red' ? 'red' : 'green'; applySnapshot(data); show(); }
     else if (msg.type === 'dist' || (practice && msg.type === 'practice_rl_dist')) { applySnapshot(data); }
     else if (msg.type === 'eliminated' || (practice && msg.type === 'practice_rl_eliminated')) { eliminated.add(data.name); if (Array.isArray(data.alive)) alive = new Set(data.alive); updateInfo(); }
     else if (msg.type === 'player_left') { connected.delete(data.name); updateInfo(); }
@@ -185,5 +221,6 @@ function setupRedLightArena(ws, role, getName) {
     disconnected = true; updateInfo(); updateTimer();
     if (frame !== null) cancelAnimationFrame(frame);
     frame = null;
+    generation++; dispose3d?.(); dispose3d=null; audio?.pause();
   });
 }
