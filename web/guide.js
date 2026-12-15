@@ -58,8 +58,38 @@ function setupGameGuide(ws, getName) {
   }
   function hide() {
     stopPrepMusic();
+    arrangeTiltBriefing(false);
     token = null; gameId = null; preparing = false;
     clearInterval(interval); interval = null; overlay.hidden = true; overlay.dataset.practice = "false";
+  }
+  // Move existing live nodes, preserving IDs, listeners and server state.
+  const card = typeof overlay.querySelector === 'function' ? overlay.querySelector('.guide-card') : null;
+  const layout = card && card.querySelector('.guide-layout');
+  const motion = document.getElementById('guide-motion');
+  let briefing = null;
+  function arrangeTiltBriefing(active) {
+    if (!card || !layout || !motion || !readyButton) return;
+    if (active && !briefing) {
+      const timerBox = timer.parentElement;
+      const original = Array.from(card.children);
+      const ruleBox = layout.firstElementChild;
+      const readyBox = layout.lastElementChild;
+      const header = document.createElement('header'); header.className = 'tilt-brief-header';
+      const heading = document.createElement('div'); heading.append(round, title);
+      const brand = document.createElement('span'); brand.className = 'tilt-brief-brand'; brand.textContent = 'Relay Mini.';
+      header.append(heading, brand, timerBox);
+      const aside = document.createElement('aside'); aside.className = 'tilt-brief-aside'; aside.append(motion, ruleBox, extra);
+      const footer = document.createElement('footer'); footer.className = 'tilt-brief-footer';
+      footer.append(summary, players, hint, readyButton);
+      card.replaceChildren(header, aside, footer);
+      briefing = {original, ruleBox, readyBox};
+      overlay.classList.add('tilt-briefing');
+    } else if (!active && briefing) {
+      layout.append(briefing.ruleBox, briefing.readyBox);
+      briefing.readyBox.append(extra, summary, players, readyButton, hint);
+      card.replaceChildren(...briefing.original);
+      briefing = null; overlay.classList.remove('tilt-briefing');
+    }
   }
   function renderPlayers(data) {
     const names = Array.isArray(data.players) ? data.players : [];
@@ -114,6 +144,10 @@ function setupGameGuide(ws, getName) {
       const device = document.createElement('div'); device.className = 'guide-motion-device';
       const symbol = document.createElement('span'); symbol.textContent = symbols[kind];
       device.append(symbol); art.append(device);
+      if (gameId === 'tilt_ball') {
+        const result = document.createElement('span'); result.className = 'tilt-motion-result';
+        art.append(result);
+      }
       const caption = document.createElement('strong'); caption.textContent = label;
       step.append(art, caption); grid.append(step);
     });
@@ -204,6 +238,7 @@ function setupGameGuide(ws, getName) {
       round.textContent = `ROUND ${data.round} / ${data.total_rounds}`;
       title.textContent = data.game_name || '게임 설명';
       renderRules(guide, data.instructions); renderExtra(guide, data.game_data); renderMotion();
+      arrangeTiltBriefing(gameId === 'tilt_ball' && data.practice === true && overlay.dataset.practicePlayer === 'false');
       overlay.hidden = false; setTimer(data.remaining); renderPlayers(data);
       prepActive = true; playPrepMusic();
     } else if (msg.type === 'preparation_update' && token && data.token === token) {

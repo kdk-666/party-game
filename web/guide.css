@@ -266,3 +266,111 @@
 @keyframes tb-guide-pitch { 0%,50%,100%{transform:perspective(120px) rotateX(0)} 25%{transform:perspective(120px) rotateX(-35deg)} 75%{transform:perspective(120px) rotateX(35deg)} }
 @keyframes tb-guide-ball-x { 0%,50%,100%{transform:translateX(0)} 25%{transform:translateX(-8px)} 75%{transform:translateX(8px)} }
 @keyframes tb-guide-ball-y { 0%,50%,100%{transform:translateY(0)} 25%{transform:translateY(-13px)} 75%{transform:translateY(13px)} }
+
+/* Tilt briefing V6: shared geometry with the real game renderer. */
+#game-guide.tilt-briefing {
+  --brief-head:88px; --brief-foot:112px; --brief-side:34%; --brief-gap:20px;
+  inset:0; max-height:none; padding:0; border:0; background:#f8faf5;
+  overflow:auto; pointer-events:none;
+}
+#game-guide.tilt-briefing .guide-card {
+  position:relative; display:grid; grid-template-columns:minmax(0,1fr) var(--brief-side);
+  grid-template-rows:var(--brief-head) minmax(0,1fr) var(--brief-foot);
+  width:100%; height:100%; min-height:0; padding:0; gap:0; border:0;
+  background:linear-gradient(to right,transparent 66%,#eef4ea 66%); color:#203d35;
+}
+#game-guide.tilt-briefing .tilt-brief-header {grid-column:1/-1;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:20px;padding:10px 24px;background:#f8faf5;pointer-events:auto;}
+#game-guide.tilt-briefing .tilt-brief-header :is(h2,.guide-kicker) {background:none;margin:0;padding:0;color:#203d35;text-shadow:none;}
+#game-guide.tilt-briefing h2 {font-size:clamp(23px,2.2vw,36px);}
+#game-guide.tilt-briefing .tilt-brief-brand {font-size:20px;font-weight:900;color:#427b70;}
+#game-guide.tilt-briefing .guide-timer {position:static;justify-self:end;width:auto;height:auto;display:flex;align-items:baseline;gap:5px;padding:8px 14px;margin:0;border:0;border-radius:12px;background:#e0ebdc;color:#203d35;font-size:13px;}
+#game-guide.tilt-briefing .guide-timer strong {font-size:30px;color:#203d35;}
+#game-guide.tilt-briefing .tilt-brief-aside {grid-column:2;grid-row:2;min-height:0;overflow:auto;padding:18px 24px;pointer-events:auto;display:flex;flex-direction:column;gap:16px;}
+#game-guide.tilt-briefing .guide-motion {display:flex;flex-direction:column;gap:10px;padding:0;}
+#game-guide.tilt-briefing .guide-motion-goal {order:-1;background:none;margin:0;padding:0;}
+#game-guide.tilt-briefing .guide-motion-goal strong {font-size:clamp(20px,2vw,32px);line-height:1.25;}
+#game-guide.tilt-briefing .guide-motion-art {height:clamp(58px,12vh,110px);background:#dcebe0;}
+#game-guide.tilt-briefing .guide-motion h3 {margin:0;}
+#game-guide.tilt-briefing .guide-rules {display:grid;gap:4px;border:0;margin:0;}
+#game-guide.tilt-briefing .guide-rules li {padding:5px 0;border:0;}
+#game-guide.tilt-briefing .guide-rules li:first-child {display:none;}
+#game-guide.tilt-briefing .guide-rules li span span {font-size:clamp(12px,1vw,15px);color:#405b51;}
+#game-guide.tilt-briefing .guide-extra {display:none;}
+#game-guide.tilt-briefing .tilt-brief-footer {grid-column:1/-1;grid-row:3;display:grid;grid-template-columns:90px minmax(0,1fr) minmax(160px,24%);grid-template-rows:1fr auto;align-items:center;gap:4px 16px;padding:12px 24px;background:#f8faf5;border-top:1px solid #dce5d9;pointer-events:auto;}
+#game-guide.tilt-briefing .guide-summary {grid-column:1;grid-row:1;margin:0;padding:0;border:0;color:#203d35;font-weight:800;}
+#game-guide.tilt-briefing .guide-players {grid-column:2;grid-row:1;grid-template-columns:repeat(4,minmax(0,1fr));max-height:64px;overflow:auto;margin:0;}
+#game-guide.tilt-briefing .guide-players li {background:#e9f0e6;border:0;border-radius:8px;padding:5px 8px;color:#203d35;}
+#game-guide.tilt-briefing .guide-hint {grid-column:1/3;grid-row:2;margin:0;color:#405b51;}
+#game-guide.tilt-briefing .guide-button {grid-column:3;grid-row:1/3;margin:0;min-height:48px;background:#245a49;color:white;border-radius:12px;box-shadow:none;}
+#game-guide.tilt-briefing .guide-button:disabled {background:#d8e1d8;color:#53675a;}
+body:has(#game-guide.tilt-briefing:not([hidden])) {overflow:hidden;}
+body:has(#game-guide.tilt-briefing:not([hidden])) > .remote-connection {top:96px;right:calc(34% + 24px);bottom:auto;max-width: min(300px,30vw);}
+body:has(#game-guide.tilt-briefing:not([hidden])) > .remote-connection-compact {top:96px;right:calc(34% + 24px);}
+@media (max-width:700px), (orientation:portrait) {
+ #game-guide.tilt-briefing {inset:0 0 auto;max-height:42vh;pointer-events:auto;}
+ #game-guide.tilt-briefing .guide-card {display:flex;height:auto;background:#eef4ea;}
+ #game-guide.tilt-briefing .tilt-brief-header {grid-template-columns:1fr auto;padding:8px 12px;}
+ #game-guide.tilt-briefing .tilt-brief-brand {display:none;}
+ #game-guide.tilt-briefing .tilt-brief-aside {overflow:visible;padding:12px;}
+ #game-guide.tilt-briefing .tilt-brief-footer {display:flex;flex-wrap:wrap;padding:12px;}
+ body:has(#game-guide.tilt-briefing:not([hidden])) > .remote-connection {top:auto;bottom:12px;right:12px;max-width:90vw;}
+}
+#game-guide.tilt-briefing {background:transparent;}
+#game-guide.tilt-briefing .guide-card {background:linear-gradient(to right,transparent 66%,#eef4ea 66%);}
+#game-guide.tilt-briefing .tilt-brief-aside {background:#eef4ea;}
+#game-guide.tilt-briefing .guide-rules li strong {color:#203d35;}
+#game-guide.tilt-briefing .guide-players li strong {color:#245a49;}
+#game-guide.tilt-briefing .guide-extra {display:block;}
+#game-guide.tilt-briefing .guide-map-area {display:none;}
+#game-guide.tilt-briefing .guide-tip {margin:0;padding:0;color:#405b51;}
+@media (min-width:701px) and (orientation:landscape) {
+ body:has(#game-guide.tilt-briefing:not([hidden])) {background:#f8faf5!important;}
+ body:has(#game-guide.tilt-briefing:not([hidden])) > :is(.brand,.brand-caption) {visibility:hidden;}
+}
+
+/* V7: keep the live pairing iframe mounted, but hide the lobby during practice. */
+@media (min-width:701px) and (orientation:landscape) {
+ body:has(#game-guide.tilt-briefing:not([hidden])) #player-waiting {visibility:hidden;pointer-events:none;}
+ #game-guide.tilt-briefing .tilt-brief-aside {padding:clamp(12px,2vh,24px) 24px;gap:clamp(8px,1.5vh,16px);}
+ #game-guide.tilt-briefing .guide-motion {gap:6px;}
+ #game-guide.tilt-briefing .guide-motion-art {height:clamp(48px,9vh,90px);display:flex;justify-content:center;align-items:center;gap:18px;}
+ #game-guide.tilt-briefing .guide-rules li {padding:2px 0;gap:10px;}
+ #game-guide.tilt-briefing .guide-rule-icon {width:32px;font-size:24px;flex:none;}
+ #game-guide.tilt-briefing .guide-tip {font-size:12px;line-height:1.35;}
+ body:has(#game-guide.tilt-briefing:not([hidden])) > .remote-connection:not([hidden]) {top:18px;right:calc(34% + 20px);bottom:auto;width:auto;max-width:36vw;padding:4px 8px;box-shadow:none;}
+ body:has(#game-guide.tilt-briefing:not([hidden])) > .remote-connection:not(:has(.remote-connection-details:not([hidden]))):has(button:not([hidden])) :is(h2,p) {display:none;}
+ body:has(#game-guide.tilt-briefing:not([hidden])) > .remote-connection button {margin:0;min-height:32px;}
+ body:has(#game-guide.tilt-briefing:not([hidden])) > .remote-connection:has(.remote-connection-details:not([hidden])) {top:50%;left:50%;right:auto;transform:translate(-50%,-50%);width: min(360px,90vw);max-width:90vw;padding:20px;box-shadow:0 0 0 100vmax #172b2370;}
+ body:has(#game-guide.tilt-briefing:not([hidden])) > .remote-connection-compact:not(:has(.remote-connection-details:not([hidden]))) {display:none;}
+}
+#game-guide.tilt-briefing .tilt-motion-result {position:relative;width:64px;height:34px;border-bottom:8px solid #ad8256;border-radius:4px;}
+#game-guide.tilt-briefing .tilt-motion-result::before {content:'';position:absolute;left:4px;bottom:1px;width:17px;height:17px;border-radius:50%;background:radial-gradient(circle at 30% 25%,#ffd4bd,#cf493c 55%,#852c24);animation:tilt-result-roll 2s ease-in-out infinite;}
+#game-guide.tilt-briefing [data-motion="tilt-pitch"] .tilt-motion-result {transform:rotate(-18deg);}
+@keyframes tilt-result-roll {0%,100% {left:4px;} 50% {left:43px;}}
+@media(prefers-reduced-motion:reduce){#game-guide.tilt-briefing .tilt-motion-result::before {animation:none;}}
+
+/* V8: distinguish roll (front view) from pitch (side view). */
+#game-guide.tilt-briefing [data-motion="tilt-pitch"] .guide-motion-device {
+ position:relative;width:12px;height:54px;border:2px solid #354354;
+ border-radius:4px;background:linear-gradient(90deg,#7793a8 65%,#d9f0ff 65%);
+ animation:tb-v8-phone 2.8s ease-in-out infinite;box-shadow:none;
+}
+#game-guide.tilt-briefing [data-motion="tilt-pitch"] .guide-motion-device span {display:none;}
+#game-guide.tilt-briefing [data-motion="tilt-pitch"] .guide-motion-device::before {
+ content:'↔';position:absolute;top:-15px;left:50%;transform:translateX(-50%);font-size:20px;line-height:1;color:#426b59;
+}
+#game-guide.tilt-briefing [data-motion="tilt-pitch"] .tilt-motion-result {
+ width:64px;height:54px;border:0;transform:none;background:#cba675;
+ clip-path:polygon(24% 0,76% 0,100% 100%,0 100%);border-radius:0;
+}
+#game-guide.tilt-briefing [data-motion="tilt-pitch"] .tilt-motion-result::after {
+ content:'↕';position:absolute;right:12px;top:15px;color:#775633;font-size:19px;font-weight:bold;
+}
+#game-guide.tilt-briefing [data-motion="tilt-pitch"] .tilt-motion-result::before {
+ left:24px;bottom:5px;animation:tb-v8-depth 2.8s ease-in-out infinite;
+}
+#game-guide.tilt-briefing [data-motion="tilt-roll"] .guide-motion-device {animation:tb-v8-phone 2.8s ease-in-out infinite;}
+#game-guide.tilt-briefing [data-motion="tilt-roll"] .tilt-motion-result::before {animation:tilt-result-roll 2.8s ease-in-out infinite;}
+@keyframes tb-v8-phone {0%,100%{transform:rotate(-23deg)}50%{transform:rotate(23deg)}}
+@keyframes tb-v8-depth {0%,100%{bottom:35px;transform:scale(.75)}50%{bottom:5px;transform:scale(1)}}
+@media(prefers-reduced-motion:reduce){#game-guide.tilt-briefing .guide-motion-device,#game-guide.tilt-briefing .tilt-motion-result::before {animation:none!important;}}

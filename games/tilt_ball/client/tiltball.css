@@ -67,3 +67,8 @@
 @media (max-width:700px), (orientation:portrait) {
   .tb-screen.tb-practice.tb-practice-shared { inset:42vh 0 0; }
 }
+
+/* V6 participant briefing uses the same header/footer dimensions. */
+@media (min-width:701px) and (orientation:landscape) {
+ body:has(#game-guide.tilt-briefing:not([hidden])) .tb-screen.tb-practice.tb-practice-shared {inset:88px calc(34% + 20px) 112px 20px;border-radius:14px;}
+}
