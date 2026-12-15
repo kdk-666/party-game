@@ -52,7 +52,8 @@ function setupSwordParry(ws, role, getName, preparationGuide) {
     }
     return {
       unlock() { ctx(); },
-      signal() { tone(2093, .5, "triangle", .4, 1568); tone(3136, .25, "sine", .2); noise(.12, .3, 4000, 9000); },
+      signal() { tone(2093, .5, "triangle", .4, 1568); tone(3136, .25, "sine", .2); noise(.12, .3, 4000, 9000); },      // 막기 시작: 높고 날카로운 소리
+      opening() { tone(330, .45, "sawtooth", .32, 196); tone(494, .35, "square", .16, 740); noise(.18, .18, 300, 1500); },      // 빈틈 베기 시작: 낮고 둔탁한 두둥 소리
       cut() { noise(.22, .6, 900, 7000); tone(110, .25, "triangle", .5, 45); tone(1800, .12, "square", .06, 600); },
       hurt() { tone(150, .3, "sawtooth", .3, 55); noise(.2, .35, 500, 120); },
       ko() { tone(330, .5, "triangle", .35, 80); tone(160, .6, "sine", .4, 40, .1); },
@@ -78,6 +79,7 @@ function setupSwordParry(ws, role, getName, preparationGuide) {
     swing: {file: "swing.mp3", group: "effects", volume: .6},
     clash: {file: "clash.mp3", group: "effects", volume: 1},
     slash: {file: "slash.mp3", group: "effects", volume: .9},
+    bgm: {file: "bgm.mp3", group: "music", volume: .4, loop: true},      // Intense Fight (Pro Sensory, CC0). 효과음이 묻히지 않게 작게
   }) : null;
   if (audio) for (const ev of ["touchend", "pointerup", "click"]) document.addEventListener(ev, () => audio.enable(), {capture: true});
   let phase = "idle", names = [], colors = {}, snap = null, running = false, zeroed = false, aimingNow = false;
@@ -191,7 +193,7 @@ function setupSwordParry(ws, role, getName, preparationGuide) {
   }
   function onCount(d) {
     names = d.names || names; names.forEach((n, i) => { colors[n] = COLORS[i % COLORS.length]; });
-    if (phase !== "count") { phase = "count"; snap = null; ps = {}; zeroed = false; duelMode = false; countEl.removeAttribute("style"); }
+    if (phase !== "count") { phase = "count"; if (audio) audio.play("bgm"); snap = null; ps = {}; zeroed = false; duelMode = false; countEl.removeAttribute("style"); }
     const aiming = d.n > 4; aimingNow = aiming;                                         // 앞 4초: 칼끝을 정면으로 향하게 잡는 시간
     if (!aiming && !zeroed) { zeroed = true; if (!isHost && sensor.isOn()) sensor.zero(); }   // 4초가 되는 순간의 자세를 '정면'으로 삼는다
     card.hidden = true; hud.hidden = true; countEl.hidden = false;
@@ -215,7 +217,7 @@ function setupSwordParry(ws, role, getName, preparationGuide) {
   }
   function onState(d) {
     const now = performance.now();
-    if (phase !== "play") { phase = "play"; countEl.hidden = true; zeroBtn.hidden = true; hud.hidden = false; if (isHost) detectEl.textContent = ""; }
+    if (phase !== "play") { phase = "play"; if (audio) audio.play("bgm"); countEl.hidden = true; zeroBtn.hidden = true; hud.hidden = false; if (isHost) detectEl.textContent = ""; }
     snap = d; snapAt = now; setTargets(d.poses);
     for (const n of names) {                                       // 서버 시각 보정: 지연된 패킷에 흔들리지 않게 가장 이른 추정치를 쓴다
       const p = P(n), a = d.attack;
@@ -256,8 +258,9 @@ function setupSwordParry(ws, role, getName, preparationGuide) {
         continue;
       }
       if (ev.type === "signal") {                                      // 신호! 번쩍이고 소리가 난다 (노트북과 폰 모두)
-        for (const n of names) flash(P(n), now, "255,255,255", .85, 260);
-        synth.signal(); if (navigator.vibrate && !isHost) navigator.vibrate(40); continue;
+        const open = ev.kind === "opening";
+        for (const n of names) flash(P(n), now, open ? "80,180,255" : "255,255,255", .85, 260);
+        if (open) synth.opening(); else synth.signal(); if (navigator.vibrate && !isHost) navigator.vibrate(40); continue;
       }
       if (ev.type === "duel_foul" || ev.type === "duel_wrong" || ev.type === "duel_miss") {
         const p = P(ev.name), text = ev.type === "duel_foul" ? "반칙! -1" : ev.type === "duel_wrong" ? "방향 틀림 -1" : "놓쳤다 -1";
@@ -267,9 +270,9 @@ function setupSwordParry(ws, role, getName, preparationGuide) {
       }
       if (ev.type === "duel_hit") {
         const p = P(ev.name), first = ev.rank === 0;
-        p.killAid = "duel" + ev.round; startCut(p, ev.name, now, first ? "perfect" : "good");
+        if (ev.kind === "opening") { p.killAid = "duel" + ev.round; startCut(p, ev.name, now, first ? "perfect" : "good"); }        // 빈틈 베기는 바로 쓰러뜨린다
         setLabel(p, now, (ev.rank + 1) + "등! " + ev.rt.toFixed(2) + "초 +" + ev.delta, first ? "#ffd166" : "#9fd0ff");
-        if (mine) { synth.cut(); if (audio) audio.play("slash"); if (navigator.vibrate) navigator.vibrate(first ? [20, 30, 40] : 25); }
+        if (mine) { synth.cut(); if (audio) audio.play(ev.kind === "opening" ? "slash" : "clash"); if (navigator.vibrate) navigator.vibrate(first ? [20, 30, 40] : 25); }   // 거합에서 제대로 벤 것은 챙! 하고 막는 소리, 반격 성공은 베는 소리
         continue;
       }
       if (ev.type === "duel_result") { if (!isHost && ev.winner === me()) synth.win(); continue; }
@@ -292,10 +295,11 @@ function setupSwordParry(ws, role, getName, preparationGuide) {
       if (ev.name === me() && navigator.vibrate) navigator.vibrate(ev.verdict === "perfect" ? [20, 30, 20] : SUCCESS.concat(["counter"]).includes(ev.verdict) ? 15 : 60);
     }
     const pts = d.points || {}, kills = d.kills || {};
-    hudA.textContent = duelMode ? (d.duel ? "거합 " + d.duel.round + " / " + d.duel.rounds : "거합 대결") : "적 " + Math.min(d.index, d.total) + " / " + d.total;
+    hudA.textContent = d.duel ? "거합 " + d.duel.round + " / " + d.duel.rounds : "적 공격 " + Math.min(d.index, d.total) + " / " + d.total;
     hudB.textContent = isHost ? "" : "내 점수 " + (pts[me()] || 0) + " · 처치 " + (kills[me()] || 0);
   }
   function onOver(d) {
+    if (audio) audio.fadeOut("bgm", 1200);
     phase = "over"; stopSensor(); hud.hidden = true; countEl.hidden = true; zeroBtn.hidden = true; detectEl.textContent = "";
     const who = me();
     const rows = d.ranking.map((n, i) => {
@@ -602,8 +606,8 @@ function setupSwordParry(ws, role, getName, preparationGuide) {
     // 적의 목표 자세
     let pose = {kind: "idle", alpha: 1}, show = true;
     if (p.killAid !== null) { const age = animNow - p.killAt; if (age < 1000) pose = {kind: "defeated", alpha: 1, q: age / 1000}; else show = false; }
-    else if (duel) { if (duel.state === "signal" && !answered) pose = {kind: "windup", dir: duel.dir, feint: false, strike: 0, alpha: 1}; }
     else if (counter) pose = {kind: "stagger", alpha: 1};
+    else if (duel) { if (duel.state === "signal" && !answered) pose = duel.kind === "opening" ? {kind: "exposed", alpha: 1} : {kind: "windup", dir: duel.dir, feint: false, strike: 0, alpha: 1}; }
     else if (a) {
       if (a.kind === "opening") pose = left > 0 ? {kind: "exposed", alpha: 1} : {kind: "windup", dir: "down", strike: clamp01(-left / .12), alpha: 1};
       else if (won) pose = {kind: "stagger", alpha: 1};
@@ -641,9 +645,13 @@ function setupSwordParry(ws, role, getName, preparationGuide) {
     }
     // 방향 안내 (칼 위에 겹쳐 그린다)
     const R = E * .3, cy = ey - E * .02;
-    if (duel) {
-      if (show && duel.state === "signal" && !answered) drawCue(g, ex, cy, R * 1.2, duel.dir, 0, 1, "#ff4d3d", false, "베어라!", by + bh * .83);
-    } else if (show && counter) drawCue(g, ex, cy, R, counter.dir, cLeft, counter.dur || .5, "#ffc83a", true, "반격!", by + bh * .83);
+    if (show && counter) drawCue(g, ex, cy, R, counter.dir, cLeft, counter.dur || .5, "#ffc83a", true, "반격!", by + bh * .83);      // 원은 반격에만 나온다
+    else if (duel) {
+      if (show && duel.state === "signal" && !answered) {
+        if (duel.kind === "opening") drawCue(g, ex, cy, R * 1.2, duel.dir, 0, 1, "#38bdf8", false, "빈틈! 베어라!", by + bh * .83);      // 빈틈 베기: 파란 화살표
+        else drawCue(g, ex, cy, R * 1.2, duel.dir, 0, 1, "#ff4d3d", false, "막아라!", by + bh * .83);                                  // 막기: 빨간 화살표
+      }
+    }
     else if (show && a && !v && left > -.3) {
       const tag = a.chain ? "연속! " : a.ambush ? "기습! " : "";
       if (a.kind === "opening") drawCue(g, ex, cy, R, a.dir, left, a.dur, "#38bdf8", true, "빈틈! 베어요", by + bh * .83);
@@ -659,7 +667,7 @@ function setupSwordParry(ws, role, getName, preparationGuide) {
     if (now - p.hitAt < 400) hit = Math.max(hit, .4 * (1 - (now - p.hitAt) / 400));
     if (hit > 0) { const vg = g.createRadialGradient(bx + bw / 2, by + bh / 2, Math.min(bw, bh) * .2, bx + bw / 2, by + bh / 2, Math.max(bw, bh) * .75); vg.addColorStop(0, "rgba(255,0,0,0)"); vg.addColorStop(1, "rgba(255,30,30," + hit + ")"); g.fillStyle = vg; g.fillRect(bx, by, bw, bh); }
     if (duel && duel.state === "wait") {                                 // 정적: 시간이 갈수록 화면 가장자리가 조여 온다
-      const since = duel.since + (now - snapAt) / 1000, c = clamp01(since / 4.5), pulse = .06 * Math.sin(now / 150) * c;
+      const since = duel.since + (now - snapAt) / 1000, c = clamp01(since / 3.5), pulse = .06 * Math.sin(now / 150) * c;
       const vg = g.createRadialGradient(bx + bw / 2, by + bh * .5, Math.min(bw, bh) * (.72 - .34 * c), bx + bw / 2, by + bh * .5, Math.max(bw, bh) * .85);
       vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(1, "rgba(0,0,0," + (.55 + c * .3 + pulse) + ")"); g.fillStyle = vg; g.fillRect(bx, by, bw, bh);
     }
@@ -669,11 +677,6 @@ function setupSwordParry(ws, role, getName, preparationGuide) {
     }
     if (p.flash && now - p.flash.at < p.flash.dur) { g.fillStyle = "rgba(" + p.flash.rgb + "," + (p.flash.peak * (1 - (now - p.flash.at) / p.flash.dur)) + ")"; g.fillRect(bx, by, bw, bh); }
     if (duel) drawDuelTop(g, bx, by, bw, bh, duel, now);
-    // 체력 (공격 구간에서만)
-    if (!duel && snap && !duelMode) {
-      const hs = Math.min(bw, bh) * .035, hy = by + (isHost ? 12 + hs : 62 + hs);
-      for (let i = 0; i < 3; i++) drawHeart(g, bx + 14 + hs + i * hs * 2.3, hy, hs, i < p.hp);
-    }
     // 판정 글자
     if (p.label) { const age = now - p.label.at; if (age < 1000) wrapText(g, p.label.text, bx + bw / 2, by + bh * (.5 - age * .00004), Math.round(Math.min(bw * .1, bh * .07)), p.label.color, Math.min(1, (1000 - age) / 400)); }
     // 기절: 화면이 어두워지고 남은 시간이 보인다

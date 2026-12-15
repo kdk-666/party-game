@@ -9,6 +9,10 @@ function setupHostLobby(ws) {
   const back = document.getElementById('host-back');
   const connection = document.getElementById('host-connection');
   const testMode = document.getElementById('test-mode');
+  const testToggle = document.getElementById('test-toggle');
+  testToggle?.addEventListener('click', () => {            // 테스트 모드 <-> 일반 모드 전환 (서버가 로비 정보를 다시 보내 준다)
+    if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({type: 'set_test_mode', data: {enabled: testMode.hidden}}));
+  });
   const testGame = document.getElementById('test-game');
   const testMap = document.getElementById('test-map');
   const testMapRow = document.getElementById('test-map-row');
@@ -166,6 +170,9 @@ function setupHostLobby(ws) {
       else { controllerStates = null; lastControllerUpdate = 0; }
       const selected = testGame.value;
       testMode.hidden = data.test_mode !== true;
+      testToggle?.setAttribute('aria-checked', String(!testMode.hidden));
+      const testState = document.getElementById('test-state');
+      if (testState) { testState.textContent = testMode.hidden ? 'OFF' : '테스트 모드 ON'; testState.classList.toggle('on', !testMode.hidden); }
       testGame.replaceChildren(new Option('일반 대회 (랜덤)', ''));
       if (!testMode.hidden && Array.isArray(data.test_games)) {
         data.test_games.forEach(item => {

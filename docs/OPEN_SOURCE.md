@@ -19,7 +19,7 @@ Python 패키지는 requirements.txt로 설치하며, 개발용 pytest와 httpx�
 
 - Howler.js: [MIT 라이선스 전문](../web/vendor/howler/LICENSE.md)을 유지합니다.
 - MediaPipe Tasks Vision 1.2.3과 Hand Landmarker 모델(`hand_landmarker.task`): `games/finger_shoot/client/vendor/`에 포함합니다. 모두 Google의 Apache-2.0 라이선스이며 [라이선스 전문](../games/finger_shoot/client/vendor/LICENSE-Apache-2.0.txt)과 [출처 안내](../games/finger_shoot/client/vendor/LICENSES.txt)를 함께 둡니다. 외부 CDN을 쓰지 않고 저장소에 포함해 오프라인에서도 동작합니다. 모델 파일의 라이선스는 Google 공식 모델 카드에서 한 번 더 확인해야 합니다.
-- 검 패링(`games/sword_parry/`): 화면은 canvas, 움직임은 브라우저 센서(deviceorientation)로 직접 구현했습니다. 효과음 재생은 Howler.js(MIT, 공통 `PartyAudio`)를 쓰고, 효과음은 OpenGameArt 소리를 변환해 씁니다: qubodup(CC0), StarNinjas(CC0), artisticdude(CC0), will_leamon "Fleshy Fight Sounds"(OGA-BY 3.0, 출처 표기 필요). 자세한 표기는 `games/sword_parry/client/audio/LICENSE.md`.
+- 검 패링(`games/sword_parry/`): 화면은 canvas, 움직임은 브라우저 센서(deviceorientation)로 직접 구현했습니다. 효과음 재생은 Howler.js(MIT, 공통 `PartyAudio`)를 쓰고, 효과음은 OpenGameArt 소리를 변환해 씁니다: qubodup(CC0), StarNinjas(CC0), artisticdude(CC0), will_leamon "Fleshy Fight Sounds"(OGA-BY 3.0, 출처 표기 필요), Pro Sensory(Alex McCulloch) "Intense Fight" BGM(CC0, 작가 크레딧 요청). 자세한 표기는 `games/sword_parry/client/audio/LICENSE.md`.
 - 좀비 게임 그래픽: [ASSET-CREDITS.md](../games/monster_escape/client/ASSET-CREDITS.md).
 - 좀비 게임 음원: [LICENSE.md](../web/audio/zombie/LICENSE.md).
 - 외부 이미지와 음원은 각 출처의 CC0 1.0 조건에 따라 이용하며 출처를 자발적으로 기록합니다. 프로젝트 자체 라이선스와 외부 파일의 라이선스는 구분합니다.

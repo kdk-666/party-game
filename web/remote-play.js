@@ -69,7 +69,7 @@ ws.addEventListener('message', event => {
     } else if (game === 'sword_parry') {
       const rules = document.getElementById('guide-rules');
       rules.replaceChildren();
-      for (const text of ['적이 검을 드는 방향(화살표)으로 휴대폰을 휘둘러 막고, 비틀거리는 적에게 반격해요.', '적이 빈틈을 보이면(파란 화살표) 먼저 베어 쓰러뜨려요.', '타이밍이 안 맞거나 방향이 틀리면 -1점! 회색 페인트는 참아요.']) {
+      for (const text of ['신호와 함께 나오는 방향으로 휴대폰을 가장 먼저 휘둘러 베고, 비틀거리는 적에게 반격해요.', '반격은 벤 방향의 반대쪽으로, 줄어드는 원이 닫히는 순간에 맞춰요.', '신호 전에 휘두르거나 방향이 틀리면 -1점!']) {
         const item = document.createElement('li'); item.textContent = text; rules.appendChild(item);
       }
       const tip = document.querySelector('#guide-extra .guide-tip');
