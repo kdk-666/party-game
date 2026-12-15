@@ -29,7 +29,8 @@ function setupTiltBall(ws, role, getName, preparationGuide) {
   const COLORS = ["#ef4444", "#3b82f6", "#10b981", "#f59e0b"];
   const VIEW_CELLS = tbViewCells(!!window.REMOTE_CONTROLLER_MODE); // 화면 가로에 보이는 칸 수
   const isHost = role === "host";
-  // 배경 음악 (공통 PartyAudio, Howler 기반). 내 화면(노트북 플레이어 화면)에서만 낸다. Frets (Pro Sensory, CC0)
+  // 배경 음악과 효과음 (공통 PartyAudio, Howler 기반). 내 화면(노트북 플레이어 화면)에서만 낸다.
+  // BGM: Frets (Pro Sensory, CC0). 구르는 소리: qubodup, 폭죽: rubberduck (CC0). 체크포인트 소리는 직접 합성.
   const audio = !isHost && typeof PartyAudio === "function" ? PartyAudio("/game-assets/tilt_ball/audio/", {
     bgm: {file: "bgm.mp3", group: "music", volume: .3, loop: true},
     roll: {file: "roll.mp3", group: "effects", volume: .0, loop: true},      // 구슬 구르는 소리. 속도에 따라 크기와 높낮이를 바꾼다
@@ -55,11 +56,8 @@ function setupTiltBall(ws, role, getName, preparationGuide) {
   const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
 
   let maze = null, names = [], colors = {}, snap = null, recvAt = 0, shown = {};
-<<<<<<< Updated upstream
   let practice = false;
-=======
   let rollK = 0;                                                        // 구르는 소리 크기(0~1)
->>>>>>> Stashed changes
   let phase = "idle", timeLimit = 90, lastSaves = 0, toastTimer = null, running = false;
   let lastTs = null, lagSamples = [];                       // 지연(ms) 측정용
   const debug = localStorage.getItem("tbDebug") === "1";   // 지연 표시는 개발자용: 콘솔에서 localStorage.tbDebug="1"
