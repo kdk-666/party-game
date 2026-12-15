@@ -537,3 +537,37 @@ body:has(#game-guide.tilt-briefing:not([hidden])) > .remote-connection-compact {
 @keyframes rf-bank-label{0%,75%,100%{content:'좌회전 ←'}25%{content:'우회전 →'}}
 @keyframes rf-pitch-label{0%,75%,100%{content:'상승 ↑'}25%{content:'하강 ↓'}}
 @media(prefers-reduced-motion:reduce){#game-guide.tilt-briefing[data-game="ring_flight"] .guide-motion-art::before{animation:none;content:'좌 / 우';}#game-guide.tilt-briefing[data-game="ring_flight"] [data-motion="pitch"] .guide-motion-art::before{content:'상승 / 하강';}}
+
+/* Red Light: phone and webcam motion shown together in the shared briefing. */
+#game-guide.tilt-briefing[data-game="red_light"] .guide-card{background:linear-gradient(to right,transparent 66%,#edf4e8 66%);}
+#game-guide.tilt-briefing[data-game="red_light"] .tilt-brief-aside{background:#edf4e8;}
+#game-guide.tilt-briefing[data-game="red_light"] .guide-motion-art{height:clamp(78px,15vh,132px);gap:22px;background:#d6ebd7;}
+#game-guide.tilt-briefing[data-game="red_light"] [data-motion="stop"] .guide-motion-art{background:#f5deda;}
+#game-guide.tilt-briefing[data-game="red_light"] .guide-rules li:first-child{display:flex;}
+#game-guide.tilt-briefing[data-game="red_light"] .guide-extra{display:block;}
+#game-guide.tilt-briefing[data-game="red_light"] .rl-motion-person{position:relative;width:44px;height:68px;flex:none;color:#315c48;}
+#game-guide.tilt-briefing[data-game="red_light"] .rl-motion-person span{position:absolute;background:currentColor;border-radius:5px;}
+.rl-motion-person .rl-demo-head{width:15px;height:15px;left:15px;top:0;border-radius:50%!important;}
+.rl-motion-person .rl-demo-body{width:12px;height:24px;left:16px;top:18px;}
+.rl-motion-person .rl-demo-arm{width:6px;height:23px;top:19px;transform-origin:50% 3px;}
+.rl-motion-person .rl-demo-arm.left{left:9px;}.rl-motion-person .rl-demo-arm.right{left:29px;}
+.rl-motion-person .rl-demo-leg{width:7px;height:27px;top:39px;transform-origin:50% 3px;}
+.rl-motion-person .rl-demo-leg.left{left:16px;}.rl-motion-person .rl-demo-leg.right{left:23px;}
+#game-guide.tilt-briefing[data-game="red_light"] [data-motion="shake"] .rl-motion-person :is(.rl-demo-arm,.rl-demo-leg){animation:rl-guide-stride .65s ease-in-out infinite alternate;}
+#game-guide.tilt-briefing[data-game="red_light"] [data-motion="shake"] .rl-motion-person :is(.rl-demo-arm.left,.rl-demo-leg.right){animation-direction:alternate-reverse;}
+@keyframes rl-guide-stride{from{transform:rotate(-35deg)}to{transform:rotate(35deg)}}
+@media(prefers-reduced-motion:reduce){#game-guide.tilt-briefing[data-game="red_light"] .rl-motion-person span,#game-guide.tilt-briefing[data-game="red_light"] .guide-motion-device{animation:none!important;}}
+
+/* Red Light V2: compact briefing without clipping rules. */
+@media (min-width:701px) and (orientation:landscape){
+ #game-guide.tilt-briefing[data-game="red_light"] .tilt-brief-aside{gap:clamp(5px,1vh,10px);padding-block:clamp(8px,1.5vh,16px);}
+ #game-guide.tilt-briefing[data-game="red_light"] .guide-motion{gap:6px;}
+ #game-guide.tilt-briefing[data-game="red_light"] .guide-motion-goal strong{font-size:clamp(20px,1.65vw,28px);}
+ #game-guide.tilt-briefing[data-game="red_light"] .guide-motion-art{height:clamp(76px,12vh,112px);}
+ #game-guide.tilt-briefing[data-game="red_light"] .guide-rules li{padding-block:2px;}
+}
+
+/* Red Light V3: clearer running motion. */
+#game-guide.tilt-briefing[data-game="red_light"] [data-motion="shake"] .rl-motion-person{animation:rl-guide-bounce .32s ease-in-out infinite alternate;}
+@keyframes rl-guide-bounce{from{transform:translateY(2px)}to{transform:translateY(-5px)}}
+@media(prefers-reduced-motion:reduce){#game-guide.tilt-briefing[data-game="red_light"] [data-motion="shake"] .rl-motion-person{animation:none;}}

@@ -117,7 +117,7 @@ function setupGameGuide(ws, getName) {
     monster_escape: [['stick','조이스틱 이동'],['jump','벽 넘기']],
     bomb_friend: [['stick','조이스틱 이동'],['throw','폭탄 던지기']],
     tilt_ball: [['tilt-roll','좌우 기울이기'],['tilt-pitch','앞뒤 기울이기']],
-    red_light: [['shake','초록불 · 흔들기'],['stop','빨간불 · 멈추기']],
+    red_light: [['shake','초록불 · 제자리 달리기'],['stop','빨간불 · 몸과 폰 멈추기']],
     color_hunt: [['color','색 찾기'],['photo','사진 촬영']],
     finger_shoot: [['aim','검지로 조준'],['fire','검지 구부리기']],
     ring_flight: [['bank','좌우 기울이기'],['pitch','당기기 / 밀기']],
@@ -158,6 +158,13 @@ function setupGameGuide(ws, getName) {
       }
       if (gameId === 'ring_flight') {
         const result = document.createElement('span'); result.className = 'rf-motion-result';
+        art.append(result);
+      }
+      if (gameId === 'red_light') {
+        const result = document.createElement('span'); result.className = 'rl-motion-person';
+        for (const part of ['head','body','arm left','arm right','leg left','leg right']) {
+          const limb = document.createElement('span'); limb.className = 'rl-demo-' + part; result.append(limb);
+        }
         art.append(result);
       }
       const caption = document.createElement('strong'); caption.textContent = label;
@@ -250,7 +257,7 @@ function setupGameGuide(ws, getName) {
       round.textContent = `ROUND ${data.round} / ${data.total_rounds}`;
       title.textContent = data.game_name || '게임 설명';
       renderRules(guide, data.instructions); renderExtra(guide, data.game_data); renderMotion();
-      arrangeTiltBriefing(['tilt_ball', 'bomb_friend', 'monster_escape', 'ring_flight'].includes(gameId) && data.practice === true && overlay.dataset.practicePlayer === 'false');
+      arrangeTiltBriefing(['tilt_ball', 'bomb_friend', 'monster_escape', 'ring_flight', 'red_light'].includes(gameId) && data.practice === true && overlay.dataset.practicePlayer === 'false');
       overlay.hidden = false; setTimer(data.remaining); renderPlayers(data);
       prepActive = true; playPrepMusic();
     } else if (msg.type === 'preparation_update' && token && data.token === token) {
