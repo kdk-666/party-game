@@ -162,7 +162,9 @@ async def broadcast_controller_phase(event, owners):
     data = event.get('data') or {}
     old = controller_phase
     game = old['game']
-    if kind == 'game_roulette':
+    if kind == 'tournament_intro':
+        phase, game = 'intro', None
+    elif kind == 'game_roulette':
         phase, game = 'roulette', None
     elif kind == 'round_start':
         phase, game = 'prepare', data.get('game_id')
