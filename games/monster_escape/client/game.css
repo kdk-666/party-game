@@ -207,3 +207,39 @@
 .me-host.me-practice .me-panel [data-time] { display:none; }
 
 @media (max-width:700px), (orientation:portrait) { .me-player.me-remote.me-practice { top:42vh; } }
+
+/* Desktop practice only: align the live board with the shared briefing. */
+@media(min-width:701px) and (orientation:landscape){
+ body:has(#game-guide.tilt-briefing[data-game="monster_escape"]:not([hidden])) .me-player.me-remote.me-practice{inset:88px calc(34% + 20px) 112px 20px;border-radius:14px;overflow:hidden;background:radial-gradient(ellipse at center,#34433c,#202b29);}
+ body:has(#game-guide.tilt-briefing[data-game="monster_escape"]:not([hidden])) .me-player.me-remote.me-practice .me-panel{position:relative;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:32px 32px minmax(0,1fr);height:100%;min-height:0;gap:4px;padding:8px 12px;container-type:size;}
+ body:has(#game-guide.tilt-briefing[data-game="monster_escape"]:not([hidden])) .me-player.me-remote.me-practice .me-panel>header{grid-column:1;grid-row:2;justify-content:center;}
+ body:has(#game-guide.tilt-briefing[data-game="monster_escape"]:not([hidden])) .me-player.me-remote.me-practice .me-map-strip{grid-column:1;grid-row:1;justify-content:center;}
+ body:has(#game-guide.tilt-briefing[data-game="monster_escape"]:not([hidden])) .me-player.me-remote.me-practice .me-audio{position:absolute;top:8px;left:12px;z-index:1;}
+ body:has(#game-guide.tilt-briefing[data-game="monster_escape"]:not([hidden])) .me-player.me-remote.me-practice .me-board{grid-column:1;grid-row:3;width:min(100%,calc(100cqh - 72px));align-self:center;justify-self:center;}
+ body:has(#game-guide.tilt-briefing[data-game="monster_escape"]:not([hidden])) .me-player.me-remote.me-practice .me-panel>[data-status]:not(.me-connection-error){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);}
+}
+
+@media(min-width:701px) and (orientation:landscape){
+ body:has(#game-guide.tilt-briefing[data-game="monster_escape"]:not([hidden])) .me-player.me-remote.me-practice{background:radial-gradient(ellipse at center,#65796b,#43554e);}
+ body:has(#game-guide.tilt-briefing[data-game="monster_escape"]:not([hidden])) .me-player.me-remote.me-practice .me-panel{grid-template-rows:26px 24px minmax(0,1fr);min-height:0;box-sizing:border-box;gap:2px;padding:5px 12px;}
+ body:has(#game-guide.tilt-briefing[data-game="monster_escape"]:not([hidden])) .me-player.me-remote.me-practice .me-board{width:min(100%,calc(100cqh - 54px));border:2px solid #a4b5a5;box-sizing:border-box;}
+ body:has(#game-guide.tilt-briefing[data-game="monster_escape"]:not([hidden])) .me-player.me-remote.me-practice .me-panel>[data-status].me-connection-error{position:absolute;left:8px;top:auto;bottom:8px;transform:none;width:1px;height:1px;padding:0;border:0;overflow:hidden;clip-path:inset(50%);}
+}
+
+/* Monster V3: one HUD row, leaving the remaining height for the board. */
+@media(min-width:701px) and (orientation:landscape){
+ body:has(#game-guide.tilt-briefing[data-game="monster_escape"]:not([hidden])) .me-player.me-remote.me-practice .me-panel{grid-template-columns:100px minmax(0,1fr) minmax(180px,1fr);grid-template-rows:36px minmax(0,1fr);gap:4px;}
+ body:has(#game-guide.tilt-briefing[data-game="monster_escape"]:not([hidden])) .me-player.me-remote.me-practice .me-map-strip{grid-column:2;grid-row:1;display:flex;flex-wrap:nowrap;gap:12px;justify-content:center;align-items:center;}
+ body:has(#game-guide.tilt-briefing[data-game="monster_escape"]:not([hidden])) .me-player.me-remote.me-practice .me-map-strip [data-map-name]{flex-basis:auto;white-space:nowrap;}
+ body:has(#game-guide.tilt-briefing[data-game="monster_escape"]:not([hidden])) .me-player.me-remote.me-practice .me-panel>header{grid-column:3;grid-row:1;justify-content:flex-end;}
+ body:has(#game-guide.tilt-briefing[data-game="monster_escape"]:not([hidden])) .me-player.me-remote.me-practice .me-board{grid-column:1/-1;grid-row:2;width:min(100%,calc(100cqh - 40px));}
+}
+
+/* Monster V4: center the map name independently of the right-side counters. */
+@media(min-width:1000px) and (orientation:landscape){
+ body:has(#game-guide.tilt-briefing[data-game="monster_escape"]:not([hidden])) .me-player.me-remote.me-practice .me-map-strip{display:contents;}
+ body:has(#game-guide.tilt-briefing[data-game="monster_escape"]:not([hidden])) .me-player.me-remote.me-practice .me-map-strip [data-map-name]{position:absolute;left:50%;top:5px;transform:translateX(-50%);line-height:36px;}
+ body:has(#game-guide.tilt-briefing[data-game="monster_escape"]:not([hidden])) .me-player.me-remote.me-practice .me-map-strip [data-survivors]{grid-column:2;grid-row:1;justify-self:end;align-self:center;white-space:nowrap;}
+ body:has(#game-guide.tilt-briefing[data-game="monster_escape"]:not([hidden])) .me-player.me-remote.me-practice .me-panel{grid-template-columns:100px minmax(0,1fr) max-content;gap:4px 12px;}
+ body:has(#game-guide.tilt-briefing[data-game="monster_escape"]:not([hidden])) .me-player.me-remote.me-practice .me-board{width:min(100%,calc(100cqh - 40px));}
+}
