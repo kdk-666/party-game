@@ -2,7 +2,7 @@ import json,subprocess
 from games.bomb_friend.game import BombWorld
 
 def test_preview_matches_fixed_tick_server_without_mutating_game():
-    rows=json.loads(subprocess.check_output(['node','tests/bomb_aim_cases.mjs'],text=True))
+    rows=json.loads(subprocess.check_output(['node','tests/bomb_aim_cases.mjs'],text=True, encoding="utf-8"))
     assert len(rows)==200
     for row in rows:
         w=BombWorld(['가'],row['map']);p=row['p'];w.players['가'].update({k:p[k] for k in ('x','z','dx','dz')})
