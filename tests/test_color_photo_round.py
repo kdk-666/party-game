@@ -104,6 +104,7 @@ def test_photo_is_rejected_after_server_deadline_even_if_flag_is_still_true(monk
 
 def test_previous_round_packet_is_rejected_during_next_real_round(monkeypatch):
     monkeypatch.setattr(color_hunt, "RESULT_SECONDS", 0)
+    monkeypatch.setattr(color_hunt, "REVEAL_SECONDS", 0)
     monkeypatch.setattr(color_hunt, "ROUND_SECONDS", 3)
     events = []
 
@@ -134,6 +135,7 @@ def test_previous_round_packet_is_rejected_during_next_real_round(monkeypatch):
 def test_only_stale_photos_still_count_as_not_submitted(monkeypatch):
     monkeypatch.setattr(color_hunt, "COUNTDOWN", 0)
     monkeypatch.setattr(color_hunt, "RESULT_SECONDS", 0)
+    monkeypatch.setattr(color_hunt, "REVEAL_SECONDS", 0)
     monkeypatch.setattr(color_hunt, "ROUND_SECONDS", 3)
     monkeypatch.setattr(color_hunt, "ROUNDS", 2)
     events = []
@@ -213,6 +215,7 @@ def test_websocket_passes_round_token_to_game(monkeypatch):
 
 def test_round_tokens_are_distinct_even_between_game_instances(monkeypatch):
     monkeypatch.setattr(color_hunt, "RESULT_SECONDS", 0)
+    monkeypatch.setattr(color_hunt, "REVEAL_SECONDS", 0)
     monkeypatch.setattr(color_hunt, "ROUND_SECONDS", 2)
     events = []
 

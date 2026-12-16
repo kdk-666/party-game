@@ -257,7 +257,7 @@ function setupGameGuide(ws, getName) {
       round.textContent = `ROUND ${data.round} / ${data.total_rounds}`;
       title.textContent = data.game_name || '게임 설명';
       renderRules(guide, data.instructions); renderExtra(guide, data.game_data); renderMotion();
-      arrangeTiltBriefing(['tilt_ball', 'bomb_friend', 'monster_escape', 'ring_flight', 'red_light'].includes(gameId) && data.practice === true && overlay.dataset.practicePlayer === 'false');
+      arrangeTiltBriefing(['tilt_ball', 'bomb_friend', 'monster_escape', 'ring_flight', 'red_light', 'color_hunt'].includes(gameId) && data.practice === true && overlay.dataset.practicePlayer === 'false');
       overlay.hidden = false; setTimer(data.remaining); renderPlayers(data);
       prepActive = true; playPrepMusic();
     } else if (msg.type === 'preparation_update' && token && data.token === token) {

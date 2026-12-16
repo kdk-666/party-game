@@ -8,6 +8,7 @@ from server.match import Match
 def run_rounds(monkeypatch, names, submissions, similarity=50):
     monkeypatch.setattr(color_hunt, "COUNTDOWN", 0)
     monkeypatch.setattr(color_hunt, "RESULT_SECONDS", 0)
+    monkeypatch.setattr(color_hunt, "REVEAL_SECONDS", 0)
     monkeypatch.setattr(color_hunt, "ROUND_SECONDS", 3)
     monkeypatch.setattr(color_hunt, "ROUNDS", len(submissions))
     monkeypatch.setattr(color_hunt, "center_average_color", lambda raw: (0, 0, 0))

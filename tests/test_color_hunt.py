@@ -18,6 +18,7 @@ def data_url(color, round_token):
 def fast(monkeypatch):
     monkeypatch.setattr(color_hunt, "COUNTDOWN", 0)
     monkeypatch.setattr(color_hunt, "RESULT_SECONDS", 0)
+    monkeypatch.setattr(color_hunt, "REVEAL_SECONDS", 0)
     monkeypatch.setattr(color_hunt, "ROUND_SECONDS", 2)
     monkeypatch.setattr(color_hunt, "ROUNDS", 2)
 
@@ -128,3 +129,24 @@ def test_virtual_photo_does_not_cross_rounds(monkeypatch):
         assert not g.round_scores
 
     asyncio.run(scenario())
+
+
+def test_reveal_blocks_photo_and_search_opens(monkeypatch):
+    monkeypatch.setattr(color_hunt, 'REVEAL_SECONDS', 0.01)
+    monkeypatch.setattr(color_hunt, 'RESULT_SECONDS', 0)
+    events = []
+    async def scenario():
+        async def broadcast(msg):
+            events.append(msg['type'])
+            if msg['type'] == 'ch_reveal':
+                assert not g.accepting
+                await g.on_photo('a', data_url(g.target, g.round_token))
+                assert not g.round_scores
+            elif msg['type'] == 'ch_round':
+                assert g.accepting
+                await g.on_photo('a', data_url(g.target, g.round_token))
+        g = ColorHunt(['a'], broadcast)
+        await g.play_round(0, 3, '빨강', '#d32f2f')
+        assert g.totals['a'] >= 95
+    asyncio.run(scenario())
+    assert events == ['ch_reveal', 'ch_photo_rejected', 'ch_round', 'ch_submitted', 'ch_round_result']

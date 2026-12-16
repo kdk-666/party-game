@@ -11,7 +11,8 @@ from games.color_hunt.color_utils import center_average_color, hex_to_rgb, simil
 
 ROUNDS = 3               # 한 게임에서 제시하는 색의 개수
 COUNTDOWN = 3            # 시작 전 대기(초)
-ROUND_SECONDS = 25       # 색 하나당 촬영 제한시간(초)
+REVEAL_SECONDS = 3
+ROUND_SECONDS = 15       # 색 하나당 촬영 제한시간(초)
 RESULT_SECONDS = 5       # 결과를 보여주는 시간(초)
 MAX_IMAGE_BYTES = 500_000
 RANK_POINTS = [1000, 700, 500, 300]   # 대회 점수 (무궁화와 같은 방식)
@@ -26,6 +27,13 @@ COLORS = [
     ("파랑", "#1565c0"),
     ("보라", "#7b1fa2"),
     ("분홍", "#f06292"),
+]
+
+
+COLOR_TIERS = [
+    [COLORS[i] for i in (0, 2, 3, 5)],
+    [COLORS[i] for i in (1, 4, 6, 7)],
+    [("민트", "#80cbc4"), ("베이지", "#d7c4a3"), ("남색", "#263b68")],
 ]
 
 
@@ -51,7 +59,7 @@ class ColorHunt:
         await self.broadcast({"type": "countdown", "data": {}})
         await asyncio.sleep(COUNTDOWN)
 
-        colors = random.sample(COLORS, min(ROUNDS, len(COLORS)))
+        colors = [random.choice(COLOR_TIERS[i % len(COLOR_TIERS)]) for i in range(ROUNDS)]
         for index, (name, hex_color) in enumerate(colors):
             if not self.connected:
                 break
@@ -84,12 +92,11 @@ class ColorHunt:
         self.practice = True
         self.running = True
         index = 0
-        colors = list(COLORS)
-        random.shuffle(colors)
+        colors = [random.choice(tier) for tier in COLOR_TIERS]
         try:
             while self.connected and remaining() > 0:
                 name, color = colors[index % len(colors)]
-                await self.play_round(index, 0, name, color, seconds=min(ROUND_SECONDS, remaining()))
+                await self.play_round(index, 0, name, color, seconds=min(ROUND_SECONDS, max(0, remaining() - REVEAL_SECONDS)))
                 index += 1
         finally:
             self.accepting = False
@@ -102,11 +109,18 @@ class ColorHunt:
         self.round_rgb = {}
         self.all_in.clear()
         self.round_token = secrets.token_urlsafe(16)
+        self.accepting = False
+        self.round_deadline = asyncio.get_running_loop().time() + REVEAL_SECONDS
+        await self.broadcast({"type": "ch_reveal", "data": {
+            "index": index + 1, "total": total, "color_name": color_name,
+            "hex": hex_color, "seconds": REVEAL_SECONDS, "round_token": self.round_token,
+            "practice": self.practice, "participants": sorted(self.connected)}})
+        await asyncio.sleep(max(0, self.round_deadline - asyncio.get_running_loop().time()))
         self.round_deadline = asyncio.get_running_loop().time() + seconds
         self.accepting = True
         await self.broadcast({"type": "ch_round", "data": {
             "index": index + 1, "total": total, "color_name": color_name,
-            "hex": hex_color, "seconds": seconds, "round_token": self.round_token, "practice": self.practice}})
+            "hex": hex_color, "seconds": seconds, "round_token": self.round_token, "practice": self.practice, "participants": sorted(self.connected)}})
         bots = [asyncio.create_task(self.submit_virtual_photo(n, self.round_token, self.target))
                 for n in sorted(set(self.virtual_players) & self.connected)]
         try:
@@ -174,7 +188,7 @@ class ColorHunt:
         self.round_rgb[name] = list(rgb)
         self.submitted.add(name)
         await self.broadcast({"type": "ch_submitted", "data": {
-            "names": sorted(self.round_scores), "round_token": token}})
+            "names": sorted(self.round_scores), "participants": sorted(self.connected), "round_token": token}})
         self._check_all_in()
 
     async def on_motion(self, name, value):

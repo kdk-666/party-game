@@ -36,7 +36,7 @@ class DisplaySession:
     color_delivery_ready: bool = False
     phase_ready: bool = False
     color_forced: bool = False
-    last_color_token: str | None = None
+    last_color_token: tuple[str, str] | None = None
     color_poll_token: str | None = None
     color_last_poll: float | None = None
     resume_token: str | None = None
@@ -56,15 +56,15 @@ color_round = None
 color_round_deadline = None
 color_run_id = 0
 controller_phase = {'phase':'waiting', 'game':None, 'seq':0}
-COLOR_EVENTS = {'practice_end', 'ch_round', 'ch_submitted', 'ch_photo_error', 'ch_photo_rejected', 'ch_round_result', 'ch_over', 'round_result', 'game_cancelled', 'match_cancelled', 'match_error'}
+COLOR_EVENTS = {'practice_end', 'ch_reveal', 'ch_round', 'ch_submitted', 'ch_photo_error', 'ch_photo_rejected', 'ch_round_result', 'ch_over', 'round_result', 'game_cancelled', 'match_cancelled', 'match_error'}
 
 
 async def send_color_event(session, event, run_id=None, round_token=None):
     if (not session.active or not session.color_delivery_ready or session.controller is None
             or session.game != 'color_hunt' or session.photo_handler is None or session.owner_name is None):
         return
-    if event.get('type') == 'ch_round':
-        token = event.get('data', {}).get('round_token')
+    if event.get('type') in {'ch_reveal', 'ch_round'}:
+        token = (event.get('type'), event.get('data', {}).get('round_token'))
         if token == session.last_color_token:
             return
         session.last_color_token = token
@@ -80,7 +80,7 @@ async def send_current_color_round(session):
     remaining = max(0.0, color_round_deadline - time.monotonic())
     if remaining <= 0:
         return
-    event = {'type':'ch_round', 'data':{**color_round['data'], 'seconds':remaining}}
+    event = {'type':color_round['type'], 'data':{**color_round['data'], 'seconds':remaining}}
     await send_color_event(session, event)
 
 
@@ -136,16 +136,16 @@ async def broadcast_color_event(event, deadline=None):
     if kind not in COLOR_EVENTS or (kind == 'practice_end' and color_round is None and not any(s.game == 'color_hunt' for s in sessions)):
         return
     old_token = color_round['data'].get('round_token') if color_round else None
-    if kind == 'ch_round':
+    if kind in {'ch_reveal', 'ch_round'}:
         if color_run_id == 0:
             color_run_id = 1
-        color_round = {'type':'ch_round', 'data':dict(event['data'])}
+        color_round = {'type':kind, 'data':dict(event['data'])}
         color_round_deadline = deadline if deadline is not None else time.monotonic() + event['data']['seconds']
     elif kind in {'practice_end', 'ch_round_result', 'ch_over', 'round_result', 'game_cancelled', 'match_cancelled', 'match_error'}:
         color_round = None
         color_round_deadline = None
     targets = [s for s in list(sessions) if s.game == 'color_hunt']
-    if kind == 'ch_round':
+    if kind in {'ch_reveal', 'ch_round'}:
         await asyncio.gather(*(send_current_color_round(s) for s in targets))
     else:
         run_id = color_run_id
@@ -170,7 +170,7 @@ async def broadcast_controller_phase(event, owners):
         phase, game = 'prepare', data.get('game_id')
     elif kind == 'countdown':
         phase = 'starting'
-    elif kind in {'tb_state', 'me_state', 'bomb_state', 'flight_state', 'fs_state', 'sp_state', 'ch_round'} or (kind == 'state' and game == 'red_light'):
+    elif kind in {'tb_state', 'me_state', 'bomb_state', 'flight_state', 'fs_state', 'sp_state', 'ch_reveal', 'ch_round'} or (kind == 'state' and game == 'red_light'):
         if data.get('practice') or old['phase'] not in {'prepare', 'starting'}:
             return
         phase = 'playing'
@@ -385,7 +385,7 @@ async def remote_color_state(body: dict):
         if color_round is not None and color_round_deadline is not None:
             remaining = max(0.0, color_round_deadline - time.monotonic())
             if remaining > 0:
-                data['event'] = {'type':'ch_round', 'data':{**color_round['data'], 'seconds':remaining}}
+                data['event'] = {'type':color_round['type'], 'data':{**color_round['data'], 'seconds':remaining}}
     return JSONResponse(data, headers={'Cache-Control':'no-store'})
 
 

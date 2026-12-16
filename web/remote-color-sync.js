@@ -2,7 +2,7 @@
 // The socket still carries photos, acknowledgements and results.
 function createRemoteColorSync(options) {
   let token = null, epoch = 0, timer = null, activeRequest = null, modeRevision = 0;
-  let run = null, lastIndex = 0, lastToken = null, runClosed = false;
+  let lastPhase = null, run = null, lastIndex = 0, lastToken = null, runClosed = false;
   const closedTokens = new Set();
 
   function deliver(event, nextRun, eventToken, adjustment = 0, fromPoll = false) {
@@ -12,17 +12,17 @@ function createRemoteColorSync(options) {
       run = nextRun; lastIndex = 0; lastToken = null; runClosed = false; closedTokens.clear();
     }
     const d = event.data || {};
-    if (event.type === 'ch_round') {
+    if (event.type === 'ch_round' || event.type === 'ch_reveal') {
       const id = d.round_token, index = d.index;
       if (runClosed || typeof id !== 'string' || !id || !Number.isInteger(index) || index < 1 || closedTokens.has(id)) return;
       const seconds = Number.isFinite(d.seconds) ? Math.max(0, d.seconds - adjustment) : 0;
-      if (id === lastToken) {
-        if (fromPoll) options.dispatch({type:'ch_clock', data:{round_token:id, seconds}});
+      if (id === lastToken && (event.type === lastPhase || lastPhase === 'ch_round')) {
+        if (fromPoll && event.type === lastPhase) options.dispatch({type:'ch_clock', data:{round_token:id, seconds}});
         return;
       }
-      if (index <= lastIndex || seconds <= 0) return;
-      lastIndex = index; lastToken = id;
-      options.dispatch({type:'ch_round', data:{...d, seconds}});
+      if (index < lastIndex || (index === lastIndex && id !== lastToken) || seconds <= 0) return;
+      lastIndex = index; lastToken = id; lastPhase = event.type;
+      options.dispatch({type:event.type, data:{...d, seconds}});
       return;
     }
     if (event.type === 'ch_round_result' && eventToken) {

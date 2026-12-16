@@ -571,3 +571,20 @@ body:has(#game-guide.tilt-briefing:not([hidden])) > .remote-connection-compact {
 #game-guide.tilt-briefing[data-game="red_light"] [data-motion="shake"] .rl-motion-person{animation:rl-guide-bounce .32s ease-in-out infinite alternate;}
 @keyframes rl-guide-bounce{from{transform:translateY(2px)}to{transform:translateY(-5px)}}
 @media(prefers-reduced-motion:reduce){#game-guide.tilt-briefing[data-game="red_light"] [data-motion="shake"] .rl-motion-person{animation:none;}}
+
+/* Color Hunt: shared briefing, matching objects and camera framing. */
+#game-guide.tilt-briefing[data-game="color_hunt"] .guide-card{background:linear-gradient(to right,transparent 66%,#f5effb 66%);}
+#game-guide.tilt-briefing[data-game="color_hunt"] .tilt-brief-aside{background:#f5effb;gap:clamp(6px,1.2vh,12px);}
+#game-guide.tilt-briefing[data-game="color_hunt"] .guide-button:not(:disabled){background:#7046a3;}
+#game-guide.tilt-briefing[data-game="color_hunt"] .guide-motion-art{background:#e8def5;height:clamp(70px,13vh,120px);gap:12px;}
+#game-guide.tilt-briefing[data-game="color_hunt"] .guide-motion-device{position:relative;animation:none;width:42px;height:66px;border:3px solid #51426b;border-radius:9px;background:#fff;flex:none;}
+#game-guide.tilt-briefing[data-game="color_hunt"] .guide-motion-device span{font-size:0;animation:none;}
+#game-guide.tilt-briefing[data-game="color_hunt"] [data-motion="color"] .guide-motion-device span{display:block;width:25px;height:30px;border-radius:4px;background:#e76b75;animation:ch-guide-colors 4s step-end infinite;}
+#game-guide.tilt-briefing[data-game="color_hunt"] [data-motion="color"] .guide-motion-art::after{content:'';width:46px;height:46px;border-radius:50%;background:#e76b75;box-shadow:inset -6px -6px 0 #0001;animation:ch-guide-colors 4s step-end infinite;}
+#game-guide.tilt-briefing[data-game="color_hunt"] [data-motion="photo"] .guide-motion-device span{display:block;width:30px;height:42px;background:radial-gradient(circle,#e76b75 0 27%,#fff 29% 32%,transparent 34%),#cbd7e2;border-radius:3px;animation:ch-guide-capture 3s infinite;}
+#game-guide.tilt-briefing[data-game="color_hunt"] [data-motion="photo"] .guide-motion-art::after{content:'✓';font-size:26px;font-weight:900;color:#7046a3;animation:ch-guide-confirm 3s infinite;}
+#game-guide.tilt-briefing[data-game="color_hunt"] .guide-rules li:first-child{display:flex;}
+@keyframes ch-guide-colors{0%,100%{background-color:#e76b75}33%{background-color:#5aa77c}66%{background-color:#518dd3}}
+@keyframes ch-guide-capture{0%,45%,65%,100%{opacity:1}55%{opacity:.2}}
+@keyframes ch-guide-confirm{0%,55%{opacity:0}65%,100%{opacity:1}}
+@media(prefers-reduced-motion:reduce){#game-guide.tilt-briefing[data-game="color_hunt"] .guide-motion-art::after,#game-guide.tilt-briefing[data-game="color_hunt"] .guide-motion-device span{animation:none!important;}}

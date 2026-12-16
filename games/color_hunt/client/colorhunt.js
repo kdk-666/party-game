@@ -21,6 +21,7 @@ function setupColorHunt(ws, role, getName) {
     document.body.appendChild(root);
   }
   if (remotePlayer) root.className = 'ch-screen ch-remote';
+  const phone = role === "player" && !remotePlayer;
   const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
   const rgbCss = (c) => c ? "rgb(" + c[0] + "," + c[1] + "," + c[2] + ")" : "#eee";
   let timerId = null, deadline = 0, submitted = false, photoData = null, round = null, lastPhoneConnected = null;
@@ -44,7 +45,7 @@ function setupColorHunt(ws, role, getName) {
 
   function hide() {
     stopCamera(); clearInterval(timerId); round = null; pendingToken = null; photoData = null;
-    root.classList?.remove?.("ch-practice");
+    root.classList?.remove?.("ch-practice", "ch-phone-round");
     root.hidden = true; root.innerHTML = ""; root.style.background = "";
   }
   function startTimer(seconds) {
@@ -58,6 +59,7 @@ function setupColorHunt(ws, role, getName) {
         lastPhoneConnected = !!window.remoteControllerConnected;
         setMsg(lastPhoneConnected ? '휴대폰에서 촬영을 기다리고 있어요.' : '휴대폰 연결이 끊겼어요. 연결을 확인해 주세요.');
       }
+      if (remaining > 0 && similarityTimer) similarityTimer();
       if (remaining === 0) {
         if (remotePlayer && !submitted) setMsg('촬영 시간이 끝났어요.');
         stopCamera();
@@ -70,9 +72,11 @@ function setupColorHunt(ws, role, getName) {
   }
 
   // ---- 카메라: 페이지 안에서 바로 촬영 (앱 전환 없음 -> 연결이 안 끊긴다) ----
-  let stream = null, useFile = false, cameraGeneration = 0;
+  let cameraGranted = false;
+  let stream = null, useFile = false, cameraGeneration = 0, similarityTimer = null;
 
   function stopCamera() {
+    similarityTimer = null;
     cameraGeneration += 1; // 대기 중인 카메라 요청도 무효화한다.
     if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
   }
@@ -90,7 +94,7 @@ function setupColorHunt(ws, role, getName) {
     if (m) m.textContent = text;
   }
   function isCurrentRound(token, area) {
-    return typeof token === "string" && token.length > 0 && round && round.round_token === token &&
+    return typeof token === "string" && token.length > 0 && round && !round.reveal && round.round_token === token &&
       !root.hidden && !submitted && ws.readyState === WebSocket.OPEN && Date.now() < deadline &&
       area && document.getElementById("ch-area") === area;
   }
@@ -126,10 +130,44 @@ function setupColorHunt(ws, role, getName) {
       return;
     }
     stream = requestedStream;
+    cameraGranted = true;
     area.innerHTML = '<div class="ch-cam"><video id="ch-video" playsinline autoplay muted></video>' +
-      '<canvas class="ch-aim" data-ring="' + round.hex + '"></canvas></div><br><button id="ch-shot" class="ch-btn">📸 촬영</button>';
+      '<canvas class="ch-aim" data-ring="' + round.hex + '"></canvas></div><div id="ch-gauge" class="ch-gauge"><span id="ch-similarity">--%</span></div><p id="ch-light" class="ch-note"></p><button id="ch-shot" class="ch-btn">📸 촬영</button>';
     const video = document.getElementById("ch-video");
     video.srcObject = stream;
+    const sample = document.createElement("canvas");
+    let high = false;
+    similarityTimer = () => {
+      if (!isCurrent() || !video.videoWidth || !video.videoHeight) return;
+      const k = Math.min(1, 240 / Math.max(video.videoWidth, video.videoHeight));
+      sample.width = Math.max(1, Math.round(video.videoWidth * k));
+      sample.height = Math.max(1, Math.round(video.videoHeight * k));
+      const ctx = sample.getContext("2d", {willReadFrequently:true});
+      ctx.drawImage(video, 0, 0, sample.width, sample.height);
+      const d = Math.max(2, Math.min(Math.floor(sample.width * .28), sample.width, sample.height));
+      const pixels = ctx.getImageData(Math.floor((sample.width-d)/2), Math.floor((sample.height-d)/2), d, d).data;
+      const rgb = [0,0,0]; let count = 0;
+      for (let y=0;y<d;y++) for (let x=0;x<d;x++) {
+        if ((x+.5-d/2)**2+(y+.5-d/2)**2 > (d/2)**2) continue;
+        for (let i=0;i<3;i++) rgb[i]+=pixels[(y*d+x)*4+i];
+        count++;
+      }
+      const target = round.hex.slice(1).match(/../g).map(v=>parseInt(v,16));
+      const lab = rgb => {
+        const [r,g,b] = rgb.map(v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4;});
+        const f = v=>v>.008856?Math.cbrt(v):7.787*v+16/116;
+        const x=f((.4124*r+.3576*g+.1805*b)/.95047), y=f(.2126*r+.7152*g+.0722*b), z=f((.0193*r+.1192*g+.9505*b)/1.08883);
+        return [116*y-16,500*(x-y),200*(y-z)];
+      };
+      const a=lab(target), b=lab(rgb.map(v=>Math.round(v/count)));
+      const weight=Math.hypot(a[1],a[2])<12?1:0.3;
+      const score=Math.round(Math.max(0,100*(1-Math.hypot(Math.sqrt(weight)*(a[0]-b[0]),a[1]-b[1],a[2]-b[2])/70)));
+      const el=document.getElementById("ch-similarity"); if(el) el.textContent=score+"%";
+      const gauge=document.getElementById("ch-gauge"); if(gauge) gauge.style.setProperty("--progress",score+"%");
+      const light=document.getElementById("ch-light"); if(light) light.textContent=b[0]<18?"조명이 너무 어두워요":"예상 유사도";
+      if(score>=90 && !high) { high=true; if(typeof navigator!=="undefined" && navigator.vibrate) navigator.vibrate(60); }
+      if(score<85) high=false;
+    };
     setMsg("동그라미 안에 물건을 가득 담고 촬영하세요");
     paintColors();
     document.getElementById("ch-shot").onclick = () => {
@@ -195,27 +233,36 @@ function setupColorHunt(ws, role, getName) {
     });
   }
 
-  function showRound(d) {
+  function showRound(d, reveal = false) {
     stopCamera();
-    round = d; submitted = false; pendingToken = null; photoData = null; lastPhoneConnected = null;
+    round = {...d, reveal}; submitted = false; pendingToken = null; photoData = null; lastPhoneConnected = null;
     root.hidden = false;
+    root.classList?.toggle?.("ch-phone-round", phone && !reveal);
     root.classList?.toggle?.("ch-practice", !!d.practice && (remotePlayer || role === "host"));
     const head = '<p class="ch-note">' + (d.practice ? "연습 · 도전 " + d.index : "컬러헌트 " + d.index + " / " + d.total) + ' · 남은 시간 <b id="ch-time"></b>초</p>' +
-      '<p class="ch-big">' + esc(d.color_name) + ' 색을 찾아라!</p>' +
-      '<canvas class="ch-swatch" data-color="' + d.hex + '"></canvas>';
+      '<p class="ch-big">' + esc(d.color_name) + (reveal ? ' 색을 기억하세요!</p>' : ' 색을 찾아라!</p>') +
+      (reveal ? '<canvas class="ch-swatch" data-color="' + d.hex + '"></canvas>' : '<div class="ch-swatch ch-hidden-color">기억한 색의 물건을 찾으세요</div><p id="ch-progress" class="ch-note" role="status">제출 0 / ' + (d.participants || []).length + '</p>');
+    if (reveal) {
+      root.innerHTML = head + '<p class="ch-note">색상 공개 중 · 촬영은 잠시 후 시작됩니다</p>';
+      paintColors(); startTimer(d.seconds); return;
+    }
     if (role === "host") {
       root.innerHTML = head + '<p class="ch-note">폰으로 이 색과 비슷한 물건을 찍어요</p><div id="ch-who"></div>';
     } else if (remotePlayer) {
       root.innerHTML = head + '<div id="ch-area"><p class="ch-note">휴대폰 카메라로 물건을 찍어 보내세요.</p></div>' +
         '<p id="ch-msg" class="ch-note" role="status">휴대폰에서 촬영을 기다리고 있어요.</p>';
     } else {
-      root.innerHTML = head +
+      root.innerHTML = head.replace(/<div class="ch-swatch ch-hidden-color">.*?<\/div>/, "") +
         '<div id="ch-area"><button id="ch-cam-btn" class="ch-btn">📷 카메라 켜기</button></div>' +
         '<p id="ch-msg" class="ch-note">물건을 화면 가운데에 크게 담아 주세요</p>';
       document.getElementById("ch-cam-btn").onclick = startCapture;
     }
     paintColors();
     startTimer(d.seconds);
+    if (phone && window.COLOR_REMOTE_PHONE && cameraGranted && navigator.mediaDevices?.getUserMedia && !useFile) {
+      // Keep the manual button available while permission is pending.
+      startCapture();
+    }
   }
 
   async function onPick(e, token) {
@@ -238,13 +285,15 @@ function setupColorHunt(ws, role, getName) {
     stopCamera();
     clearInterval(timerId);
     round = null; pendingToken = null; photoData = null;
-    const rows = Object.keys(d.results).sort((a, b) => d.results[b].score - d.results[a].score).map(n => {
+    const ordered = Object.keys(d.results).sort((a, b) => Number(!!d.results[b].rgb)-Number(!!d.results[a].rgb) || d.results[b].score - d.results[a].score);
+    const rows = ordered.map(n => {
       const r = d.results[n];
-      return '<div class="ch-row"><canvas class="ch-chip" data-color="' + rgbCss(r.rgb) + '"></canvas>' +
+      return '<div class="ch-row ch-ranked"><strong>' + (r.rgb ? ordered.findIndex(m => d.results[m].rgb && d.results[m].score === r.score)+1 : "–") + '</strong><canvas class="ch-chip" data-color="' + rgbCss(r.rgb) + '"></canvas>' +
         '<span>' + esc(n) + '</span><b>' + (r.rgb ? r.score + "점" : "미제출 0점") + '</b>' +
         (d.practice ? "" : '<span class="ch-note">(합계 ' + d.totals[n] + ')</span>') + '</div>';
     }).join("");
     root.hidden = false;
+    root.classList?.remove?.("ch-phone-round");
     root.innerHTML = '<p class="ch-note">' + esc(d.color_name) + ' 결과</p>' +
       '<canvas class="ch-swatch" style="height:90px" data-color="' + d.hex + '"></canvas>' + rows;
     paintColors();
@@ -255,6 +304,7 @@ function setupColorHunt(ws, role, getName) {
     clearInterval(timerId);
     round = null; pendingToken = null; photoData = null;
     root.hidden = false;
+    root.classList?.remove?.("ch-phone-round");
     root.style.background = '#f8f6ff';
     const noSubmissions = new Set(d.not_submitted || []);
     const me = role === "player" ? getName() : null;
@@ -315,12 +365,15 @@ function setupColorHunt(ws, role, getName) {
 
   ws.addEventListener("message", (event) => {
     const msg = JSON.parse(event.data), d = msg.data || {};
-    if (msg.type === "ch_round") showRound(d);
+    if (msg.type === "ch_reveal") showRound(d, true);
+    else if (msg.type === "ch_round") showRound(d);
     else if (msg.type === 'ch_clock' && round && d.round_token === round.round_token && Number.isFinite(d.seconds)) {
       // A poll carries a fresh server deadline; never lengthen a running timer.
       deadline = Math.min(deadline, Date.now() + Math.max(0, d.seconds) * 1000);
     }
     else if (msg.type === "ch_submitted" && round && d.round_token === round.round_token) {
+      const progress = document.getElementById("ch-progress");
+      if(progress) progress.textContent = "제출 " + d.names.length + " / " + (d.participants || round.participants || d.names).length + " · " + d.names.join(", ");
       if (role === "host") {
         const who = document.getElementById("ch-who");
         if (who) who.textContent = "제출: " + d.names.join(", ");
