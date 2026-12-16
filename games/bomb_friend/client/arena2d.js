@@ -3,13 +3,12 @@ import {MAP_OBSTACLES,CLASSIC} from './world.js';
 import {EXPLOSION_DURATION,PARTICLE_COUNT,explosionParticle} from './explosion.js';
 import {createBombMotion} from './bomb-motion.js';
 import {createPlayerMotion} from './player-motion.js';
-import {createAimPreview} from './aim-preview.js';
 import {wallPalette} from './wall-palette.js';
 import {holdGauge} from './hold-gauge.js';
 export function createBombArena2D(canvas,{reducedMotion=false}={}) {
   const ctx=canvas.getContext('2d'); if(!ctx)throw new Error('2D canvas unavailable');
   const colors=['#72c5b1','#ffbc68','#ed8f9f','#b7a2e7'];
-  let blast=null,bounce=null;const bombMotion=createBombMotion({reducedMotion}),playerMotions=new Map(),aimPreview=createAimPreview();
+  let blast=null,bounce=null;const bombMotion=createBombMotion({reducedMotion}),playerMotions=new Map();
   function effect(e,now){if(e.type==='explosion')blast={x:e.x,z:e.z,at:now};else if(e.type==='bounce'){bombMotion.impact(now);if(!reducedMotion)bounce={x:e.x,y:e.y,z:e.z,at:now}}}
   function draw(state,now,{flash=false,viewer=null}={}) {
     if(!state)return;
@@ -22,8 +21,6 @@ export function createBombArena2D(canvas,{reducedMotion=false}={}) {
     ctx.fillStyle='#90d5b4';ctx.beginPath();ctx.roundRect(pad-8,top-8,size+16,size+16,18);ctx.fill();ctx.fillStyle='#fff9e5';ctx.fillRect(pad,top,size,size);
     for(let i=0;i<7;i++)for(let j=0;j<7;j++)if((i+j)%2===0){ctx.fillStyle='#f3f1db';ctx.fillRect(pad+i*size/7,top+j*size/7,size/7,size/7)}
     for(const o of (MAP_OBSTACLES[state.map_name]||MAP_OBSTACLES[CLASSIC])){const x=px(o.x-o.w/2),y=py(o.z-o.d/2),w=o.w*unit,h=o.d*unit;ctx.fillStyle='#34483b55';ctx.beginPath();ctx.roundRect(x+3,y+5,w,h,6);ctx.fill();ctx.fillStyle=wallPalette(o).body;ctx.beginPath();ctx.roundRect(x,y,w,h,Math.min(8,w*.2,h*.2));ctx.fill();ctx.strokeStyle=wallPalette(o).edge;ctx.lineWidth=3;ctx.stroke();ctx.fillStyle='#fff8de';ctx.beginPath();ctx.roundRect(x+w*.19,y+h*.2,w*.62,h*.28,4);ctx.fill();ctx.fillStyle='#577a6b';for(const dx of [.38,.62]){ctx.beginPath();ctx.arc(x+w*dx,y+h*.65,Math.max(2,unit*.07),0,Math.PI*2);ctx.fill()}if(o.color==='#f3c576'){ctx.fillStyle='#e2a249';ctx.beginPath();ctx.arc(x+w*.5,y+h*.34,Math.max(2,unit*.07),0,Math.PI*2);ctx.fill()}else if(o.color==='#b2d7ee'){ctx.strokeStyle='#81b9d5';ctx.lineWidth=1.5;for(const a of [.38,.50,.62]){ctx.beginPath();ctx.moveTo(x+w*a,y+h*.25);ctx.lineTo(x+w*a,y+h*.42);ctx.stroke()}}else if(o.color==='#efaaa1'){ctx.strokeStyle='#e99480';ctx.lineWidth=2;for(const a of [.38,.50,.62]){ctx.beginPath();ctx.moveTo(x+w*a,y+h*.25);ctx.lineTo(x+w*(a+.04),y+h*.42);ctx.stroke()}}}
-    const aim=aimPreview(state);
-    if(aim){ctx.save();ctx.strokeStyle='#d36b55';ctx.lineWidth=Math.max(2,unit*.07);ctx.setLineDash([unit*.18,unit*.15]);ctx.beginPath();aim.forEach((p,i)=>i?ctx.lineTo(px(p.x),py(p.z)):ctx.moveTo(px(p.x),py(p.z)));ctx.stroke();ctx.setLineDash([]);for(const p of aim)if(p.hit){ctx.fillStyle='#e9ac39';ctx.beginPath();ctx.arc(px(p.x),py(p.z),unit*.10,0,Math.PI*2);ctx.fill()}const end=aim[aim.length-1];ctx.strokeStyle='#dc9b30';ctx.lineWidth=Math.max(2,unit*.06);ctx.beginPath();ctx.arc(px(end.x),py(end.z),unit*.18,0,Math.PI*2);ctx.stroke();ctx.restore()}
     for(const ash of state.ashes){const x=px(ash.x),y=py(ash.z);ctx.fillStyle='#5d5c5a55';ctx.beginPath();ctx.ellipse(x,y,r*1.3,r*.45,0,0,Math.PI*2);ctx.fill();for(const [dx,dz,s,c] of [[0,0,.62,'#88847f'],[-.55,.1,.4,'#5c5b60'],[.48,-.15,.35,'#6d6b6b'],[-.2,-.32,.3,'#aaa49a'],[.14,.28,.32,'#67656a'],[-.8,-.18,.2,'#88847f']]){ctx.fillStyle=c;ctx.fillRect(x+dx*r-s*r/2,y+dz*r-s*r/3,s*r,s*r*.65)}}
     Object.entries(state.players).forEach(([name,p],i)=>{
       if(!p.alive||!p.connected){playerMotions.delete(name);return}

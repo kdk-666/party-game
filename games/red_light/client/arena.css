@@ -105,3 +105,35 @@
 
 .rl-transition[hidden] { display:none !important; }
 .rl-transition { position:absolute; z-index:5; inset:0; display:grid; place-items:center; background:rgba(12,28,38,.48); color:white; font-size:clamp(22px,5vw,54px); font-weight:900; text-align:center; text-shadow:0 2px 12px #000; pointer-events:none; }
+
+.rl-pose-panel[hidden] { display:none !important; }
+.rl-pose-panel { position:absolute; z-index:6; top:88px; right:16px; width:min(26vw,260px); height:min(20vw,180px); min-height:100px; overflow:hidden; border:2px solid #66768c; border-radius:12px; background:#17202d; color:white; box-shadow:0 4px 18px #0009; }
+.rl-pose-panel .rl-pose-video { width:100%; height:100%; object-fit:cover; transform:scaleX(-1); }
+.rl-pose-panel button { position:absolute; z-index:2; top:8px; left:8px; padding:8px 12px; border:0; border-radius:8px; background:#ffd166; color:#111; font-weight:bold; cursor:pointer; }
+.rl-pose-panel span { position:absolute; z-index:1; bottom:0; left:0; right:0; padding:4px 8px; background:#0009; font-size:13px; }
+.rl-pose-panel.is-live { right:8px; width:136px; height:106px; min-height:0; }
+
+/* Shared briefing: leave the common header and readiness footer unobstructed. */
+@media (min-width:701px) and (orientation:landscape){
+ body:has(#game-guide.tilt-briefing[data-game="red_light"]:not([hidden])) .rl-arena.rl-practice-shared{inset:88px 34% 112px 0;overflow:hidden;background:#d6e8d9;}
+ body:has(#game-guide.tilt-briefing[data-game="red_light"]:not([hidden])) .rl-arena.is-remote.rl-practice .rl-board{max-width:min(100%,calc(100dvh - 216px));}
+ body:has(#game-guide.tilt-briefing[data-game="red_light"]:not([hidden])) .rl-arena.is-remote.rl-practice .rl-pose-panel{top:auto;bottom:12px;right:12px;width:clamp(120px,15vw,220px);height:clamp(100px,15vh,160px);}
+ body:has(#game-guide.tilt-briefing[data-game="red_light"]:not([hidden])) .rl-arena.is-host.rl-practice .rl-arena-shell{display:flex;flex-direction:column;min-height:0;padding:8px 16px;}
+ body:has(#game-guide.tilt-briefing[data-game="red_light"]:not([hidden])) .rl-arena.is-host.rl-practice .rl-layout{flex:1;min-height:0;grid-template-columns:minmax(0,1fr) minmax(140px,25%);}
+ body:has(#game-guide.tilt-briefing[data-game="red_light"]:not([hidden])) .rl-arena.is-host.rl-practice .rl-board{height:100%;max-width:100%;}
+ body:has(#game-guide.tilt-briefing[data-game="red_light"]:not([hidden])) .rl-arena.is-host.rl-practice .rl-board canvas{height:100%;aspect-ratio:auto;}
+}
+
+/* Red Light V2: larger, uncropped camera preview. */
+.rl-pose-panel .rl-pose-video{object-fit:contain;}
+.rl-pose-panel.is-live{width:clamp(136px,20vw,320px);height:clamp(106px,15vw,240px);max-height:32dvh;}
+@media (min-width:701px) and (orientation:landscape){
+ body:has(#game-guide.tilt-briefing[data-game="red_light"]:not([hidden])) .rl-arena.is-remote.rl-practice .rl-pose-panel{height:clamp(140px,22vh,230px);}
+}
+
+/* Red Light V3: shared practice HUD cleanup; camera dimensions unchanged. */
+@media (min-width:701px) and (orientation:landscape){
+ body:has(#game-guide.tilt-briefing[data-game="red_light"]:not([hidden])) .rl-arena.is-remote.rl-practice .rl-top{display:none;}
+ body:has(#game-guide.tilt-briefing[data-game="red_light"]:not([hidden])) .rl-arena.is-remote.rl-practice .rl-overlay-message{position:fixed;left:18px;top:166px;transform:none;font-size:13px;max-width:calc(34vw - 36px);white-space:normal;}
+}
+.rl-pose-panel{border-color:#82988e;box-shadow:0 3px 10px #17202d40;}

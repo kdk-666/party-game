@@ -138,7 +138,7 @@ async def to_everyone(msg):
 
     if os.environ.get('PARTY_REMOTE_EXPERIMENT') == '1':
         current_game = game
-        deadline = current_game.round_deadline if isinstance(current_game, ColorHunt) and msg.get('type') == 'ch_round' else None
+        deadline = current_game.round_deadline if isinstance(current_game, ColorHunt) and msg.get('type') in {'ch_reveal', 'ch_round'} else None
         async def send_laptops():
             if isinstance(current_game, ColorHunt):
                 if not hasattr(current_game, '_remote_broadcast_lock'):

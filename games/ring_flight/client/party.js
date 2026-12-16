@@ -130,7 +130,7 @@ function setupRingFlight(ws, role, getName, guide) {
       else {
         const view=frame?.contentWindow?.flightView;
         const pilot=data.players[getName()];
-        if (remoteWarning && pilot) remoteWarning.hidden = window.remoteControllerConnected || pilot.finish != null;
+        if (remoteWarning && pilot) remoteWarning.hidden = practice || window.remoteControllerConnected || pilot.finish != null;
         if (!view || !pilot) return;
         if (remote) view.prepareRemote();
         const input=view.sync(pilot,audio,course);

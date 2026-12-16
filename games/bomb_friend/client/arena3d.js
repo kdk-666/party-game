@@ -1,7 +1,6 @@
 import * as THREE from './three.module.js';
 import {shadowAppearance,MAP_OBSTACLES,CLASSIC} from './world.js';
 import {createPlayerMotion} from './player-motion.js';
-import {createAimPreview} from './aim-preview.js';
 import {createArenaProps} from './arena-props.js';
 import {EXPLOSION_DURATION,PARTICLE_COUNT,explosionParticle} from './explosion.js';
 import {createBombMotion} from './bomb-motion.js';
@@ -25,31 +24,21 @@ export function createBombArena3D(canvas,{reducedMotion=false}={}) {
   const bounceRing=new THREE.Mesh(new THREE.RingGeometry(.45,.53,24),bounceMaterial);bounceRing.rotation.x=-Math.PI/2;bounceFx.add(bounceRing);
   const bounceDotGeo=new THREE.SphereGeometry(.065,8,6);for(let i=0;i<4;i++){const dot=new THREE.Mesh(bounceDotGeo,bounceMaterial);dot.position.set(Math.sin(i*Math.PI/2)*.7,.05,Math.cos(i*Math.PI/2)*.7);bounceFx.add(dot)}
   scene.add(bounceFx);bounceFx.visible=false;let bounceAt=0;
-  const aimGroup=new THREE.Group(),aimGeometry=new THREE.BufferGeometry(),aimPositions=new Float32Array(41*3);
-  aimGeometry.setAttribute('position',new THREE.BufferAttribute(aimPositions,3).setUsage(THREE.DynamicDrawUsage));aimGeometry.setDrawRange(0,0);
-  const aimLine=new THREE.Line(aimGeometry,new THREE.LineBasicMaterial({color:'#d5765e',transparent:true,opacity:.85,depthWrite:false}));aimLine.frustumCulled=false;aimGroup.add(aimLine);
-  const aimDots=new THREE.Points(aimGeometry,new THREE.PointsMaterial({color:'#d5765e',size:4,sizeAttenuation:false,transparent:true,opacity:.8,depthWrite:false}));aimDots.frustumCulled=false;aimGroup.add(aimDots);
-  const aimHitGeometry=new THREE.BufferGeometry(),aimHitPositions=new Float32Array(41*3);aimHitGeometry.setAttribute('position',new THREE.BufferAttribute(aimHitPositions,3).setUsage(THREE.DynamicDrawUsage));aimHitGeometry.setDrawRange(0,0);
-  const aimHits=new THREE.Points(aimHitGeometry,new THREE.PointsMaterial({color:'#e7a52d',size:7,sizeAttenuation:false,depthWrite:false}));aimHits.frustumCulled=false;aimGroup.add(aimHits);
-  const aimEnd=new THREE.Mesh(new THREE.RingGeometry(.15,.23,24),new THREE.MeshBasicMaterial({color:'#e6a636',transparent:true,opacity:.9,depthWrite:false,side:THREE.DoubleSide}));aimEnd.rotation.x=-Math.PI/2;aimGroup.add(aimEnd);scene.add(aimGroup);
   const ashes=new Map();function ashAt(a){const g=new THREE.Group();const base=new THREE.Mesh(new THREE.CircleGeometry(.65,16),new THREE.MeshBasicMaterial({color:'#5d5c5a',transparent:true,opacity:.3}));base.rotation.x=-Math.PI/2;base.position.y=.025;g.add(base);for(const [x,z,w,h,d,c] of [[0,0,.42,.20,.35,'#85817d'],[-.33,.09,.28,.10,.24,'#555459'],[.29,-.12,.26,.13,.22,'#69686a'],[-.09,-.25,.23,.12,.20,'#a29d95'],[.12,.23,.24,.09,.22,'#5d5c60']]){const piece=mesh(new THREE.BoxGeometry(w,h,d),c);piece.position.set(x,.03+h/2,z);g.add(piece)}g.position.set(a.x,0,a.z);scene.add(g);return g}
   const ashPool=Array.from({length:4},()=>{const g=ashAt({x:0,z:0});g.visible=false;return g});
   // 폭발 순간에 새 셰이더와 재 오브젝트를 만들지 않도록 시작 시 준비한다.
-  blast.visible=true;bounceFx.visible=true;ashPool.forEach(g=>g.visible=true);renderer.compile(scene,camera);blast.visible=false;bounceFx.visible=false;aimGroup.visible=false;ashPool.forEach(g=>g.visible=false);
+  blast.visible=true;bounceFx.visible=true;ashPool.forEach(g=>g.visible=true);renderer.compile(scene,camera);blast.visible=false;bounceFx.visible=false;ashPool.forEach(g=>g.visible=false);
   let lastWidth=0,lastHeight=0;
-  const bombMotion=createBombMotion({reducedMotion}),aimPreview=createAimPreview();let lastAim=null;
+  const bombMotion=createBombMotion({reducedMotion});
   function effect(e,now){if(e.type==='explosion'){blast.position.set(e.x,.65,e.z);blast.visible=true;blastAt=now}else if(e.type==='bounce'){bombMotion.impact(now);if(!reducedMotion){bounceFx.position.set(e.x,e.y,e.z);bounceFx.scale.setScalar(.7);bounceFx.visible=true;bounceAt=now}}}
   function draw(state,now,{flash=false,viewer=null}={}){
     if(!state)return;const width=canvas.clientWidth||canvas.width||800,height=canvas.clientHeight||canvas.height||600;if(width!==lastWidth||height!==lastHeight){lastWidth=width;lastHeight=height;const aspect=width/height,halfH=Math.max(8.3,8.1/aspect);camera.left=-halfH*aspect;camera.right=halfH*aspect;camera.top=halfH;camera.bottom=-halfH;camera.updateProjectionMatrix();renderer.setSize(width,height,false)}
     for(const [name,group] of Object.entries(mapGroups))group.visible=name===(state.map_name||CLASSIC);
     Object.entries(state.players).forEach(([name,p],i)=>{if(!players.has(name))players.set(name,makePlayer(name,i,viewer));const a=players.get(name);a.g.visible=p.alive&&p.connected;a.ring.visible=a.track.visible=state.phase==='playing'&&state.bomb.mode==='held'&&state.bomb.holder===name;if(a.ring.visible){const gauge=holdGauge(state.bomb);a.ring.geometry.setDrawRange(0,Math.ceil(gauge.ratio*80)*6);a.ring.material.color.set(gauge.color)}if(p.practice_protected){a.ring.visible=true;a.ring.geometry.setDrawRange(0,480);a.ring.material.color.set('#42bfff')}if(!a.g.visible){a.motion.reset();return}const pose=a.motion.step(p,now);a.g.position.set(p.x,0,p.z);a.model.position.y=pose.bob;a.model.rotation.z=pose.tilt;a.model.rotation.y=pose.angle;a.feet.forEach((foot,j)=>foot.position.z=.2+.12*Math.sin(pose.gait+j*Math.PI)*pose.weight)});
-    const aim=aimPreview(state);aimGroup.visible=!!aim;
-    if(aim&&aim!==lastAim){let hitCount=0;for(let i=0;i<aim.length;i++){aimPositions[i*3]=aim[i].x;aimPositions[i*3+1]=.06;aimPositions[i*3+2]=aim[i].z;if(aim[i].hit){aimHitPositions[hitCount*3]=aim[i].x;aimHitPositions[hitCount*3+1]=.075;aimHitPositions[hitCount*3+2]=aim[i].z;hitCount++}}aimGeometry.attributes.position.needsUpdate=true;aimGeometry.setDrawRange(0,aim.length);aimHitGeometry.attributes.position.needsUpdate=true;aimHitGeometry.setDrawRange(0,hitCount);const end=aim[aim.length-1];aimEnd.position.set(end.x,.07,end.z)}
-    lastAim=aim;
     const names=new Set(state.ashes.map(a=>a.name));for(const [name,g] of ashes)if(!names.has(name)){g.visible=false;ashes.delete(name)}for(const a of state.ashes)if(!ashes.has(a.name)){const g=ashPool.find(p=>!p.visible);if(g){g.position.set(a.x,0,a.z);g.visible=true;ashes.set(a.name,g)}}
     const b=state.bomb,pose=bombMotion.step(b,now);bomb.visible=shadow.visible=state.phase==='playing'||state.phase==='countdown';bomb.position.set(b.x,b.y+pose.bob,b.z);bomb.rotation.y=pose.angle;bomb.rotation.z=pose.lean+pose.wakeLean;bomb.scale.set(1+pose.squash,1-pose.squash,1+pose.squash);legs.forEach(({pivot,s,i})=>{const gait=Math.sin(pose.gait+i*Math.PI*.75+(s<0?Math.PI:0));pivot.rotation.z=s*(.12+gait*(.36*pose.runWeight+.07*pose.wakeWeight));pivot.rotation.x=.25*gait*pose.runWeight});orb.material.color.set((reducedMotion?state.remaining<=3:flash)?'#ffe46b':'#f56f63');shadow.position.x=b.x;shadow.position.z=b.z;const sh=shadowAppearance(b.y);shadow.scale.setScalar(sh.scale);shadow.material.opacity=sh.opacity;
     if(bounceFx.visible){const age=(now-bounceAt)/300;bounceFx.visible=age<1;bounceFx.scale.setScalar(.7+age*.65);bounceMaterial.opacity=.9*Math.max(0,1-age)}
     if(blast.visible){const age=(now-blastAt)/1000;blast.visible=age<EXPLOSION_DURATION;sparks.forEach((spark,i)=>{const p=explosionParticle(i,age,reducedMotion);spark.visible=p.visible;if(!p.visible)return;spark.position.set(p.x,p.y,p.z);spark.scale.setScalar(p.size);spark.material.color.set(p.color);spark.material.opacity=p.opacity})}renderer.render(scene,camera);
   }
-  return {draw,effect,reset(){blast.visible=false;bounceFx.visible=false;aimGroup.visible=false;lastAim=null;bombMotion.reset();players.forEach(p=>p.motion.reset())},dispose(){scene.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){if(o.material.map)o.material.map.dispose();o.material.dispose()}});renderer.dispose()}};
+  return {draw,effect,reset(){blast.visible=false;bounceFx.visible=false;bombMotion.reset();players.forEach(p=>p.motion.reset())},dispose(){scene.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){if(o.material.map)o.material.map.dispose();o.material.dispose()}});renderer.dispose()}};
 }

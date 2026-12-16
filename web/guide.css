@@ -271,3 +271,406 @@
 @keyframes tb-guide-pitch { 0%,50%,100%{transform:perspective(120px) rotateX(0)} 25%{transform:perspective(120px) rotateX(-35deg)} 75%{transform:perspective(120px) rotateX(35deg)} }
 @keyframes tb-guide-ball-x { 0%,50%,100%{transform:translateX(0)} 25%{transform:translateX(-8px)} 75%{transform:translateX(8px)} }
 @keyframes tb-guide-ball-y { 0%,50%,100%{transform:translateY(0)} 25%{transform:translateY(-13px)} 75%{transform:translateY(13px)} }
+
+/* Tilt briefing V6: shared geometry with the real game renderer. */
+#game-guide.tilt-briefing {
+  --brief-head:88px; --brief-foot:112px; --brief-side:34%; --brief-gap:20px;
+  inset:0; max-height:none; padding:0; border:0; background:#f8faf5;
+  overflow:auto; pointer-events:none;
+}
+#game-guide.tilt-briefing .guide-card {
+  position:relative; display:grid; grid-template-columns:minmax(0,1fr) var(--brief-side);
+  grid-template-rows:var(--brief-head) minmax(0,1fr) var(--brief-foot);
+  width:100%; height:100%; min-height:0; padding:0; gap:0; border:0;
+  background:linear-gradient(to right,transparent 66%,#eef4ea 66%); color:#203d35;
+}
+#game-guide.tilt-briefing .tilt-brief-header {grid-column:1/-1;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:20px;padding:10px 24px;background:#f8faf5;pointer-events:auto;}
+#game-guide.tilt-briefing .tilt-brief-header :is(h2,.guide-kicker) {background:none;margin:0;padding:0;color:#203d35;text-shadow:none;}
+#game-guide.tilt-briefing h2 {font-size:clamp(23px,2.2vw,36px);}
+#game-guide.tilt-briefing .tilt-brief-brand {font-size:20px;font-weight:900;color:#427b70;}
+#game-guide.tilt-briefing .guide-timer {position:static;justify-self:end;width:auto;height:auto;display:flex;align-items:baseline;gap:5px;padding:8px 14px;margin:0;border:0;border-radius:12px;background:#e0ebdc;color:#203d35;font-size:13px;}
+#game-guide.tilt-briefing .guide-timer strong {font-size:30px;color:#203d35;}
+#game-guide.tilt-briefing .tilt-brief-aside {grid-column:2;grid-row:2;min-height:0;overflow:auto;padding:18px 24px;pointer-events:auto;display:flex;flex-direction:column;gap:16px;}
+#game-guide.tilt-briefing .guide-motion {display:flex;flex-direction:column;gap:10px;padding:0;}
+#game-guide.tilt-briefing .guide-motion-goal {order:-1;background:none;margin:0;padding:0;}
+#game-guide.tilt-briefing .guide-motion-goal strong {font-size:clamp(20px,2vw,32px);line-height:1.25;}
+#game-guide.tilt-briefing .guide-motion-art {height:clamp(58px,12vh,110px);background:#dcebe0;}
+#game-guide.tilt-briefing .guide-motion h3 {margin:0;}
+#game-guide.tilt-briefing .guide-rules {display:grid;gap:4px;border:0;margin:0;}
+#game-guide.tilt-briefing .guide-rules li {padding:5px 0;border:0;}
+#game-guide.tilt-briefing .guide-rules li:first-child {display:none;}
+#game-guide.tilt-briefing .guide-rules li span span {font-size:clamp(12px,1vw,15px);color:#405b51;}
+#game-guide.tilt-briefing .guide-extra {display:none;}
+#game-guide.tilt-briefing .tilt-brief-footer {grid-column:1/-1;grid-row:3;display:grid;grid-template-columns:90px minmax(0,1fr) minmax(160px,24%);grid-template-rows:1fr auto;align-items:center;gap:4px 16px;padding:12px 24px;background:#f8faf5;border-top:1px solid #dce5d9;pointer-events:auto;}
+#game-guide.tilt-briefing .guide-summary {grid-column:1;grid-row:1;margin:0;padding:0;border:0;color:#203d35;font-weight:800;}
+#game-guide.tilt-briefing .guide-players {grid-column:2;grid-row:1;grid-template-columns:repeat(4,minmax(0,1fr));max-height:64px;overflow:auto;margin:0;}
+#game-guide.tilt-briefing .guide-players li {background:#e9f0e6;border:0;border-radius:8px;padding:5px 8px;color:#203d35;}
+#game-guide.tilt-briefing .guide-hint {grid-column:1/3;grid-row:2;margin:0;color:#405b51;}
+#game-guide.tilt-briefing .guide-button {grid-column:3;grid-row:1/3;margin:0;min-height:48px;background:#245a49;color:white;border-radius:12px;box-shadow:none;}
+#game-guide.tilt-briefing .guide-button:disabled {background:#d8e1d8;color:#53675a;}
+body:has(#game-guide.tilt-briefing:not([hidden])) {overflow:hidden;}
+body:has(#game-guide.tilt-briefing:not([hidden])) > .remote-connection {top:96px;right:calc(34% + 24px);bottom:auto;max-width: min(300px,30vw);}
+body:has(#game-guide.tilt-briefing:not([hidden])) > .remote-connection-compact {top:96px;right:calc(34% + 24px);}
+@media (max-width:700px), (orientation:portrait) {
+ #game-guide.tilt-briefing {inset:0 0 auto;max-height:42vh;pointer-events:auto;}
+ #game-guide.tilt-briefing .guide-card {display:flex;height:auto;background:#eef4ea;}
+ #game-guide.tilt-briefing .tilt-brief-header {grid-template-columns:1fr auto;padding:8px 12px;}
+ #game-guide.tilt-briefing .tilt-brief-brand {display:none;}
+ #game-guide.tilt-briefing .tilt-brief-aside {overflow:visible;padding:12px;}
+ #game-guide.tilt-briefing .tilt-brief-footer {display:flex;flex-wrap:wrap;padding:12px;}
+ body:has(#game-guide.tilt-briefing:not([hidden])) > .remote-connection {top:auto;bottom:12px;right:12px;max-width:90vw;}
+}
+#game-guide.tilt-briefing {background:transparent;}
+#game-guide.tilt-briefing .guide-card {background:linear-gradient(to right,transparent 66%,#eef4ea 66%);}
+#game-guide.tilt-briefing .tilt-brief-aside {background:#eef4ea;}
+#game-guide.tilt-briefing .guide-rules li strong {color:#203d35;}
+#game-guide.tilt-briefing .guide-players li strong {color:#245a49;}
+#game-guide.tilt-briefing .guide-extra {display:block;}
+#game-guide.tilt-briefing .guide-map-area {display:none;}
+#game-guide.tilt-briefing .guide-tip {margin:0;padding:0;color:#405b51;}
+@media (min-width:701px) and (orientation:landscape) {
+ body:has(#game-guide.tilt-briefing:not([hidden])) {background:#f8faf5!important;}
+ body:has(#game-guide.tilt-briefing:not([hidden])) > :is(.brand,.brand-caption) {visibility:hidden;}
+}
+
+/* V7: keep the live pairing iframe mounted, but hide the lobby during practice. */
+@media (min-width:701px) and (orientation:landscape) {
+ body:has(#game-guide.tilt-briefing:not([hidden])) #player-waiting {visibility:hidden;pointer-events:none;}
+ #game-guide.tilt-briefing .tilt-brief-aside {padding:clamp(12px,2vh,24px) 24px;gap:clamp(8px,1.5vh,16px);}
+ #game-guide.tilt-briefing .guide-motion {gap:6px;}
+ #game-guide.tilt-briefing .guide-motion-art {height:clamp(48px,9vh,90px);display:flex;justify-content:center;align-items:center;gap:18px;}
+ #game-guide.tilt-briefing .guide-rules li {padding:2px 0;gap:10px;}
+ #game-guide.tilt-briefing .guide-rule-icon {width:32px;font-size:24px;flex:none;}
+ #game-guide.tilt-briefing .guide-tip {font-size:12px;line-height:1.35;}
+ body:has(#game-guide.tilt-briefing:not([hidden])) > .remote-connection:not([hidden]) {top:18px;right:calc(34% + 20px);bottom:auto;width:auto;max-width:36vw;padding:4px 8px;box-shadow:none;}
+ body:has(#game-guide.tilt-briefing:not([hidden])) > .remote-connection:not(:has(.remote-connection-details:not([hidden]))):has(button:not([hidden])) :is(h2,p) {display:none;}
+ body:has(#game-guide.tilt-briefing:not([hidden])) > .remote-connection button {margin:0;min-height:32px;}
+ body:has(#game-guide.tilt-briefing:not([hidden])) > .remote-connection:has(.remote-connection-details:not([hidden])) {top:50%;left:50%;right:auto;transform:translate(-50%,-50%);width: min(360px,90vw);max-width:90vw;padding:20px;box-shadow:0 0 0 100vmax #172b2370;}
+ body:has(#game-guide.tilt-briefing:not([hidden])) > .remote-connection-compact:not(:has(.remote-connection-details:not([hidden]))) {display:none;}
+}
+#game-guide.tilt-briefing .tilt-motion-result {position:relative;width:64px;height:34px;border-bottom:8px solid #ad8256;border-radius:4px;}
+#game-guide.tilt-briefing .tilt-motion-result::before {content:'';position:absolute;left:4px;bottom:1px;width:17px;height:17px;border-radius:50%;background:radial-gradient(circle at 30% 25%,#ffd4bd,#cf493c 55%,#852c24);animation:tilt-result-roll 2s ease-in-out infinite;}
+#game-guide.tilt-briefing [data-motion="tilt-pitch"] .tilt-motion-result {transform:rotate(-18deg);}
+@keyframes tilt-result-roll {0%,100% {left:4px;} 50% {left:43px;}}
+@media(prefers-reduced-motion:reduce){#game-guide.tilt-briefing .tilt-motion-result::before {animation:none;}}
+
+/* V8: distinguish roll (front view) from pitch (side view). */
+#game-guide.tilt-briefing [data-motion="tilt-pitch"] .guide-motion-device {
+ position:relative;width:12px;height:54px;border:2px solid #354354;
+ border-radius:4px;background:linear-gradient(90deg,#7793a8 65%,#d9f0ff 65%);
+ animation:tb-v8-phone 2.8s ease-in-out infinite;box-shadow:none;
+}
+#game-guide.tilt-briefing [data-motion="tilt-pitch"] .guide-motion-device span {display:none;}
+#game-guide.tilt-briefing [data-motion="tilt-pitch"] .guide-motion-device::before {
+ content:'↔';position:absolute;top:-15px;left:50%;transform:translateX(-50%);font-size:20px;line-height:1;color:#426b59;
+}
+#game-guide.tilt-briefing [data-motion="tilt-pitch"] .tilt-motion-result {
+ width:64px;height:54px;border:0;transform:none;background:#cba675;
+ clip-path:polygon(24% 0,76% 0,100% 100%,0 100%);border-radius:0;
+}
+#game-guide.tilt-briefing [data-motion="tilt-pitch"] .tilt-motion-result::after {
+ content:'↕';position:absolute;right:12px;top:15px;color:#775633;font-size:19px;font-weight:bold;
+}
+#game-guide.tilt-briefing [data-motion="tilt-pitch"] .tilt-motion-result::before {
+ left:24px;bottom:5px;animation:tb-v8-depth 2.8s ease-in-out infinite;
+}
+#game-guide.tilt-briefing [data-motion="tilt-roll"] .guide-motion-device {animation:tb-v8-phone 2.8s ease-in-out infinite;}
+#game-guide.tilt-briefing [data-motion="tilt-roll"] .tilt-motion-result::before {animation:tilt-result-roll 2.8s ease-in-out infinite;}
+@keyframes tb-v8-phone {0%,100%{transform:rotate(-23deg)}50%{transform:rotate(23deg)}}
+@keyframes tb-v8-depth {0%,100%{bottom:35px;transform:scale(.75)}50%{bottom:5px;transform:scale(1)}}
+@media(prefers-reduced-motion:reduce){#game-guide.tilt-briefing .guide-motion-device,#game-guide.tilt-briefing .tilt-motion-result::before {animation:none!important;}}
+
+/* Bomb Friend: reuse the proven briefing layout, with game-specific motion art. */
+#game-guide.tilt-briefing[data-game="bomb_friend"] .guide-card {background:linear-gradient(to right,transparent 66%,#fff3e9 66%);}
+#game-guide.tilt-briefing[data-game="bomb_friend"] .tilt-brief-aside {background:#fff3e9;}
+#game-guide.tilt-briefing[data-game="bomb_friend"] .guide-motion-art {background:#f9dfd0;}
+#game-guide.tilt-briefing[data-game="bomb_friend"] .guide-button:not(:disabled) {background:#a63f32;}
+#game-guide.tilt-briefing[data-game="bomb_friend"] .guide-rules li:last-child {display:none;}
+#game-guide.tilt-briefing[data-game="bomb_friend"] .bomb-motion-result {position:relative;width:76px;height:48px;border-radius:8px;background:#e7c5a2;overflow:hidden;flex:none;}
+#game-guide.tilt-briefing[data-game="bomb_friend"] .bomb-motion-result::before {content:'';position:absolute;left:8px;top:17px;width:16px;height:16px;border-radius:50%;background:#4385df;box-shadow:0 3px 0 #28589b;}
+#game-guide.tilt-briefing[data-game="bomb_friend"] [data-motion="stick"] .bomb-motion-result::before {animation:bf-guide-move 2.4s ease-in-out infinite;}
+#game-guide.tilt-briefing[data-game="bomb_friend"] [data-motion="throw"] .bomb-motion-result::after {content:'💣';position:absolute;left:17px;top:10px;font-size:19px;animation:bf-guide-throw 2.4s ease-in-out infinite;}
+@keyframes bf-guide-move {0%,100%{transform:translateX(0)}50%{transform:translateX(44px)}}
+@keyframes bf-guide-throw {0%,20%{transform:translate(0,0)}65%,100%{transform:translate(35px,-8px)}}
+@media(prefers-reduced-motion:reduce){#game-guide.tilt-briefing[data-game="bomb_friend"] .bomb-motion-result::before,#game-guide.tilt-briefing[data-game="bomb_friend"] .bomb-motion-result::after{animation:none!important;}}
+
+/* Bomb V2: joystick and throw button match the phone controller. */
+#game-guide.tilt-briefing[data-game="bomb_friend"] :is(.tilt-brief-header,.tilt-brief-footer){background:#fff9f2;}
+#game-guide.tilt-briefing[data-game="bomb_friend"] :is(.guide-timer,.guide-players li){background:#f3e5d8;}
+#game-guide.tilt-briefing[data-game="bomb_friend"] .guide-motion-art{height:clamp(92px,16vh,155px);gap:clamp(8px,1vw,20px);}
+#game-guide.tilt-briefing[data-game="bomb_friend"] .guide-motion-device{position:relative;width:clamp(48px,4vw,76px);height:clamp(34px,3vw,48px);animation:none;background:#e7eee7;border-width:3px;border-radius:8px;}
+#game-guide.tilt-briefing[data-game="bomb_friend"] .guide-motion-device span{font-size:0;animation:none;position:absolute;width:23px;height:23px;border-radius:50%;background:#405951;left:4px;top:50%;transform:translateY(-50%);}
+#game-guide.tilt-briefing[data-game="bomb_friend"] .guide-motion-device span::after{content:'';position:absolute;width:11px;height:11px;border-radius:50%;background:#e3f3dc;left:6px;top:6px;}
+#game-guide.tilt-briefing[data-game="bomb_friend"] .guide-motion-device::after{content:'';position:absolute;right:4px;top:50%;width:18px;height:18px;border-radius:50%;background:#e76f59;border:2px solid #ffe09b;transform:translateY(-50%);}
+#game-guide.tilt-briefing[data-game="bomb_friend"] [data-motion="stick"] .guide-motion-device span::after{animation:bf-v2-knob 2.8s ease-in-out infinite;}
+#game-guide.tilt-briefing[data-game="bomb_friend"] [data-motion="throw"] .guide-motion-device::after{animation:bf-v2-press 2.8s infinite;}
+#game-guide.tilt-briefing[data-game="bomb_friend"] .bomb-motion-result{width:clamp(72px,7vw,132px);height:clamp(60px,10vh,96px);background:#f1ceaa;}
+#game-guide.tilt-briefing[data-game="bomb_friend"] .bomb-motion-result::before{left:12%;top:62%;width:20px;height:20px;background:radial-gradient(circle at 30% 25%,#a8d4ff,#4385df 60%);}
+#game-guide.tilt-briefing[data-game="bomb_friend"] [data-motion="stick"] .bomb-motion-result::before{animation:bf-v2-player 2.8s ease-in-out infinite;}
+#game-guide.tilt-briefing[data-game="bomb_friend"] [data-motion="throw"] .bomb-motion-result{background:radial-gradient(circle at 82% 25%,#ed8272 0 9px,transparent 10px),#f1ceaa;}
+#game-guide.tilt-briefing[data-game="bomb_friend"] [data-motion="throw"] .bomb-motion-result::after{left:18%;top:55%;font-size:19px;animation:bf-v2-flight 2.8s infinite;}
+@keyframes bf-v2-knob{0%,100%{transform:translate(0,0)}35%,65%{transform:translate(5px,-5px)}}
+@keyframes bf-v2-player{0%,100%{left:12%;top:62%}35%,65%{left:65%;top:18%}}
+@keyframes bf-v2-press{0%,15%,40%,100%{transform:translateY(-50%) scale(1)}25%{transform:translateY(-50%) scale(.75)}}
+@keyframes bf-v2-flight{0%,25%{left:18%;top:55%}50%{left:46%;top:8%}75%,90%{left:70%;top:15%}100%{left:18%;top:55%}}
+@media(prefers-reduced-motion:reduce){#game-guide.tilt-briefing[data-game="bomb_friend"] :is(.guide-motion-device::after,.guide-motion-device span::after,.bomb-motion-result::before,.bomb-motion-result::after){animation:none!important;}}
+
+/* Bomb V3: default controller layout and visual rule cues. */
+#game-guide.tilt-briefing[data-game="bomb_friend"] .guide-motion-device span{left:auto;right:4px;}
+#game-guide.tilt-briefing[data-game="bomb_friend"] .guide-motion-device::after{right:auto;left:4px;}
+#game-guide.tilt-briefing[data-game="bomb_friend"] [data-motion="stick"] .guide-motion-device::after{opacity:.35;}
+#game-guide.tilt-briefing[data-game="bomb_friend"] [data-motion="throw"] .guide-motion-device span{opacity:.35;}
+#game-guide.tilt-briefing[data-game="bomb_friend"] .guide-motion-art{height:clamp(90px,18vh,170px);}
+#game-guide.tilt-briefing[data-game="bomb_friend"] .guide-rules li:nth-child(2) .guide-rule-icon{position:relative;width:48px;height:48px;font-size:0;border-radius:50%;background:radial-gradient(circle,#65ad98 0 32%,transparent 34%);}
+#game-guide.tilt-briefing[data-game="bomb_friend"] .guide-rules li:nth-child(2) .guide-rule-icon::before{content:'';position:absolute;inset:3px;border:4px solid #d7c5b5;border-radius:50%;}
+#game-guide.tilt-briefing[data-game="bomb_friend"] .guide-rules li:nth-child(2) .guide-rule-icon::after{content:'';position:absolute;inset:3px;border-radius:50%;background:conic-gradient(#bd5b43 var(--bf-guide-hold),transparent 0);mask:radial-gradient(farthest-side,transparent calc(100% - 4px),#000 0);animation:bf-guide-hold 5s linear infinite;}
+@property --bf-guide-hold{syntax:'<angle>';inherits:false;initial-value:360deg;}
+@keyframes bf-guide-hold{from{--bf-guide-hold:360deg}to{--bf-guide-hold:0deg}}
+#game-guide.tilt-briefing[data-game="bomb_friend"] .guide-rules li:nth-child(3) .guide-rule-icon{width:48px;text-align:center;font-size:30px;animation:bf-guide-warning 2.8s linear infinite;}
+@keyframes bf-guide-warning{0%,45%,65%,80%,92%,100%{opacity:1}55%,73%,86%,96%{opacity:.45}}
+@media(prefers-reduced-motion:reduce){#game-guide.tilt-briefing[data-game="bomb_friend"] .guide-rule-icon,#game-guide.tilt-briefing[data-game="bomb_friend"] .guide-rule-icon::after{animation:none!important;}}
+
+/* Bomb V4: distinct joystick base and knob, synchronized throw demonstration. */
+#game-guide.tilt-briefing[data-game="bomb_friend"] .guide-motion-device {
+ width:clamp(60px,4.8vw,88px);height:clamp(38px,3.2vw,55px);flex:none;
+}
+#game-guide.tilt-briefing[data-game="bomb_friend"] .guide-motion-device span {
+ width:28px;height:28px;right:5px;background:#c5d8ce;border:2px solid #78978a;box-sizing:border-box;
+}
+#game-guide.tilt-briefing[data-game="bomb_friend"] .guide-motion-device span::after {
+ width:14px;height:14px;left:5px;top:5px;background:#365e50;box-shadow:0 2px 3px #203d4050;
+}
+#game-guide.tilt-briefing[data-game="bomb_friend"] [data-motion="stick"] .guide-motion-device span::after {animation:bf-v4-knob 2.8s ease-in-out infinite;}
+#game-guide.tilt-briefing[data-game="bomb_friend"] [data-motion="throw"] .guide-motion-device::after {animation:bf-v4-press 2.8s linear infinite;}
+#game-guide.tilt-briefing[data-game="bomb_friend"] [data-motion="throw"] .bomb-motion-result::after {animation:bf-v4-flight 2.8s linear infinite;}
+@keyframes bf-v4-knob {0%,100%{transform:translate(0,0)}35%,65%{transform:translate(4px,-4px)}}
+@keyframes bf-v4-press {0%,20%,36%,100%{transform:translateY(-50%) scale(1);box-shadow:none}25%,30%{transform:translateY(-50%) scale(.78);box-shadow:0 0 0 4px #e76f5940}}
+@keyframes bf-v4-flight {0%,25%{left:18%;top:55%;opacity:1}50%{left:46%;top:8%;opacity:1}75%,88%{left:70%;top:15%;opacity:1}94%{left:70%;top:15%;opacity:0}95%,100%{left:18%;top:55%;opacity:0}}
+#game-guide.tilt-briefing[data-game="bomb_friend"] .guide-rules li {padding-block:clamp(4px,1vh,9px);gap:14px;line-height:1.5;}
+#game-guide.tilt-briefing[data-game="bomb_friend"] .guide-rules li:nth-child(2) .guide-rule-icon {width:52px;height:52px;flex:none;}
+#game-guide.tilt-briefing[data-game="bomb_friend"] .guide-rules li:nth-child(3) .guide-rule-icon {width:52px;font-size:34px;flex:none;}
+
+/* Monster Escape briefing: dark arena, readable warm neutral instructions. */
+#game-guide.tilt-briefing[data-game="monster_escape"] .guide-card{background:linear-gradient(to right,transparent 66%,#edf0e7 66%);}
+#game-guide.tilt-briefing[data-game="monster_escape"] .tilt-brief-aside{background:#edf0e7;gap:12px;}
+#game-guide.tilt-briefing[data-game="monster_escape"] .guide-button:not(:disabled){background:#405b42;}
+#game-guide.tilt-briefing[data-game="monster_escape"] .guide-motion-art{height:clamp(78px,16vh,145px);gap:10px;background:#dce5d5;}
+#game-guide.tilt-briefing[data-game="monster_escape"] .guide-motion-device{position:relative;width:clamp(58px,5vw,88px);height:clamp(38px,3.4vw,55px);flex:none;background:#e7eee7;border-width:3px;animation:none;}
+#game-guide.tilt-briefing[data-game="monster_escape"] .guide-motion-device span{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:25px;height:25px;border:2px solid #78978a;border-radius:50%;background:#c5d8ce;font-size:0;animation:none;}
+#game-guide.tilt-briefing[data-game="monster_escape"] .guide-motion-device span::after{content:'';position:absolute;inset:5px;border-radius:50%;background:#365e50;}
+#game-guide.tilt-briefing[data-game="monster_escape"] .guide-motion-device::after{content:'↑';position:absolute;left:4px;top:50%;transform:translateY(-50%);width:20px;height:20px;border-radius:50%;background:#b48b45;color:white;font-size:15px;line-height:20px;text-align:center;}
+#game-guide.tilt-briefing[data-game="monster_escape"] [data-motion="stick"] .guide-motion-device::after,#game-guide.tilt-briefing[data-game="monster_escape"] [data-motion="jump"] .guide-motion-device span{opacity:.35;}
+#game-guide.tilt-briefing[data-game="monster_escape"] [data-motion="stick"] .guide-motion-device span::after{animation:me-guide-knob 2.8s ease-in-out infinite;}
+#game-guide.tilt-briefing[data-game="monster_escape"] [data-motion="jump"] .guide-motion-device::after{animation:me-guide-press 2.8s linear infinite;}
+#game-guide.tilt-briefing[data-game="monster_escape"] .me-motion-result{position:relative;width:clamp(58px,7vw,125px);height:clamp(48px,9vh,85px);flex:none;border-radius:8px;background:#a8b99a;overflow:hidden;}
+#game-guide.tilt-briefing[data-game="monster_escape"] .me-motion-result::before{content:'';position:absolute;left:10%;top:65%;width:18px;height:18px;border-radius:50%;background:#3978bf;box-shadow:0 3px 0 #254d75;z-index:1;}
+#game-guide.tilt-briefing[data-game="monster_escape"] [data-motion="stick"] .me-motion-result::before{animation:me-guide-walk 2.8s ease-in-out infinite;}
+#game-guide.tilt-briefing[data-game="monster_escape"] [data-motion="jump"] .me-motion-result::after{content:'';position:absolute;left:44%;top:40%;width:12%;height:60%;background:#626e60;border-radius:3px;box-shadow:3px 0 #414e42;}
+#game-guide.tilt-briefing[data-game="monster_escape"] [data-motion="jump"] .me-motion-result::before{animation:me-guide-jump 2.8s linear infinite;}
+@keyframes me-guide-knob{0%,100%{transform:translate(0,0)}35%,65%{transform:translate(4px,-4px)}}
+@keyframes me-guide-walk{0%,100%{left:10%;top:65%}35%,65%{left:65%;top:18%}}
+@keyframes me-guide-press{0%,20%,40%,100%{transform:translateY(-50%)}25%,30%{transform:translateY(-50%) scale(.78)}}
+@keyframes me-guide-jump{0%,25%{left:10%;top:65%}50%{left:44%;top:10%}75%,90%{left:75%;top:65%}100%{left:10%;top:65%}}
+#game-guide.tilt-briefing[data-game="monster_escape"] .guide-rules li{padding-block:8px;line-height:1.5;}
+@media(prefers-reduced-motion:reduce){#game-guide.tilt-briefing[data-game="monster_escape"] .guide-motion-device::after,#game-guide.tilt-briefing[data-game="monster_escape"] .guide-motion-device span::after,#game-guide.tilt-briefing[data-game="monster_escape"] .me-motion-result::before{animation:none!important;}}
+
+/* Monster briefing: distinct joystick base, jump arc and landing. */
+#game-guide.tilt-briefing[data-game="monster_escape"] .guide-motion-device span{width:30px;height:30px;box-sizing:border-box;box-shadow:inset 0 1px 4px #365e5033;}
+#game-guide.tilt-briefing[data-game="monster_escape"] .guide-motion-device span::after{inset:7px;box-shadow:0 2px 2px #233e4066;}
+#game-guide.tilt-briefing[data-game="monster_escape"] .guide-motion-art{height:clamp(85px,17vh,150px);}
+#game-guide.tilt-briefing[data-game="monster_escape"] [data-motion="jump"] .me-motion-result{background:radial-gradient(ellipse at 50% 70%,#dce5c8 0 2px,transparent 3px),#a8b99a;}
+#game-guide.tilt-briefing[data-game="monster_escape"] [data-motion="jump"] .me-motion-result::after{left:45%;top:48%;width:12%;height:39%;background:repeating-linear-gradient(90deg,#c6a77a 0 5px,#aa895c 5px 7px);border:1px solid #8a704e;box-shadow:2px 3px #6f745c;}
+#game-guide.tilt-briefing[data-game="monster_escape"] [data-motion="jump"] .me-motion-result::before{animation:me-guide-jump-v2 2.8s linear infinite;}
+@keyframes me-guide-jump-v2{0%,24%{left:10%;top:65%;opacity:1}38%{left:28%;top:27%}50%{left:45%;top:8%}64%{left:65%;top:27%}76%,90%{left:76%;top:65%;opacity:1}95%{left:76%;top:65%;opacity:0}96%{left:10%;top:65%;opacity:0}100%{left:10%;top:65%;opacity:1}}
+#game-guide.tilt-briefing[data-game="monster_escape"] .guide-rules li{padding-block:clamp(3px,.7vh,7px);gap:12px;}
+#game-guide.tilt-briefing[data-game="monster_escape"] .guide-rules li:nth-child(2) .guide-rule-icon{font-size:0;width:48px;height:18px;background:radial-gradient(circle,#c9a35c 0 3px,transparent 3.5px) left center/9.6px 18px repeat-x;}
+#game-guide.tilt-briefing[data-game="monster_escape"] .guide-rules li:nth-child(3) .guide-rule-icon,#game-guide.tilt-briefing[data-game="monster_escape"] .guide-rules li:nth-child(4) .guide-rule-icon{width:48px;font-size:27px;text-align:center;}
+
+/* Monster V3: reuse the actual soldier sprite (middle frame of the 3-frame sheet). */
+#game-guide.tilt-briefing[data-game="monster_escape"] .me-motion-result::before{width:clamp(20px,2vw,30px);height:clamp(20px,2vw,30px);border-radius:0;background:transparent url('/game-assets/monster_escape/cartoon-soldier-walk.png') 50% 0/300% 100% no-repeat;box-shadow:none;filter:drop-shadow(0 2px 1px #35483f55);}
+#game-guide.tilt-briefing[data-game="monster_escape"] .guide-rules li .guide-rule-icon{flex-shrink:0;width:48px;text-align:center;}
+#game-guide.tilt-briefing[data-game="monster_escape"] .guide-rules li:nth-child(3) .guide-rule-icon,#game-guide.tilt-briefing[data-game="monster_escape"] .guide-rules li:nth-child(4) .guide-rule-icon{font-size:0;height:36px;background-repeat:no-repeat;background-position:center;background-size:30px 30px;}
+#game-guide.tilt-briefing[data-game="monster_escape"] .guide-rules li:nth-child(3) .guide-rule-icon{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='none' stroke='%2352765b' stroke-width='2.5' stroke-linecap='round'%3E%3Ccircle cx='16' cy='18' r='11'/%3E%3Cpath d='M16 18v-6M12 3h8M16 3v4'/%3E%3C/svg%3E");}
+#game-guide.tilt-briefing[data-game="monster_escape"] .guide-rules li:nth-child(4) .guide-rule-icon{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='none' stroke='%23b48b45' stroke-width='2.5' stroke-linejoin='round'%3E%3Cpath d='M18 2 5 19h10l-1 11 13-17H17z'/%3E%3C/svg%3E");}
+
+/* Monster V4: face the direction of travel; center the larger sprite on its path. */
+#game-guide.tilt-briefing[data-game="monster_escape"] .me-motion-result::before{width:clamp(24px,2.6vw,39px);height:clamp(24px,2.6vw,39px);left:20%;top:70%;transform:translate(-50%,-50%) rotate(90deg);}
+#game-guide.tilt-briefing[data-game="monster_escape"] [data-motion="stick"] .me-motion-result::before{animation:me-guide-walk-v4 2.8s linear infinite;}
+#game-guide.tilt-briefing[data-game="monster_escape"] [data-motion="jump"] .me-motion-result::before{animation:me-guide-jump-v4 2.8s linear infinite;}
+@keyframes me-guide-walk-v4{0%,100%{left:20%;top:72%;transform:translate(-50%,-50%) rotate(45deg)}35%{left:78%;top:28%;transform:translate(-50%,-50%) rotate(45deg)}45%,65%{left:78%;top:28%;transform:translate(-50%,-50%) rotate(225deg)}90%{left:20%;top:72%;transform:translate(-50%,-50%) rotate(225deg)}}
+@keyframes me-guide-jump-v4{
+ 0%,24%{left:20%;top:67%;transform:translate(-50%,-50%) rotate(90deg) scale(1);filter:drop-shadow(0 2px 1px #35483f55);opacity:1}
+ 50%{left:50%;top:67%;transform:translate(-50%,-50%) rotate(90deg) scale(1.18);filter:drop-shadow(0 5px 2px #35483f66);opacity:1}
+ 76%,90%{left:80%;top:67%;transform:translate(-50%,-50%) rotate(90deg) scale(1);filter:drop-shadow(0 2px 1px #35483f55);opacity:1}
+ 95%{left:80%;top:67%;opacity:0}
+ 96%{left:20%;top:67%;opacity:0}
+ 100%{left:20%;top:67%;opacity:1}
+}
+@keyframes me-guide-knob-v4{0%,100%{transform:translate(0,0)}12%,35%{transform:translate(4px,-4px)}45%{transform:translate(0,0)}65%,90%{transform:translate(-4px,4px)}}
+#game-guide.tilt-briefing[data-game="monster_escape"] [data-motion="stick"] .guide-motion-device span::after{animation-name:me-guide-knob-v4;animation-timing-function:linear;}
+
+/* Ring Flight briefing: landscape phone and matching aircraft response. */
+#game-guide.tilt-briefing[data-game="ring_flight"] .guide-card{background:linear-gradient(to right,transparent 66%,#edf5fa 66%);}
+#game-guide.tilt-briefing[data-game="ring_flight"] .tilt-brief-aside{background:#edf5fa;gap:12px;}
+#game-guide.tilt-briefing[data-game="ring_flight"] .guide-button:not(:disabled){background:#285b82;}
+#game-guide.tilt-briefing[data-game="ring_flight"] .guide-motion-art{height:clamp(75px,15vh,135px);gap:8px;background:#d8eaf5;}
+#game-guide.tilt-briefing[data-game="ring_flight"] .guide-motion-device{width:clamp(42px,4vw,70px);height:clamp(28px,2.5vw,44px);flex:none;font-size:18px;border-width:3px;animation:rf-bank 3s ease-in-out infinite;}
+#game-guide.tilt-briefing[data-game="ring_flight"] [data-motion="pitch"] .guide-motion-device{width:12px;height:48px;border-radius:4px;font-size:0;animation:rf-pitch-phone 3s ease-in-out infinite;}
+#game-guide.tilt-briefing[data-game="ring_flight"] .rf-motion-result{position:relative;width:clamp(48px,6vw,105px);height:clamp(44px,8vh,80px);flex:none;overflow:hidden;border-radius:8px;background:linear-gradient(#92c6e8 49%,#eaf7ff 50%,#a3c5a5 52%);}
+#game-guide.tilt-briefing[data-game="ring_flight"] .rf-motion-result::before{content:'';position:absolute;inset:0;background:linear-gradient(transparent 48%,#fff 49% 51%,transparent 52%);}
+#game-guide.tilt-briefing[data-game="ring_flight"] .rf-motion-result::after{content:'';position:absolute;left:50%;top:50%;width:42px;height:36px;background:#244b68;clip-path:polygon(50% 0,58% 36%,100% 65%,100% 76%,58% 61%,58% 84%,72% 94%,72% 100%,50% 94%,28% 100%,28% 94%,42% 84%,42% 61%,0 76%,0 65%,42% 36%);animation:rf-bank-plane 3s ease-in-out infinite;}
+#game-guide.tilt-briefing[data-game="ring_flight"] [data-motion="pitch"] .rf-motion-result::after{animation:rf-pitch-plane 3s ease-in-out infinite;}
+@keyframes rf-bank{0%,100%{transform:rotate(-20deg)}50%{transform:rotate(20deg)}}
+@keyframes rf-bank-plane{0%,100%{transform:translate(-75%,-50%) rotate(-20deg)}50%{transform:translate(-25%,-50%) rotate(20deg)}}
+@keyframes rf-pitch-phone{0%,100%{transform:rotate(25deg)}50%{transform:rotate(-25deg)}}
+@keyframes rf-pitch-plane{0%,100%{transform:translate(-50%,-85%) rotate(65deg)}50%{transform:translate(-50%,-15%) rotate(115deg)}}
+#game-guide.tilt-briefing[data-game="ring_flight"] .guide-rules li{padding-block:clamp(3px,.7vh,8px);gap:12px;}
+@media(prefers-reduced-motion:reduce){#game-guide.tilt-briefing[data-game="ring_flight"] .guide-motion-device,#game-guide.tilt-briefing[data-game="ring_flight"] .rf-motion-result::after{animation:none;transform:translate(-50%,-50%);}#game-guide.tilt-briefing[data-game="ring_flight"] .guide-motion-device{transform:none;}}
+
+/* Ring Flight V2: rear-facing bank view and side-facing pitch view. */
+#game-guide.tilt-briefing[data-game="ring_flight"] .guide-motion-art{position:relative;gap:12px;}
+#game-guide.tilt-briefing[data-game="ring_flight"] .guide-motion-art::after{content:'\2194';position:absolute;left:24%;bottom:5px;transform:translateX(-50%);font-size:20px;line-height:1;color:#285b82;font-weight:800;}
+#game-guide.tilt-briefing[data-game="ring_flight"] [data-motion="pitch"] .guide-motion-art::after{content:'\21c5';}
+#game-guide.tilt-briefing[data-game="ring_flight"] .rf-motion-result::after{width:56px;height:32px;clip-path:polygon(0 48%,39% 43%,44% 32%,47% 8%,53% 8%,56% 32%,61% 43%,100% 48%,100% 60%,61% 56%,57% 75%,50% 88%,43% 75%,39% 56%,0 60%);}
+#game-guide.tilt-briefing[data-game="ring_flight"] [data-motion="pitch"] .rf-motion-result::after{width:52px;height:28px;clip-path:polygon(0 12%,13% 12%,27% 43%,69% 43%,83% 36%,100% 49%,92% 61%,60% 65%,42% 96%,29% 96%,35% 65%,8% 62%);}
+@keyframes rf-pitch-plane{0%,100%{transform:translate(-50%,-80%) rotate(-22deg)}50%{transform:translate(-50%,-20%) rotate(22deg)}}
+
+/* Ring Flight: direction labels synchronized with the three-second motion. */
+#game-guide.tilt-briefing[data-game="ring_flight"] .guide-motion-art{padding-bottom:20px;box-sizing:border-box;}
+#game-guide.tilt-briefing[data-game="ring_flight"] .guide-motion-art::before{content:'좌회전 ←';position:absolute;left:72%;bottom:5px;transform:translateX(-50%);font-size:clamp(11px,1vw,15px);line-height:1.2;font-weight:800;color:#244b68;white-space:nowrap;animation:rf-bank-label 3s step-end infinite;}
+#game-guide.tilt-briefing[data-game="ring_flight"] [data-motion="pitch"] .guide-motion-art::before{content:'상승 ↑';animation-name:rf-pitch-label;}
+@keyframes rf-bank-label{0%,75%,100%{content:'좌회전 ←'}25%{content:'우회전 →'}}
+@keyframes rf-pitch-label{0%,75%,100%{content:'상승 ↑'}25%{content:'하강 ↓'}}
+@media(prefers-reduced-motion:reduce){#game-guide.tilt-briefing[data-game="ring_flight"] .guide-motion-art::before{animation:none;content:'좌 / 우';}#game-guide.tilt-briefing[data-game="ring_flight"] [data-motion="pitch"] .guide-motion-art::before{content:'상승 / 하강';}}
+
+/* Red Light: phone and webcam motion shown together in the shared briefing. */
+#game-guide.tilt-briefing[data-game="red_light"] .guide-card{background:linear-gradient(to right,transparent 66%,#edf4e8 66%);}
+#game-guide.tilt-briefing[data-game="red_light"] .tilt-brief-aside{background:#edf4e8;}
+#game-guide.tilt-briefing[data-game="red_light"] .guide-motion-art{height:clamp(78px,15vh,132px);gap:22px;background:#d6ebd7;}
+#game-guide.tilt-briefing[data-game="red_light"] [data-motion="stop"] .guide-motion-art{background:#f5deda;}
+#game-guide.tilt-briefing[data-game="red_light"] .guide-rules li:first-child{display:flex;}
+#game-guide.tilt-briefing[data-game="red_light"] .guide-extra{display:block;}
+#game-guide.tilt-briefing[data-game="red_light"] .rl-motion-person{position:relative;width:44px;height:68px;flex:none;color:#315c48;}
+#game-guide.tilt-briefing[data-game="red_light"] .rl-motion-person span{position:absolute;background:currentColor;border-radius:5px;}
+.rl-motion-person .rl-demo-head{width:15px;height:15px;left:15px;top:0;border-radius:50%!important;}
+.rl-motion-person .rl-demo-body{width:12px;height:24px;left:16px;top:18px;}
+.rl-motion-person .rl-demo-arm{width:6px;height:23px;top:19px;transform-origin:50% 3px;}
+.rl-motion-person .rl-demo-arm.left{left:9px;}.rl-motion-person .rl-demo-arm.right{left:29px;}
+.rl-motion-person .rl-demo-leg{width:7px;height:27px;top:39px;transform-origin:50% 3px;}
+.rl-motion-person .rl-demo-leg.left{left:16px;}.rl-motion-person .rl-demo-leg.right{left:23px;}
+#game-guide.tilt-briefing[data-game="red_light"] [data-motion="shake"] .rl-motion-person :is(.rl-demo-arm,.rl-demo-leg){animation:rl-guide-stride .65s ease-in-out infinite alternate;}
+#game-guide.tilt-briefing[data-game="red_light"] [data-motion="shake"] .rl-motion-person :is(.rl-demo-arm.left,.rl-demo-leg.right){animation-direction:alternate-reverse;}
+@keyframes rl-guide-stride{from{transform:rotate(-35deg)}to{transform:rotate(35deg)}}
+@media(prefers-reduced-motion:reduce){#game-guide.tilt-briefing[data-game="red_light"] .rl-motion-person span,#game-guide.tilt-briefing[data-game="red_light"] .guide-motion-device{animation:none!important;}}
+
+/* Red Light V2: compact briefing without clipping rules. */
+@media (min-width:701px) and (orientation:landscape){
+ #game-guide.tilt-briefing[data-game="red_light"] .tilt-brief-aside{gap:clamp(5px,1vh,10px);padding-block:clamp(8px,1.5vh,16px);}
+ #game-guide.tilt-briefing[data-game="red_light"] .guide-motion{gap:6px;}
+ #game-guide.tilt-briefing[data-game="red_light"] .guide-motion-goal strong{font-size:clamp(20px,1.65vw,28px);}
+ #game-guide.tilt-briefing[data-game="red_light"] .guide-motion-art{height:clamp(76px,12vh,112px);}
+ #game-guide.tilt-briefing[data-game="red_light"] .guide-rules li{padding-block:2px;}
+}
+
+/* Red Light V3: clearer running motion. */
+#game-guide.tilt-briefing[data-game="red_light"] [data-motion="shake"] .rl-motion-person{animation:rl-guide-bounce .32s ease-in-out infinite alternate;}
+@keyframes rl-guide-bounce{from{transform:translateY(2px)}to{transform:translateY(-5px)}}
+@media(prefers-reduced-motion:reduce){#game-guide.tilt-briefing[data-game="red_light"] [data-motion="shake"] .rl-motion-person{animation:none;}}
+
+/* Color Hunt: shared briefing, matching objects and camera framing. */
+#game-guide.tilt-briefing[data-game="color_hunt"] .guide-card{background:linear-gradient(to right,transparent 66%,#f5effb 66%);}
+#game-guide.tilt-briefing[data-game="color_hunt"] .tilt-brief-aside{background:#f5effb;gap:clamp(6px,1.2vh,12px);}
+#game-guide.tilt-briefing[data-game="color_hunt"] .guide-button:not(:disabled){background:#7046a3;}
+#game-guide.tilt-briefing[data-game="color_hunt"] .guide-motion-art{background:#e8def5;height:clamp(70px,13vh,120px);gap:12px;}
+#game-guide.tilt-briefing[data-game="color_hunt"] .guide-motion-device{position:relative;animation:none;width:42px;height:66px;border:3px solid #51426b;border-radius:9px;background:#fff;flex:none;}
+#game-guide.tilt-briefing[data-game="color_hunt"] .guide-motion-device span{font-size:0;animation:none;}
+#game-guide.tilt-briefing[data-game="color_hunt"] [data-motion="color"] .guide-motion-device span{display:block;width:25px;height:30px;border-radius:4px;background:#e76b75;animation:ch-guide-colors 4s step-end infinite;}
+#game-guide.tilt-briefing[data-game="color_hunt"] [data-motion="color"] .guide-motion-art::after{content:'';width:46px;height:46px;border-radius:50%;background:#e76b75;box-shadow:inset -6px -6px 0 #0001;animation:ch-guide-colors 4s step-end infinite;}
+#game-guide.tilt-briefing[data-game="color_hunt"] [data-motion="photo"] .guide-motion-device span{display:block;width:30px;height:42px;background:radial-gradient(circle,#e76b75 0 27%,#fff 29% 32%,transparent 34%),#cbd7e2;border-radius:3px;animation:ch-guide-capture 3s infinite;}
+#game-guide.tilt-briefing[data-game="color_hunt"] [data-motion="photo"] .guide-motion-art::after{content:'✓';font-size:26px;font-weight:900;color:#7046a3;animation:ch-guide-confirm 3s infinite;}
+#game-guide.tilt-briefing[data-game="color_hunt"] .guide-rules li:first-child{display:flex;}
+@keyframes ch-guide-colors{0%,100%{background-color:#e76b75}33%{background-color:#5aa77c}66%{background-color:#518dd3}}
+@keyframes ch-guide-capture{0%,45%,65%,100%{opacity:1}55%{opacity:.2}}
+@keyframes ch-guide-confirm{0%,55%{opacity:0}65%,100%{opacity:1}}
+@media(prefers-reduced-motion:reduce){#game-guide.tilt-briefing[data-game="color_hunt"] .guide-motion-art::after,#game-guide.tilt-briefing[data-game="color_hunt"] .guide-motion-device span{animation:none!important;}}
+
+/* Finger Shoot: shared practice briefing, with a bent-index demonstration. */
+@media (min-width:701px) and (orientation:landscape){
+#game-guide.tilt-briefing[data-game="finger_shoot"] .guide-card{background:linear-gradient(to right,transparent 66%,#fff4dc 66%);}
+#game-guide.tilt-briefing[data-game="finger_shoot"] .tilt-brief-aside{background:#fff4dc;gap:clamp(5px,1vh,12px);}
+#game-guide.tilt-briefing[data-game="finger_shoot"] .guide-button:not(:disabled){background:#80551d;}
+#game-guide.tilt-briefing[data-game="finger_shoot"] .guide-motion-art{background:#f4dfb5;height:clamp(65px,12vh,115px);}
+#game-guide.tilt-briefing[data-game="finger_shoot"] .guide-motion-device{position:relative;width:64px;height:66px;animation:none;}
+#game-guide.tilt-briefing[data-game="finger_shoot"] .guide-motion-device span{font-size:0;animation:none;}
+#game-guide.tilt-briefing[data-game="finger_shoot"] .guide-motion-device::before{content:'';position:absolute;left:19px;top:30px;width:36px;height:30px;border:2px solid #96623c;border-radius:10px;background:#e9ae7b;}
+#game-guide.tilt-briefing[data-game="finger_shoot"] .guide-motion-device::after{content:'';position:absolute;left:19px;top:5px;width:12px;height:35px;border:2px solid #96623c;border-radius:9px;background:#e9ae7b;transform-origin:50% 90%;}
+#game-guide.tilt-briefing[data-game="finger_shoot"] [data-motion="aim"] .guide-motion-device{animation:fs-guide-aim 2.4s ease-in-out infinite;}
+#game-guide.tilt-briefing[data-game="finger_shoot"] [data-motion="fire"] .guide-motion-device::after{animation:fs-guide-fire 2.4s ease-in-out infinite;}
+#game-guide.tilt-briefing[data-game="finger_shoot"] .guide-motion-art::after{content:'';width:34px;height:34px;border-radius:50%;background:radial-gradient(circle,#b64c3d 0 22%,#fff 24% 42%,#b64c3d 44% 63%,#fff 65% 80%,#b64c3d 82%);flex:none;}
+#game-guide.tilt-briefing[data-game="finger_shoot"] [data-motion="fire"] .guide-motion-art::after{animation:fs-guide-hit 2.4s infinite;}
+}
+@keyframes fs-guide-aim{0%,100%{transform:rotate(-22deg)}50%{transform:rotate(22deg)}}
+@keyframes fs-guide-fire{0%,30%,75%,100%{transform:rotate(0)}45%,60%{transform:rotate(75deg)}}
+@keyframes fs-guide-hit{0%,45%,75%,100%{opacity:1;transform:scale(1)}55%,65%{opacity:.35;transform:scale(.8)}}
+@media(prefers-reduced-motion:reduce){#game-guide.tilt-briefing[data-game="finger_shoot"] :is(.guide-motion-device,.guide-motion-device::after,.guide-motion-art::after){animation:none!important;}}
+
+/* Finger Shoot V2: articulated hand and score legend. */
+#game-guide.tilt-briefing[data-game="finger_shoot"] .guide-motion-art::after{display:none;}
+#game-guide.tilt-briefing[data-game="finger_shoot"] .guide-motion-art{height:clamp(78px,14vh,132px);}
+.fs-guide-hand{width:100%;height:100%;max-width:240px;overflow:visible;}
+.fs-demo-hand{transform-origin:65px 85px;}
+.fs-demo-closed{opacity:0;}
+.fs-demo-shot,.fs-demo-flash{opacity:0;}
+[data-motion="aim"] .fs-demo-hand{animation:fs-v2-aim 2.6s ease-in-out infinite;}
+[data-motion="aim"] .fs-demo-ray{animation:fs-v2-ray 2.6s ease-in-out infinite;transform-origin:139px 32px;}
+[data-motion="fire"] .fs-demo-open,[data-motion="fire"] .fs-demo-ray{animation:fs-v3-open 2.6s step-end infinite;}
+[data-motion="fire"] .fs-demo-closed{animation:fs-v3-closed 2.6s step-end infinite;}
+[data-motion="fire"] .fs-demo-shot,[data-motion="fire"] .fs-demo-flash{animation:fs-v2-shot 2.6s linear infinite;}
+@keyframes fs-v2-aim{0%,100%{transform:rotate(-8deg)}50%{transform:rotate(8deg)}}
+@keyframes fs-v2-ray{0%,100%{transform:translate(-2px,-10px) rotate(12deg)}50%{transform:translate(2px,10px) rotate(-12deg)}}
+@keyframes fs-v3-open{0%,75%,100%{opacity:1}45%{opacity:0}}
+@keyframes fs-v3-closed{0%,75%,100%{opacity:0}45%{opacity:1}}
+@keyframes fs-v2-shot{0%,43%,65%,100%{opacity:0}48%,57%{opacity:1}}
+#game-guide.tilt-briefing[data-game="finger_shoot"] .fs-guide-score{display:flex;align-items:center;gap:10px;}
+.fs-guide-score b{margin-left:auto;color:#80551d;}
+.fs-score-icon{width:30px;height:30px;flex:none;border-radius:50%;background:radial-gradient(circle,#e5484d 0 22%,#fff 24% 42%,#e5484d 44% 64%,#fff 66% 82%,#e5484d 84%);}
+.fs-score-icon.gold{background:radial-gradient(circle,#ff9100 0 22%,#fff2a8 24% 42%,#ffc400 44% 64%,#fff2a8 66% 82%,#ffc400 84%);}
+.fs-score-icon.skull{background:#30283d;color:white;text-align:center;line-height:30px;font-size:24px;}
+@media(prefers-reduced-motion:reduce){.fs-guide-hand *{animation:none!important;}}
+
+/* Finger Shoot V4: match the arena; only the index tip bends. */
+#game-guide.tilt-briefing[data-game="finger_shoot"] .guide-motion-art{background:#192536;}
+.fs-v4-index-tip{transform-origin:108px 45px;transform-box:view-box;}
+[data-motion="fire"] .fs-v4-index-tip{animation:fs-v4-bend 2.6s ease-in-out infinite;}
+@keyframes fs-v4-bend{0%,30%,75%,100%{transform:rotate(0deg)}45%,60%{transform:rotate(48deg)}}
+@media(prefers-reduced-motion:reduce){[data-motion="fire"] .fs-v4-index-tip{animation:none;transform:rotate(48deg);}}
+
+/* Finger Shoot V5: webcam-facing upright index and synchronized cannon. */
+.fs-v5-hand{transform-origin:51px 96px;transform-box:view-box;}
+.fs-v5-tip{transform-origin:51px 37px;transform-box:view-box;}
+.fs-v5-cannon{transform-origin:168px 98px;transform-box:view-box;}
+[data-motion="aim"] .fs-v5-hand,[data-motion="aim"] .fs-v5-cannon{animation:fs-v5-aim 2.8s ease-in-out infinite;}
+[data-motion="fire"] .fs-v5-tip{animation:fs-v5-bend 2.8s ease-in-out infinite;}
+.fs-v5-shot,.fs-v5-hit{opacity:0;}
+[data-motion="fire"] .fs-v5-shot{animation:fs-v5-shot 2.8s linear infinite;}
+[data-motion="fire"] .fs-v5-hit{animation:fs-v5-hit 2.8s linear infinite;}
+@keyframes fs-v5-aim{0%,100%{transform:rotate(-18deg)}50%{transform:rotate(18deg)}}
+@keyframes fs-v5-bend{0%,30%,75%,100%{transform:scaleY(1)}45%,60%{transform:scaleY(.42)}}
+@keyframes fs-v5-shot{0%,44%{opacity:0;transform:translateY(0)}45%{opacity:1;transform:translateY(0)}57%{opacity:1;transform:translateY(-35px)}58%,100%{opacity:0;transform:translateY(-35px)}}
+@keyframes fs-v5-hit{0%,57%,76%,100%{opacity:0}59%,69%{opacity:1}}
+@media(prefers-reduced-motion:reduce){[data-motion="fire"] .fs-v5-tip{transform:scaleY(.42);}}
+.fs-v5-center,[data-motion="fire"] .fs-v5-side{display:none;}
+[data-motion="fire"] .fs-v5-center{display:inline;}
+
+/* V6: right hand, radial (thumb-side) profile; articulated index only. */
+.fs-v6-proximal,.fs-v6-middle,.fs-v6-distal{transform-box:view-box;}
+.fs-v6-proximal{transform-origin:49px 55px;}
+.fs-v6-middle{transform-origin:48px 38px;}
+.fs-v6-distal{transform-origin:47px 24px;}
+[data-motion="fire"] .fs-v6-proximal{animation:fs-v6-base 2.8s ease-in-out infinite;}
+[data-motion="fire"] .fs-v6-middle{animation:fs-v6-middle 2.8s ease-in-out infinite;}
+[data-motion="fire"] .fs-v6-distal{animation:fs-v6-tip 2.8s ease-in-out infinite;}
+@keyframes fs-v6-base{0%,30%,75%,100%{transform:rotate(0deg)}45%,60%{transform:rotate(12deg)}}
+@keyframes fs-v6-middle{0%,30%,75%,100%{transform:rotate(0deg)}45%,60%{transform:rotate(45deg)}}
+@keyframes fs-v6-tip{0%,30%,75%,100%{transform:rotate(0deg)}45%,60%{transform:rotate(32deg)}}
+@media(prefers-reduced-motion:reduce){[data-motion="fire"] .fs-v6-proximal{animation:none;transform:rotate(12deg)}[data-motion="fire"] .fs-v6-middle{animation:none;transform:rotate(45deg)}[data-motion="fire"] .fs-v6-distal{animation:none;transform:rotate(32deg)}}

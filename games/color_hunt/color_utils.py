@@ -34,7 +34,8 @@ def rgb_to_lab(rgb):
 def color_distance(rgb1, rgb2):
     """두 색의 Lab 거리. 0이면 같은 색, 클수록 다른 색."""
     l1, l2 = rgb_to_lab(rgb1), rgb_to_lab(rgb2)
-    return sum((a - b) ** 2 for a, b in zip(l1, l2)) ** 0.5
+    weight = 1.0 if (l1[1] ** 2 + l1[2] ** 2) ** 0.5 < 12 else 0.3
+    return (weight * (l1[0] - l2[0]) ** 2 + (l1[1] - l2[1]) ** 2 + (l1[2] - l2[2]) ** 2) ** 0.5
 
 
 def similarity_score(target_rgb, photo_rgb):

@@ -74,11 +74,21 @@ ws.addEventListener('message', event => {
     } else if (game === 'finger_shoot') {
       const rules = document.getElementById('guide-rules');
       rules.replaceChildren();
-      for (const text of ['나머지 손가락을 접고 검지를 편 채 노트북 카메라에 보여 조준하세요.', '검지를 구부리거나 주먹을 쥐어 발사해요. 휴대폰 발사 버튼도 사용할 수 있어요.', '노란 표적은 2점, 해골은 -1점이에요.']) {
+      for (const text of ['나머지 손가락을 접고 검지를 편 채 노트북 카메라에 보여 조준하세요.', '검지만 살짝 구부려 발사해요. 휴대폰 발사 버튼도 사용할 수 있어요.', '노란 표적은 2점, 해골은 -1점이에요.']) {
         const item = document.createElement('li'); item.textContent = text; rules.appendChild(item);
       }
+      if (message.data.practice) {
+        rules.lastElementChild.remove();
+        for (const [kind, label, score] of [['normal','일반 표적','+1점'],['gold','황금 표적','+2점'],['skull','해골 표적','-1점']]) {
+          const item = document.createElement('li'); item.className = 'fs-guide-score';
+          const icon = document.createElement('span'); icon.className = 'fs-score-icon ' + kind; icon.textContent = kind === 'skull' ? '☠' : '';
+          const name = document.createElement('strong'); name.textContent = label;
+          const value = document.createElement('b'); value.textContent = score;
+          item.append(icon, name, value); rules.appendChild(item);
+        }
+      }
       const tip = document.querySelector('#guide-extra .guide-tip');
-      if (tip) tip.textContent = message.data.practice ? '왼쪽 카메라 켜기 버튼으로 연습하세요. 밝은 곳에서 손 전체가 화면에 들어오게 해 주세요.' : '준비 완료를 누르고 노트북 카메라를 허용하세요. 밝은 곳에서 손 전체가 화면에 들어오게 해 주세요.';
+      if (tip) tip.textContent = message.data.practice ? '오른쪽 아래 카메라 켜기 버튼으로 연습하세요. 밝은 곳에서 손 전체가 화면에 들어오게 해 주세요.' : '준비 완료를 누르고 노트북 카메라를 허용하세요. 밝은 곳에서 손 전체가 화면에 들어오게 해 주세요.';
     } else if (game === 'sword_parry') {
       const rules = document.getElementById('guide-rules');
       rules.replaceChildren();

@@ -1,4 +1,4 @@
-from games.monster_escape.game import JUMP_LIMIT, JUMP_RECHARGE_SECONDS, TIME_LIMIT, MAPS, MonsterEscape, expand_map
+from games.monster_escape.game import JUMP_LIMIT, JUMP_RECHARGE_SECONDS, TIME_LIMIT, FINAL_CHASE_SECONDS, MAPS, MonsterEscape, expand_map
 
 GAME_ID = 'monster_escape'
 GAME_INFO = {
@@ -8,6 +8,7 @@ GAME_INFO = {
         {'icon': '🕹️', 'title': '이동', 'text': '조이스틱으로 움직여요.'},
         {'icon': '↗️', 'title': f'벽 넘기 · {JUMP_LIMIT}회', 'text': f'얇은 벽 앞에서 사용해요. {int(JUMP_RECHARGE_SECONDS)}초마다 1회 충전돼요.'},
         {'icon': '🧟', 'title': '생존', 'text': f'좀비를 피해 {int(TIME_LIMIT)}초 동안 살아남으세요!'},
+        {'icon': '⚠️', 'title': f'마지막 {int(FINAL_CHASE_SECONDS)}초', 'text': '좀비가 더 빨라져요!'},
     ]},
     'game_class': MonsterEscape,
     'test_maps': [name for name, _ in MAPS],

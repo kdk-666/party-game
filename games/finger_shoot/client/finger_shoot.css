@@ -54,3 +54,19 @@
 .fs-screen.fs-practice.fs-practice-shared { inset:0 35% 0 0; }
 .fs-practice-camera { position:absolute; z-index:5; top:8px; left:8px; padding:8px 12px; border:0; border-radius:8px; background:#ffd166; color:#111; font-weight:bold; cursor:pointer; }
 @media(max-width:760px) { .fs-screen.fs-practice.fs-practice-shared { inset:42vh 0 0; } }
+
+/* Shared desktop briefing: keep the live field between header and footer. */
+@media (min-width:701px) and (orientation:landscape){
+body:has(#game-guide.tilt-briefing[data-game="finger_shoot"]:not([hidden])) .fs-screen.fs-practice.fs-practice-shared{inset:88px 34% 112px 0;background:#172435;overflow:hidden;}
+body:has(#game-guide.tilt-briefing[data-game="finger_shoot"]:not([hidden])) .fs-practice .fs-grid.n1{max-width:none;width:auto;margin:0;}
+body:has(#game-guide.tilt-briefing[data-game="finger_shoot"]:not([hidden])) .fs-screen.fs-practice.fs-remote .fs-cam{top:auto;bottom:12px;right:12px;width:clamp(120px,15vw,230px);height:clamp(100px,20vh,180px);}
+body:has(#game-guide.tilt-briefing[data-game="finger_shoot"]:not([hidden])) .fs-practice .fs-cam .fs-video.live{object-fit:contain;}
+}
+
+/* V2: desktop practice only; preserve the field's gameplay aspect ratio. */
+@media (min-width:701px) and (orientation:landscape){
+body:has(#game-guide.tilt-briefing[data-game="finger_shoot"]:not([hidden])) .fs-practice .fs-hud{display:none!important;}
+body:has(#game-guide.tilt-briefing[data-game="finger_shoot"]:not([hidden])) .fs-screen.fs-practice.fs-remote .fs-cam{width:clamp(140px,18vw,280px);height:clamp(110px,24vh,216px);}
+body:has(#game-guide.tilt-briefing[data-game="finger_shoot"]:not([hidden])) .fs-practice .fs-fieldbox{background:linear-gradient(90deg,#172435,#202d40 50%,#172435);}
+body:has(#game-guide.tilt-briefing[data-game="finger_shoot"]:not([hidden])) .fs-practice .fs-rank{top:8px;right:auto;left:8px;font-size:12px;padding:3px 7px;}
+}

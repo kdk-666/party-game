@@ -166,27 +166,40 @@ function setupRedLightArena(ws, role, getName) {
   function tick(now) { if (root.hidden) { frame = null; return; } drawBoard(now); sync3d(); updateTimer(); frame = requestAnimationFrame(tick); }
   let dispose3d, poseClient, generation=0, hit=0, lastOut=false, lastDistance=60, lastAt=0, speed3d=0;
   const board=remote ? root.querySelector('.rl-board') : null;
-  let audio, soundContext, lastSignal = "waiting", spectateAt=Infinity, spectateName=null;
-  function beep(f, duration, volume=.075, end=f, delay=0, type="sine") {
-    if (!soundContext || soundContext.state !== "running") return;
-    const t=soundContext.currentTime+delay, o=soundContext.createOscillator(), g=soundContext.createGain();
-    o.type=type; o.frequency.setValueAtTime(f,t); o.frequency.exponentialRampToValueAtTime(end,t+duration); g.gain.setValueAtTime(volume,t); g.gain.exponentialRampToValueAtTime(.0001,t+duration);
-    o.connect(g).connect(soundContext.destination); o.start(t); o.stop(t+duration);
+  let audio, lastSignal = "waiting", spectateAt=Infinity, spectateName=null;
+  function enableAudio() {
+    if (!remote || !window.PartyAudio) return;
+    audio ??= window.PartyAudio('/game-assets/red_light/', {
+      bgm: {file:'bgm.mp3', loop:true, group:'music', volume:.45},
+      step: {file:'step.wav', group:'effects', volume:1},
+      red: {file:'red.wav', group:'effects', volume:1},
+      out: {file:'out.wav', group:'effects', volume:1},
+      rival: {file:'rival.wav', group:'effects', volume:1}
+    });
+    audio.enable();
   }
-  if(remote) root.addEventListener?.("click",()=>{try{soundContext??=new AudioContext();soundContext.resume().catch(()=>{});}catch(_){}});
-  if(remote){board.addEventListener?.("runner-step",()=>{if(state=== "green")beep(115,.09,.035,48,0,"triangle");beep(380,.035,.012,140,0,"triangle");});board.addEventListener?.("rival-eliminated",()=>{beep(1450,.18,.04,180,0,"sawtooth");beep(95,.55,.07,28,.24,"triangle");});}
+  if (remote) {
+    root.addEventListener?.('click', enableAudio);
+    board.addEventListener?.('runner-step', () => {
+      if (!root.hidden && !disconnected && state === 'green') audio?.play('step');
+    });
+    board.addEventListener?.('rival-eliminated', () => {
+      if (!root.hidden && !disconnected) audio?.play('rival');
+    });
+  }
   function sync3d(){
     if(!remote || root.hidden)return;
     const distance=distances[getName()] ?? startDistance, now=performance.now();
     if(distance!==lastDistance){speed3d=Math.max(0,Math.min(4,(lastDistance-distance)/Math.max(.1,(now-lastAt)/1000)));lastDistance=distance;lastAt=now;}
-    const out=eliminated.has(getName());if(out!==lastOut){lastOut=out;if(out){spectateAt=now+1800;hit++;beep(1450,.18,.065,180,0,"sawtooth");beep(95,.55,.12,28,.24,"triangle");}board.dispatchEvent(new Event(out?'runner-eliminated':'runner-reset'));if(!out){spectateAt=Infinity;spectateName=null;}}
+    const out=eliminated.has(getName());if(out!==lastOut){lastOut=out;if(out){spectateAt=now+1800;hit++;audio?.play('out');}board.dispatchEvent(new Event(out?'runner-eliminated':'runner-reset'));if(!out){spectateAt=Infinity;spectateName=null;}}
     if(out&&!practice&&now>=spectateAt){const eligible=names.filter(n=>n!==getName()&&alive.has(n)&&connected.has(n)&&!eliminated.has(n));const next=eligible.includes(spectateName)?spectateName:eligible[0]??null;if(next!==spectateName){spectateName=next;updateInfo();}}
-    if(state!==lastSignal){if(state==='red')beep(880,.48);lastSignal=state;}
-    if(audio){if(!practice&&!preparing&&state==='green'){if(audio.paused)audio.play().catch(()=>{});}else audio.pause();}
+    if(state!==lastSignal){if(state==='red')audio?.play('red');lastSignal=state;}
+    if(!practice&&!preparing&&state==='green') audio?.play('bgm');
+    else audio?.pause('bgm');
   }
-  async function mount3d(){if(!remote||dispose3d)return;const token=++generation;try{const mod=await import('/game-assets/red_light/arena.mjs');if(token!==generation||root.hidden)return;dispose3d=mod.createArena(board,()=>({distance:distances[getName()]??startDistance,speed:state==='green'&&performance.now()-lastAt<500?speed3d:0,signal:state==='red'?'빨간불':state==='green'?'초록불':'대기',hit,spectateIndex:spectateName===null?-1:names.filter(n=>n!==getName()).indexOf(spectateName),others:names.filter(n=>n!==getName()).map(n=>({distance:distances[n]??startDistance,out:eliminated.has(n),disconnected:!connected.has(n)}))}));canvas.style.display='none';audio??=new Audio('/game-assets/red_light/bgm.mp3');audio.loop=true;audio.volume=.45;}catch(e){console.warn('3D fallback',e);}}
-  function show() { const wasHidden=root.hidden; root.hidden = false; if(remote&&wasHidden)mount3d(); if (frame === null) { lastFrame = 0; frame = requestAnimationFrame(tick); } }
-  function hide() { generation++;dispose3d?.();dispose3d=null;canvas.style.display="";audio?.pause();if(audio)audio.currentTime=0;lastSignal="waiting";lastOut=false;spectateAt=Infinity;spectateName=null;hit=0;lastDistance=startDistance;lastAt=0;speed3d=0;root.hidden = true; if (frame !== null) cancelAnimationFrame(frame); frame = null; }
+  async function mount3d(){if(!remote||dispose3d)return;const token=++generation;try{const mod=await import('/game-assets/red_light/arena.mjs');if(token!==generation||root.hidden)return;dispose3d=mod.createArena(board,()=>({distance:distances[getName()]??startDistance,speed:state==='green'&&performance.now()-lastAt<500?speed3d:0,signal:state==='red'?'빨간불':state==='green'?'초록불':'대기',hit,spectateIndex:spectateName===null?-1:names.filter(n=>n!==getName()).indexOf(spectateName),others:names.filter(n=>n!==getName()).map(n=>({distance:distances[n]??startDistance,out:eliminated.has(n),disconnected:!connected.has(n)}))}));canvas.style.display='none';}catch(e){console.warn('3D fallback',e);}}
+  function show() { const wasHidden=root.hidden; root.hidden = false; if(remote&&wasHidden){enableAudio();mount3d();} if (frame === null) { lastFrame = 0; frame = requestAnimationFrame(tick); } }
+  function hide() { generation++;dispose3d?.();dispose3d=null;canvas.style.display="";audio?.stopAll();lastSignal="waiting";lastOut=false;spectateAt=Infinity;spectateName=null;hit=0;lastDistance=startDistance;lastAt=0;speed3d=0;root.hidden = true; if (frame !== null) cancelAnimationFrame(frame); frame = null; }
   ws.addEventListener('message', event => {
     const msg = JSON.parse(event.data), data = msg.data || {};
     if (msg.type === 'round_start') {
@@ -204,7 +217,7 @@ function setupRedLightArena(ws, role, getName) {
       distances = Object.create(null); shown = Object.create(null); alive = new Set(names.filter(n=>connected.has(n))); eliminated.clear(); arrived.clear();
       lastDistance=startDistance; lastAt=0; speed3d=0; lastOut=false; spectateAt=Infinity; spectateName=null;
       if(remote) board.dispatchEvent(new Event('runner-reset'));
-      audio?.pause(); if(audio)audio.currentTime=0;
+      audio?.stopAll();
       root.classList.remove('rl-practice'); root.classList.remove('rl-practice-shared');
       clockLabel.textContent = '경기 준비'; transition.hidden = false; updateInfo(); updateTimer();
     }
@@ -221,6 +234,6 @@ function setupRedLightArena(ws, role, getName) {
     disconnected = true; updateInfo(); updateTimer();
     if (frame !== null) cancelAnimationFrame(frame);
     frame = null;
-    generation++; dispose3d?.(); dispose3d=null; audio?.pause();
+    generation++; dispose3d?.(); dispose3d=null; audio?.stopAll();
   });
 }

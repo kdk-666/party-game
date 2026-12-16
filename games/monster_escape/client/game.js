@@ -318,7 +318,7 @@ function setupMonsterEscape(ws, role, getName) {
   let watched = null;
   function updateSpectator(data, step = 0) {
     const me = data.players[getName()];
-    const eliminated = !host && !!me && !me.alive;
+    const eliminated = !data.practice && !host && !!me && !me.alive;
     watched = eliminated ? monsterEscapeSpectator(data.players, getName(), watched, step) : null;
     control.hidden = host || remote || eliminated;
     spectator.hidden = !eliminated || !!data.ending || !watched;
@@ -385,7 +385,7 @@ function setupMonsterEscape(ws, role, getName) {
   ws.addEventListener('close', () => { resetAudio(); reset(); playing = false; finale.hidden = true; stopRendering(); if (!root.hidden) { status.textContent = '서버 연결이 끊겼어요.'; if (remote) status.classList.add('me-connection-error'); } });
   function draw(snapshot) {
     if (!snapshot || !ctx) return;
-    const viewName = watched ?? getName();
+    const viewName = snapshot.practice ? getName() : (watched ?? getName());
     const rows = snapshot.map, mine = snapshot.players[viewName];
     // 준비 카운트다운에 아직 내 위치가 없는 동안은 맵을 미리 노출하지 않는다.
     if (!host && !mine) { ctx.fillStyle = '#101a1b'; ctx.fillRect(0, 0, canvas.width, canvas.height); return; }
@@ -592,7 +592,7 @@ function setupMonsterEscape(ws, role, getName) {
         const charge = me.jump_recharge_in == null ? (left >= MONSTER_ESCAPE_JUMP_LIMIT ? 1 : 0) : Math.max(0, Math.min(1, 1 - me.jump_recharge_in / 15));
         root.querySelector('.me-charge').style.setProperty('--charge', `${charge * 100}%`);
         jumpButton.disabled = !playing || left <= 0 || !!me.jump;
-        if (!me.alive) jumpHint.textContent = '관전 중';
+        if (!me.alive) jumpHint.textContent = data.practice ? '다시 시작하는 중' : '관전 중';
         else if (me.jump) jumpHint.textContent = '벽을 넘는 중!';
         else if (me.jump_recharge_in != null) jumpHint.textContent = `다음 충전 ${Math.ceil(me.jump_recharge_in)}초`;
         else jumpHint.textContent = '얇은 벽 앞에서 사용';
@@ -608,7 +608,7 @@ function setupMonsterEscape(ws, role, getName) {
       if (data.ending) {
         clock.textContent = '생존 결과 확인 중';
         status.textContent = data.ending === 'last_survivor' ? '마지막 생존자가 결정됐어요!' : data.ending === 'time_limit' ? '제한 시간이 끝났어요!' : '모든 플레이어가 탈락했어요.';
-      } else if (!host && me && !me.alive) status.textContent = '탈락했어요 · 관전 중';
+      } else if (!host && me && !me.alive && !data.practice) status.textContent = '탈락했어요 · 관전 중';
       else status.textContent = data.practice ? '연습 중 · 잡혀도 다시 시작해요' : '좀비를 피해 도망가요!';
       if (remote && !window.remoteControllerConnected && !data.ending) {
         status.textContent = '휴대폰 연결을 확인해 주세요. 오른쪽 위에서 새 QR을 만들 수 있어요.';
