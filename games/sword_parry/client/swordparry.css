@@ -31,3 +31,46 @@
 .sp-grip svg { flex: 0 0 44%; max-width: 230px; height: auto; }
 .sp-grip ul { margin: 0; padding-left: 18px; font-size: 14px; line-height: 1.5; color: #f0e8e4; }
 .sp-grip li { margin-bottom: 4px; }
+
+/* 검 쓸어베기: 조준점, 피격 번쩍임, 점수 팝업, 호스트 점수판 */
+.sp-aim { position: absolute; left: 50%; top: 50%; width: 26px; height: 26px; margin: -13px 0 0 -13px; z-index: 2; border: 3px solid #ffd166; border-radius: 50%; box-shadow: 0 0 14px #ffd166; }
+.sp-aim::after { content: ""; position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: #ffd166; }
+.sp-aim[hidden] { display: none; }
+.sp-flash { position: absolute; inset: 0; z-index: 2; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at center, rgba(255,40,40,0) 40%, rgba(255,30,30,.65) 100%); }
+.sp-flash.on { animation: sp-flash .5s ease-out; }
+@keyframes sp-flash { 0% { opacity: 1; } 100% { opacity: 0; } }
+.sp-pop { position: absolute; left: 0; right: 0; top: 34%; z-index: 3; text-align: center; font-size: 40px; font-weight: bold; opacity: 0; pointer-events: none; text-shadow: 0 3px 12px rgba(0,0,0,.8); }
+.sp-pop.on { animation: sp-pop .8s ease-out; }
+@keyframes sp-pop { 0% { opacity: 0; transform: translateY(20px) scale(.8); } 15% { opacity: 1; transform: translateY(0) scale(1.1); } 70% { opacity: 1; } 100% { opacity: 0; transform: translateY(-30px); } }
+.sp-hud span:nth-child(3) { color: #ffd166; font-weight: bold; }
+.sp-board { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 3; width: min(80%, 560px); display: grid; gap: 10px; }
+.sp-board[hidden] { display: none; }
+.sp-brow { display: flex; align-items: center; gap: 14px; padding: 14px 18px; font-size: 26px; border-radius: 16px; background: rgba(10,15,31,.7); border-left: 8px solid; }
+.sp-brow b { width: 36px; color: #ffd166; } .sp-brow span { flex: 1; } .sp-brow em { font-style: normal; font-size: 22px; color: #cfe0ff; }
+
+/* 공통 준비 화면 옆에서 도는 연습 판: 폰은 위쪽 안내 줄 아래, 노트북은 왼쪽 65%를 쓴다 */
+.sp-screen.sp-practice { top: 132px; }
+.sp-screen.sp-practice.sp-practice-shared { inset: 0 35% 0 0; }
+@media (max-width: 760px) { .sp-screen.sp-practice.sp-practice-shared { inset: 42vh 0 0; } }
+
+/* 웹캠 손목 추적 미리보기 (원격 모드 노트북 화면 왼쪽 아래) */
+.sp-cam { position: absolute; left: 14px; bottom: 14px; z-index: 5; width: 200px; font-size: 13px; }
+.sp-cam[hidden] { display: none; }
+.sp-cam video { width: 100%; border-radius: 10px; transform: scaleX(-1); background: #141e36; display: block; }
+.sp-cam-state { margin: 4px 0; padding: 3px 6px; border-radius: 6px; background: rgba(10,15,31,.75); color: #ffd166; }
+.sp-cam-btns { display: flex; gap: 4px; }
+.sp-cam-btns button { flex: 1; padding: 5px 0; border-radius: 8px; border: 1px solid #7f9be0; background: #33457a; color: #fff; font-size: 13px; }
+.sp-cam-btns button.on { background: #6b5a1f; border-color: #ffd166; }
+.sp-cam-on { width: 100%; margin-bottom: 4px; padding: 6px 0; border-radius: 8px; border: 1px solid #8be0a8; background: #2f7a4f; color: #fff; font-size: 13px; }
+
+.sp-boss { position: absolute; left: 50%; top: 56px; transform: translateX(-50%); z-index: 2; width: min(520px, 80%); text-align: center; pointer-events: none; text-shadow: 0 2px 8px #000; }
+.sp-boss[hidden] { display: none; }
+.sp-boss-name { font-size: 16px; color: #ffb4b4; letter-spacing: 2px; }
+.sp-boss-bar { height: 14px; border-radius: 8px; background: rgba(0,0,0,.55); border: 1px solid rgba(255,120,120,.6); overflow: hidden; margin: 4px 0 8px; }
+.sp-boss-bar i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #ff4d4d, #ff9a4d); transition: width .25s; }
+.sp-boss-hint { font-size: 24px; font-weight: bold; min-height: 30px; }
+
+.sp-warn { position: absolute; inset: 0; z-index: 2; pointer-events: none; animation: sp-warn .35s ease-in-out infinite alternate; }
+.sp-warn[hidden] { display: none; }
+.sp-warn b { position: absolute; font-size: 84px; line-height: 1; color: #fff; text-shadow: 0 0 18px #f00, 0 0 40px #f00; }
+@keyframes sp-warn { from { opacity: .45; } to { opacity: 1; } }

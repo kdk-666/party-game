@@ -162,9 +162,7 @@ async def broadcast_controller_phase(event, owners):
     data = event.get('data') or {}
     old = controller_phase
     game = old['game']
-    if kind == 'tournament_intro':
-        phase, game = 'intro', None
-    elif kind == 'game_roulette':
+    if kind == 'game_roulette':
         phase, game = 'roulette', None
     elif kind == 'round_start':
         phase, game = 'prepare', data.get('game_id')
@@ -250,6 +248,18 @@ async def notify_motion_ready(session, ready):
             await sender({'type':'remote_motion_update', 'data':{'ready':ready, 'game':'red_light'}})
         except (RuntimeError, WebSocketDisconnect):
             pass
+
+
+async def send_sword_hand(owner, hand):
+    # 노트북 웹캠이 구분한 '검을 쥔 손'을 이 노트북에 연결된 폰 컨트롤러에 알려 준다 (다음 기준 맞추기부터 적용).
+    if hand not in ('left', 'right'):
+        return
+    for session in list(sessions):
+        if session.active and session.owner is owner and session.controller is not None and session.game == 'sword_parry':
+            try:
+                await session.controller.send_json({'type':'sp_hand', 'data':{'hand':hand}})
+            except (RuntimeError, WebSocketDisconnect):
+                pass
 
 
 async def remove_owner(owner):

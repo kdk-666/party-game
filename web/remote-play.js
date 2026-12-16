@@ -82,11 +82,11 @@ ws.addEventListener('message', event => {
     } else if (game === 'sword_parry') {
       const rules = document.getElementById('guide-rules');
       rules.replaceChildren();
-      for (const text of ['신호와 함께 나오는 방향으로 휴대폰을 가장 먼저 휘둘러 베고, 비틀거리는 적에게 반격해요.', '반격은 벤 방향의 반대쪽으로, 줄어드는 원이 닫히는 순간에 맞춰요.', '신호 전에 휘두르거나 방향이 틀리면 -1점!']) {
+      for (const text of ['폰을 칼처럼 휘둘러 몰려오는 해골과 좀비를 베어요.', '좌우로 휘두르면 앞의 적을 옆으로 쓸어 베고, 위·아래는 가운데 적을 멀리서 베요.', '적이 몸에 닿으면 -15점! 여러 명을 한 번에 베면 보너스예요.']) {
         const item = document.createElement('li'); item.textContent = text; rules.appendChild(item);
       }
       const tip = document.querySelector('#guide-extra .guide-tip');
-      if (tip) tip.textContent = '휴대폰에서 센서를 켜고 칼끝으로 쓸 면을 고른 뒤 준비 완료를 누르세요. 시작 전 앞 4초 동안 칼끝을 정면(노트북)으로 향하게 잡아요.';
+      if (tip) tip.textContent = message.data.practice ? '폰 윗면은 위로, 화면은 내 왼쪽으로 쥐고 4초 기다리면 기준이 잡혀요. 그 뒤 칼끝을 기울여 걸어오는 적을 베어 연습하세요.' : '휴대폰에서 센서를 켠 뒤 준비 완료를 누르세요. 시작 전 앞 4초 동안 윗면을 위로 세우고 화면을 내 왼쪽으로 향해 가만히 있어요.';
     } else if (game === 'color_hunt') {
       return;
     } else if (game === 'red_light') {

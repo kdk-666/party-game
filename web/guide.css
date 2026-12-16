@@ -71,6 +71,7 @@
 .guide-overlay[data-game="bomb_friend"] { --guide-accent:#ffab91; --guide-bg:#30201e; --guide-panel:#422c29; }
 .guide-overlay[data-game="ring_flight"] { --guide-accent:#8bd0ff; --guide-bg:#152638; --guide-panel:#22394e; }
 .guide-overlay[data-game="finger_shoot"] { --guide-accent:#f5d18a; --guide-bg:#29251e; --guide-panel:#3a3326; }
+.guide-overlay[data-game="sword_parry"] { --guide-accent:#b9c8ff; --guide-bg:#161d36; --guide-panel:#222c52; }
 .guide-overlay[data-practice="true"] { inset:0 0 0 65%; padding:12px; background:#18251e; backdrop-filter:none; z-index:60; }
 [data-practice="true"] .guide-card { padding:clamp(12px,2vw,24px); border-radius:16px; box-shadow:none; }
 [data-practice="true"] .guide-layout { grid-template-columns:1fr; gap:12px; }
@@ -178,6 +179,7 @@
 [data-game="color_hunt"] { --v3-game:#c7b4ff; }
 [data-game="finger_shoot"] { --v3-game:#f5ca64; }
 [data-game="ring_flight"] { --v3-game:#91d6fa; }
+[data-game="sword_parry"] { --v3-game:#b9c8ff; }
 [data-practice="true"][data-practice-player="false"] .guide-card:has(.guide-motion:not([hidden])) {
   --v3-theme:var(--v3-game,#f5c94e); background:var(--v3-paper); color:var(--v3-ink);
   padding:0 clamp(12px,1.5vw,24px) 16px; position:relative; gap:0;
@@ -208,11 +210,14 @@
 [data-motion="color"] .guide-motion-device span { color:#e76b75; animation:v3-pop 1.6s infinite; }
 [data-motion="aim"] .guide-motion-device,[data-motion="fire"] .guide-motion-device { border:0; background:none; box-shadow:none; font-size:42px; width:auto; }
 [data-motion="aim"] .guide-motion-device { animation:v3-left 2s infinite; }
+[data-motion="slash"] .guide-motion-device { width:16px; height:60px; border-radius:8px; background:#e8eef7; animation:v3-slash 1.4s ease-in-out infinite; }
+[data-motion="counter"] .guide-motion-device { width:16px; height:60px; border-radius:8px; background:#ffd166; animation:v3-slash 1.4s ease-in-out infinite reverse; }
 [data-motion="fire"] .guide-motion-device { animation:v3-pop 1s infinite; }
 @keyframes v3-left { 0%,100%{transform:rotate(0)} 50%{transform:rotate(-24deg)} }
 @keyframes v3-right { 0%,100%{transform:rotate(0)} 50%{transform:rotate(24deg)} }
 @keyframes v3-shake { 0%,100%{transform:translateX(-5px)} 50%{transform:translateX(5px)} }
 @keyframes v3-pitch { 0%,100%{transform:perspective(100px) rotateX(-30deg)} 50%{transform:perspective(100px) rotateX(30deg)} }
+@keyframes v3-slash { 0%,100%{transform:rotate(-50deg) translateX(-6px)} 45%,55%{transform:rotate(50deg) translateX(6px)} }
 @keyframes v3-pop { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-6px)} }
 .guide-motion-goal { display:grid; gap:3px; background:var(--v3-theme); border-radius:12px; padding:8px 12px; margin-top:10px; }
 .guide-motion-goal small { font-weight:800; font-size:11px; }

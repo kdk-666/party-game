@@ -27,7 +27,7 @@ from server.match import Match
 from server.preparation import GamePreparation
 from server.standings import build_standings
 from server.tilt_test import install_tilt_test
-from server.remote_pairing import router as remote_pairing_router, issue_binding, remove_owner, remote_motion_ready, remote_controller_connected, broadcast_color_event, prepare_color_mode, broadcast_controller_phase, broadcast_bomb_status
+from server.remote_pairing import router as remote_pairing_router, issue_binding, remove_owner, remote_motion_ready, remote_controller_connected, broadcast_color_event, prepare_color_mode, broadcast_controller_phase, broadcast_bomb_status, send_sword_hand
 
 class PublicStaticFiles(StaticFiles):
     async def get_response(self, path, scope):
@@ -110,7 +110,7 @@ async def relay_remote_shoot(owner):
 
 
 async def relay_remote_sword(owner, message):
-    if owner in players and isinstance(game, SwordParry) and game.running and preparation is None:
+    if owner in players and isinstance(game, SwordParry) and game.running and (preparation is None or game.practice):
         await game.on_remote_message(players[owner], message)
 
 
@@ -295,6 +295,11 @@ async def prepare_match_round(match, game_id, info):
             practice.practice = True
             practice.running = True
             game = practice
+        elif game_id == "sword_parry" and isinstance(actual, SwordParry):
+            practice = SwordParry(names, to_everyone)
+            practice.virtual_players = set(actual.virtual_players)
+            practice.running = True
+            game = practice
         elif game_id == "ring_flight" and isinstance(actual, RingFlight):
             practice = RingFlight(names, to_everyone, map_name=actual.map_name)
             practice.virtual_players = set(actual.virtual_players)
@@ -404,12 +409,6 @@ async def run_match(match):
     global game, match_task, active_match
     return_to_lobby = False
     try:
-        if match.selected_game_id is None:
-            intro_seconds = 4
-            await to_everyone({"type": "tournament_intro", "data": {
-                "players": list(match.players), "total_rounds": len(match.game_ids), "seconds": intro_seconds,
-            }})
-            await asyncio.sleep(intro_seconds)
         completed = await match.run_all(
             lambda game_id, info: make_match_game(match, info),
             lambda game_id, result: send_match_result(match, game_id, result),
@@ -565,6 +564,10 @@ async def ws_player(ws: WebSocket):
                 await to_hosts({"type": "motion", "data": {"name": players[ws], "value": v}})
                 if game:
                     await game.on_motion(players[ws], v)
+            elif msg["type"] == "sp_hand" and ws in players:
+                data = msg.get("data")                       # 검 쓸어베기: 노트북 웹캠이 구분한 쥔 손을 폰에 전한다
+                if isinstance(data, dict) and isinstance(game, SwordParry):
+                    await send_sword_hand(ws, data.get("hand"))
             elif ws in players and game is not None and hasattr(game, "on_message"):
                 # 위에서 처리하지 않은 메시지는 지금 진행 중인 게임이 직접 처리한다
                 await game.on_message(players[ws], msg["type"], msg.get("data"))

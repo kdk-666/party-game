@@ -21,3 +21,10 @@ def test_sword_parry_client_draws_every_scene_without_errors():
     result = subprocess.run(["node", str(ROOT / "tests" / "sword_parry_client_smoke.js")],
                             capture_output=True, text=True, timeout=60)
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="Node.js가 없어 건너뜀")
+def test_sword_parry_wrist_and_hand_detection():
+    result = subprocess.run(["node", str(ROOT / "tests" / "sword_parry_wrist_check.js")],
+                            capture_output=True, text=True, timeout=60)
+    assert result.returncode == 0, result.stdout + result.stderr
