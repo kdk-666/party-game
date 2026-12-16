@@ -13,3 +13,10 @@ __pycache__
 node_modules
 **/node_modules
 certs
+
+# Temporary backups and submission archives
+**/*.v*-backup
+**/*.patch
+**/*.zip
+.env
+.env.local

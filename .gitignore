@@ -3,3 +3,13 @@ certs/
 .idea/
 __pycache__/
 *.pyc
+# Local development files
+.pytest_cache/
+node_modules/
+.env
+.env.local
+
+# Temporary backups and submission archives
+*.v*-backup
+*.patch
+*.zip
