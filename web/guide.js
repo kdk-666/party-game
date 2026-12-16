@@ -121,14 +121,16 @@ function setupGameGuide(ws, getName) {
     color_hunt: [['color','색 찾기'],['photo','사진 촬영']],
     finger_shoot: [['aim','검지를 세워 좌우 조준'],['fire','검지만 살짝 구부려 발사']],
     ring_flight: [['bank','좌우 기울이기'],['pitch','당기기 / 밀기']],
+    sword_parry: [['slash','좌우로 쓸어 베기'],['counter','위·아래로 베기']],
   };
   const goals = {
     monster_escape:'좀비를 피해 끝까지 생존!', bomb_friend:'폭탄을 피해 마지막까지 생존!',
     tilt_ball:'가장 먼저 결승점에 도착!', red_light:'먼저 도착하거나 가장 앞선 생존자가 승리!',
     color_hunt:'제시된 색과 최대한 비슷하게!', finger_shoot:'제한 시간 동안 가장 높은 점수!',
     ring_flight:'42개 링 중 최대한 많이 통과!',
+    sword_parry:'몰려오는 적을 가장 많이 베기!',
   };
-  const symbols = {stick:'✚',jump:'↑',throw:'●', 'tilt-left':'●','tilt-right':'●','tilt-roll':'●','tilt-pitch':'●',shake:'↔',stop:'Ⅱ',color:'●',photo:'◎',aim:'☝',fire:'☝',bank:'✈',pitch:'↕'};
+  const symbols = {stick:'✚',jump:'↑',throw:'●', 'tilt-left':'●','tilt-right':'●','tilt-roll':'●','tilt-pitch':'●',shake:'↔',stop:'Ⅱ',color:'●',photo:'◎',aim:'☝',fire:'☝',bank:'✈',pitch:'↕',slash:'⚔',counter:'↺'};
   function renderMotion() {
     const panel = document.getElementById('guide-motion');
     if (!panel) return;

@@ -12,7 +12,7 @@ function setupGameRoulette(ws, role) {
   let frame = 0, generation = 0, audio;
   function revealEffect(id) {
     if (role !== 'host' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const types = {bomb_friend:'blast',ring_flight:'speed',monster_escape:'shadow',tilt_ball:'wave',color_hunt:'confetti',red_light:'signal',finger_shoot:'target'};
+    const types = {bomb_friend:'blast',ring_flight:'speed',monster_escape:'shadow',tilt_ball:'wave',color_hunt:'confetti',red_light:'signal',finger_shoot:'target',sword_parry:'signal'};
     const type = types[id]; if (!type) return;
     fx.className = 'roulette-fx fx-' + type;
     const count = type === 'confetti' ? 24 : type === 'speed' ? 14 : type === 'blast' ? 12 : 3;

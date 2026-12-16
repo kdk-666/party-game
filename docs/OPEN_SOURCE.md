@@ -1,6 +1,6 @@
 # 오픈소스 활용 정리 — 릴레이 미니 (Motion Party)
 
-기준: 2026-12-16, 제공된 프로젝트 아카이브 및 개발자 PC의 `feature/red-light-v2` 실행 환경 조사 결과. 버전은 관측값이며 미고정 요구사항의 향후 설치 버전을 보장하지 않는다. 상세 저작권·에셋·검증 범위는 [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md)를 참조한다.
+기준: 2026-12-16, 제공된 프로젝트 아카이브 및 개발자 PC의 `feature/red-light-v2` 실행 환경 조사 결과. Python 직접 의존성 및 실행 의존성의 버전을 고정했으며, Docker 기반 이미지와 cloudflared 이미지도 Digest로 고정했다. 브라우저 라이브러리는 기존 검증 결과를 기준으로 하며 신규 추가분은 재확인한다. 상세 저작권·에셋·검증 범위는 [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md)를 참조한다.
 
 ## 1. 주요 오픈소스 (발표 기준 11종)
 
@@ -22,18 +22,19 @@ quarks.core를 별도 패키지로 세면 주요 구성 요소는 12개다. WebS
 
 ## 2. 실행 및 개발 의존성
 
-`requirements.txt`에는 fastapi, uvicorn[standard], qrcode[pil], pillow, pymunk==7.3.1, pathfinding==1.0.23이 있다. Docker의 Python 설치 목록 27개는 별도 고지 문서에 기록한다. `requirements-dev.txt`는 pytest(MIT), httpx(BSD-3-Clause)를 추가한다. Git(GPL-2.0 계열), mkcert(BSD-3-Clause)는 개발 도구로 분류하며 실제 버전은 미조사다. 도구 사용과 바이너리 재배포는 구분한다.
+`requirements.txt`에는 직접 의존성 6개의 버전이 고정되어 있으며, `requirements-lock.txt`에는 실행 패키지 26개의 버전이 기록되어 있다. Dockerfile은 Python 3.12.16과 해당 버전 제약을 적용한다. Docker의 Python 설치 목록 27개는 별도 고지 문서에 기록한다. `requirements-dev.txt`는 pytest(MIT), httpx(BSD-3-Clause)를 추가한다. Git(GPL-2.0 계열), mkcert(BSD-3-Clause)는 개발 도구로 분류하며 실제 버전은 미조사다. 도구 사용과 바이너리 재배포는 구분한다.
 
 ## 3. 게임별 적용과 외부 파일
 
-- 공굴리기: Pymunk 물리 연산은 서버에서 수행하고 화면에는 상태를 전달한다.
+- 공굴리기: Pymunk 물리 연산은 서버에서 수행하고 화면에는 상태를 전달한다. 신규 BGM 및 효과음은 [음원 라이선스](../games/tilt_ball/client/audio/LICENSE.md)를 참조한다. 개별 음원 출처와 라이선스는 최종 검증 시 확인한다.
 - 링 플라이트: Three.js와 three.quarks/quarks.core로 3D 및 파티클을 구현하고 Howler.js로 음원을 재생한다.
 - 폭탄 친구: Three.js 렌더링과 공통 오디오. 폭발음은 외부 CC0 기록이 있다.
 - 무궁화: Three.js, 휴대폰 흔들기 센서, MediaPipe PoseLandmarker 웹캠 모듈(`pose-client.mjs`), 공통 오디오. Pose Lite 모델은 외부 URL에서 로드한다. 공식 문서가 연결한 모델 카드에서 Apache-2.0을 확인했으며, 실제 로드 파일의 해시 대조는 남아 있다.
 - 손가락 사격: MediaPipe Hand Landmarker. Random 모드의 노트북 카메라 사용과 기존 휴대폰 경로를 구분한다. 코드와 모델은 별도 라이선스 대상이며 Hand Full 모델 카드에서 Apache-2.0을 확인했다.
 - 좀비 피하기: pathfinding과 Howler.js; 외부 스프라이트 및 음원은 기존 크레딧 참조. 피격음은 다운로드용 CC0 원본과 파형 대조를 완료했다.
 - 컬러헌트: Pillow(`color_utils.py`, `game.py`) 이미지 처리.
-- 검 패링: 개발 중인 게임으로 최종 구현 및 라이브러리 구성은 재확인 필요. 제공 아카이브의 오디오 고지에는 Howler.js 및 외부 효과음이 기록되어 있다.
+- 검 쓸어베기(`games/sword_parry/`, 게임 ID는 sword_parry): 3D 장면은 three.js(MIT)와 GLTFLoader(three.js 예제, MIT, `client/vendor/`)로 그리고, 해골·좀비·묘지 소품 3D 모델은 Kenney "Graveyard Kit"(CC0, https://kenney.nl/assets/graveyard-kit, `client/models/LICENSE.md`)를 씁니다. 1인칭 칼은 코드로 만든 도형입니다. 움직임은 브라우저 센서(deviceorientation)로 직접 구현했습니다. 폰 움직임 인식과 웹캠 손목 위치 계산은 팀원 Mj의 '검 조작 연습장 v20'(motion.mjs, limits.mjs, camera-math.mjs, wrist-camera.mjs)을 가져와 합쳤습니다. 웹캠 손목 추적은 MediaPipe Tasks Vision(Google, Apache-2.0, https://github.com/google-ai-edge/mediapipe)의 JS·WASM과 Pose Landmarker(lite)·Hand Landmarker 모델을 `games/sword_parry/client/vendor/mediapipe/`에 그대로 넣어 쓰며(라이선스 `LICENSE-Apache-2.0.txt`), 인터넷 없이 동작합니다. 영상은 브라우저 안에서만 처리하고 서버로 보내지 않습니다. 효과음 재생은 Howler.js(MIT, 공통 `PartyAudio`)를 쓰고, 효과음은 OpenGameArt 소리를 변환해 씁니다: qubodup(CC0), StarNinjas(CC0), artisticdude(CC0), will_leamon "Fleshy Fight Sounds"(OGA-BY 3.0, 출처 표기 필요), Pro Sensory(Alex McCulloch) "Intense Fight" BGM(CC0, 작가 크레딧 요청). 자세한 표기는 `games/sword_parry/client/audio/LICENSE.md`.
+  - 위 내용은 팀원의 최신 구현 및 출처 기록을 반영한 것이다. 개발 완료 후 실제 라이브러리 버전, 모델 및 라이선스를 최종 검증한다.
 
 외부 에셋은 CC0만 있는 것이 아니다. 준비 음악은 CC BY 4.0, 검 패링 slash.mp3는 OGA-BY 3.0이다. 개발자가 확인한 ChatGPT 활용 제작 에셋 24개는 외부 에셋과 구분한다. 개별 생성 기록은 독립 검증하지 않았으며 CC0 등 특정 라이선스를 임의 지정하지 않는다. 14개 기록된 원본 게시 페이지의 라이선스 표기를 대조했다. 기존 게임별 LICENSE 및 ASSET-CREDITS 파일을 유지하고, 피격음의 상세 대조 결과는 별도 고지 문서에 기록한다.
 
