@@ -29,13 +29,13 @@ quarks.core를 별도 패키지로 세면 주요 구성 요소는 12개다. WebS
 - 공굴리기: Pymunk 물리 연산은 서버에서 수행하고 화면에는 상태를 전달한다.
 - 링 플라이트: Three.js와 three.quarks/quarks.core로 3D 및 파티클을 구현하고 Howler.js로 음원을 재생한다.
 - 폭탄 친구: Three.js 렌더링과 공통 오디오. 폭발음은 외부 CC0 기록이 있다.
-- 무궁화: Three.js, 휴대폰 흔들기 센서, MediaPipe PoseLandmarker 웹캠 모듈(`pose-client.mjs`), 공통 오디오. Pose 모델은 외부 URL에서 로드되며 모델별 조건은 미확인이다.
-- 손가락 사격: MediaPipe Hand Landmarker. Random 모드의 노트북 카메라 사용과 기존 휴대폰 경로를 구분한다. 모델 및 라이브러리는 별도 라이선스 대상이다.
-- 좀비 피하기: pathfinding과 Howler.js; 외부 스프라이트 및 음원은 기존 크레딧 참조.
+- 무궁화: Three.js, 휴대폰 흔들기 센서, MediaPipe PoseLandmarker 웹캠 모듈(`pose-client.mjs`), 공통 오디오. Pose Lite 모델은 외부 URL에서 로드한다. 공식 문서가 연결한 모델 카드에서 Apache-2.0을 확인했으며, 실제 로드 파일의 해시 대조는 남아 있다.
+- 손가락 사격: MediaPipe Hand Landmarker. Random 모드의 노트북 카메라 사용과 기존 휴대폰 경로를 구분한다. 코드와 모델은 별도 라이선스 대상이며 Hand Full 모델 카드에서 Apache-2.0을 확인했다.
+- 좀비 피하기: pathfinding과 Howler.js; 외부 스프라이트 및 음원은 기존 크레딧 참조. 피격음은 다운로드용 CC0 원본과 파형 대조를 완료했다.
 - 컬러헌트: Pillow(`color_utils.py`, `game.py`) 이미지 처리.
 - 검 패링: 개발 중인 게임으로 최종 구현 및 라이브러리 구성은 재확인 필요. 제공 아카이브의 오디오 고지에는 Howler.js 및 외부 효과음이 기록되어 있다.
 
-외부 에셋은 CC0만 있는 것이 아니다. 준비 음악은 CC BY 4.0, 검 패링 slash.mp3는 OGA-BY 3.0이다. AI 활용 제작으로 기억되는 24개 파일은 잠정 분류하며 CC0 등으로 임의 지정하지 않는다. 기존 게임별 LICENSE 및 ASSET-CREDITS 파일은 유지한다.
+외부 에셋은 CC0만 있는 것이 아니다. 준비 음악은 CC BY 4.0, 검 패링 slash.mp3는 OGA-BY 3.0이다. AI 활용 제작으로 기억되는 24개 파일은 잠정 분류하며 CC0 등으로 임의 지정하지 않는다. 14개 기록된 원본 게시 페이지의 라이선스 표기를 대조했다. 기존 게임별 LICENSE 및 ASSET-CREDITS 파일을 유지하고, 피격음의 상세 대조 결과는 별도 고지 문서에 기록한다.
 
 ## 4. 유지관리 및 확인
 

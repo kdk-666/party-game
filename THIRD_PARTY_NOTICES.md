@@ -50,8 +50,8 @@ Three.js, Howler.js 및 quarks 버전은 로컬 코드 헤더/REVISION 기준. q
 | hand_landmarker.task | `fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1` | 공식 모델 바이너리 일치 |
 
 - 로컬 경로: `games/finger_shoot/client/vendor/`, `games/red_light/client/`. WASM 로더 JS는 별도 해시 검증 미완료. npm tarball의 라이선스 이름 검색에서는 package.json만 확인되었다.
-- Hand 모델: https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task ; https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker . 기존 고지는 Apache-2.0으로 추정하나 모델별 공식 조건 미확정. 코드 라이선스와 모델 라이선스를 구분한다.
-- Pose 모델: `games/red_light/client/pose-client.mjs`에서 https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task 를 실행 중 로드한다. 모델별 라이선스 및 해시 미검증. 전체 오프라인 동작을 보장하지 않는다.
+- Hand 모델: https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task ; https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker . 공식 안내 페이지가 연결한 Hand Full 모델 카드(https://huggingface.co/litert-community/MediaPipe-HandLandmarker-Full)에서 Apache-2.0 표기와 동일한 /1/ 다운로드 원본 출처를 확인했다. 코드와 모델 라이선스를 구분한다.
+- Pose 모델: `games/red_light/client/pose-client.mjs`에서 https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task 를 실행 중 로드한다. 공식 안내 페이지(https://developers.google.com/edge/mediapipe/solutions/vision/pose_landmarker)가 연결한 Pose Lite 모델 카드(https://huggingface.co/litert-community/MediaPipe-PoseLandmarker-Lite)에서 Apache-2.0 표기 및 /1/ 다운로드 원본 출처를 확인했다. 카드에 기재된 SHA-256은 59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a이다. 실제 로드 파일과의 독립 해시 대조는 미완료다. 전체 오프라인 동작을 보장하지 않는다.
 
 ## 4. Python 설치 패키지 27개
 
@@ -91,7 +91,7 @@ Three.js, Howler.js 및 quarks 버전은 로컬 코드 헤더/REVISION 기준. q
 
 ## 5. 외부 에셋 (기존 크레딧 기준)
 
-아래 14개 원본 출처 중 12개는 CC0, 1개는 CC BY 4.0, 1개는 OGA-BY 3.0으로 기록되어 있다. 원본 파일 해시까지 대조한 것은 아니다. Carefree 및 Fleshy Fight Sounds의 게시 페이지 라이선스는 추가 웹 대조 완료; 나머지는 기존 프로젝트 기록 기준이다.
+2026-12-16 기준 아래 14개 원본 게시 페이지의 라이선스 표기를 대조했다. 12개는 CC0, 1개는 CC BY 4.0, 1개는 OGA-BY 3.0이다. 피격음은 다운로드 원본과 파형 대조를 완료했다. 나머지 에셋의 실제 배포 파일과 다운로드 원본 간 전수 대조는 미완료다.
 
 | 로컬 파일 / 위치 | 원본 / 제작자 | 라이선스 | 출처 및 변경 |
 |---|---|---|---|
@@ -102,7 +102,7 @@ Three.js, Howler.js 및 quarks 버전은 로컬 코드 헤더/REVISION 기준. q
 | web/audio/zombie/groan1–6.mp3 | Zombies Sound Pack / artisticdude | CC0 | https://opengameart.org/content/zombies-sound-pack ; MP3 변환 |
 | web/audio/zombie/foot1–6.mp3 | Footsteps / GboxMikeFozzy | CC0 | https://opengameart.org/content/footsteps-0 ; MP3 변환 |
 | web/audio/zombie/heart.mp3 | Heartbeat sounds / bart | CC0 | https://opengameart.org/content/heartbeat-sounds ; MP3 변환 |
-| web/audio/zombie/hit.mp3 | 7 Eating Crunches / Tito with StarNinjas | CC0 (기존 기록) | https://opengameart.org/content/7-eating-crunches ; 네 번째 미리듣기 단축, MP3. 미리듣기 자체의 허가 별도 확인 필요 |
+| web/audio/zombie/hit.mp3 | 7 Eating Crunches / Tito with StarNinjas | CC0 | https://opengameart.org/content/7-eating-crunches ; 다운로드 압축의 crunch.4.ogg 중 0.07~0.40초 구간과 기존 MP3의 파형 일치 확인. 기존 MP3 유지 |
 | sword_parry/client/audio/swing.mp3 | Swish - bamboo stick weapon swooshes / qubodup | CC0 | https://opengameart.org/content/swish-bamboo-stick-weapon-swhoshes ; swosh-03.flac 변환 |
 | sword_parry/client/audio/slash.mp3 | Fleshy Fight Sounds / will_leamon | OGA-BY 3.0 | https://opengameart.org/content/fleshy-fight-sounds ; sword-1b.wav MP3 변환 및 limiter |
 | sword_parry/client/audio/bgm.mp3 | Intense Fight / Pro Sensory (Alex McCulloch) | CC0 | https://opengameart.org/content/intense-fight ; MP3 재인코딩, 작가 크레딧 요청 |
@@ -117,7 +117,15 @@ Three.js, Howler.js 및 quarks 버전은 로컬 코드 헤더/REVISION 기준. q
 - “Carefree” — Kevin MacLeod (incompetech.com), https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1400037 ; [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). MP3를 Ogg Vorbis로 변환; 재생 음량 및 페이드 조절.
 - Additional Sound FX by Will Leamon — “Fleshy Fight Sounds”, https://opengameart.org/content/fleshy-fight-sounds ; [OGA-BY 3.0](https://static.opengameart.org/OGA-BY-3.0.txt). MP3 변환 및 limiter 적용. 게시 페이지의 지정 크레딧을 반영했다.
 - CC0 전문: https://creativecommons.org/publicdomain/zero/1.0/ . 자발적 크레딧 및 작가 요청을 유지한다.
-- OpenGameArt FAQ(https://opengameart.org/content/faq)는 미리듣기가 다운로드 에셋과 동일한 라이선스가 아닐 수 있다고 설명한다. hit.mp3는 다운로드 원본에 동일한 음원이 포함되는지 또는 별도 허가가 있는지 확인 전 재배포 적합성 미확정이다.
+- OpenGameArt FAQ(https://opengameart.org/node/5571)는 미리듣기 자체가 다운로드 에셋과 다른 조건일 수 있다고 설명한다. 피격음은 다운로드용 CC0 원본과 별도로 파형을 대조하여 동일 음원임을 확인했다. 미리듣기 전체에 대한 포괄적인 이용 허가를 추론하지 않는다.
+
+### 피격음 다운로드 원본 대조 (2026-12-16)
+
+- 개발자가 게시물에서 다운로드하여 제공한 crunch_-_tito.zip에는 crunch.1.ogg~crunch.7.ogg가 포함되어 있었다. 압축 SHA-256: 92017d0e4130d5b3fb4622ae9c17f4b4c099f5fdd08ea7c3322cea9e0b81f85f.
+- 일치 원본 crunch.4.ogg SHA-256: 4fca620d0d71d60859370f8a71d9d2c3ddd02cd44c21d0c847dc886b7f0bf29a.
+- 비교한 프로젝트 아카이브의 web/audio/zombie/hit.mp3 SHA-256: b1f6bf4bac6d971ec6b2a728f1f12f83677b74c552b86e7a2b2ef62dc0e5a755.
+- FFmpeg로 44.1kHz PCM을 디코딩하고 전체 7개 원본을 비교했다. 가장 잘 일치한 원본은 crunch.4.ogg로, 0.070초에서 시작하는 약 0.330초 구간의 전체 파형 Pearson 상관계수는 좌 0.997803, 우 0.997936이었다. 강한 0.23초 모노 구간에서도 0.9986으로 일치했다. 나머지 후보의 절대 상관계수는 동일한 0.23초 검사에서 0.151 미만이었다.
+- 서로 다른 압축 코덱과 자르기 때문에 바이너리 일치를 주장하지 않는다. 동일한 원본 음원 구간임을 확인했으며 파일을 변경하지 않았다. 현재 저장소 파일이 위 SHA-256과 다를 경우 재검사한다.
 
 ## 6. AI 활용 제작 및 자체 합성 에셋
 
@@ -136,9 +144,9 @@ Three.js, Howler.js 및 quarks 버전은 로컬 코드 헤더/REVISION 기준. q
 ## 7. 배포 전 남은 점검
 
 - MIT/BSD/PSF 등 해당 원문 및 저작권 고지를 배포물에 유지한다. Apache-2.0의 라이선스 전문, 기존 NOTICE(있는 경우), 수정 파일 고지를 유지한다. 링크만으로 모든 의무를 대체하지 않는다.
-- Hand/Pose 모델의 모델별 라이선스 및 재배포 조건, WASM 로더 및 내장 구성 요소 고지를 확인한다.
-- CC0 기록 12개 원본 페이지와 실제 다운로드 파일을 대조한다. 특히 hit.mp3 미리듣기 권리를 확인하거나 확인된 다운로드 에셋으로 교체한다.
+- Hand Full 및 Pose Lite의 모델 카드 라이선스 표기를 확인했다. Pose 실제 로드 바이너리 해시, WASM 로더 및 내장 구성 요소 고지를 별도로 확인한다.
+- 14개 원본 게시 페이지 라이선스를 대조했다. 피격음을 제외한 에셋의 실제 다운로드 파일과 프로젝트 파일 간 대조를 추가로 진행한다.
 - AI 제작 파일의 생성 기록과 외부 샘플 사용 여부를 확인한다.
 - Docker 이미지 재배포 시 기반 OS, 네이티브 라이브러리, cloudflared 이미지 및 Python 패키지의 실제 고지 전문을 수집한다. 버전 고정 또는 이미지 digest 기록은 별도 변경으로 검토한다.
-- 기존 `games/finger_shoot/client/vendor/LICENSES.txt`의 모델 라이선스 단정 및 휴대폰 전용 설명은 향후 별도 정정 필요. 이번 변경은 기존 고지 파일 보존을 위해 해당 파일을 수정하지 않는다.
+- `games/finger_shoot/client/vendor/LICENSES.txt`에 Hand 모델 카드 출처와 일반 Random 모드의 노트북 카메라 사용을 반영했다. 기존 Apache-2.0 라이선스 전문과 고지는 유지한다.
 - 프로젝트 자체 LICENSE 부여는 권리자 합의 후 별도 진행한다.
