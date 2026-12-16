@@ -143,3 +143,12 @@ git archive --format=zip --output=party-game-submit.zip HEAD
 ## 추가 검토 사항
 
 컬러헌트의 카메라 권한 응답 지연, 늦게 도착한 이전 회차 사진, 미제출자 점수 처리와 동점·이탈자 순위 정책은 추가 검토가 필요합니다. 현재 공통 입력 인터페이스와 게임별 센서 권한 분리도 향후 개선할 부분입니다.
+
+## 라이선스 (License)
+
+릴레이 미니(Relay Mini)의 프로젝트 기여자가 권리를 보유한 자체 작성 소프트웨어 코드 및 관련 자체 작성 문서는 [MIT License](LICENSE)에 따라 배포합니다. © 2026 Relay Mini Contributors.
+
+이 라이선스는 저장소에 포함된 모든 파일을 MIT로 재라이선스한다는 의미가 아닙니다. 외부 라이브러리, 모델, 이미지, 음원 등은 각 원래 라이선스와 저작권 고지를 유지합니다. ChatGPT 활용 제작 이미지·음원 등 에셋은 별도 고지 대상으로 관리하며, 프로젝트 MIT 라이선스를 일괄 적용하지 않습니다.
+
+- 주요 오픈소스 및 버전: [docs/OPEN_SOURCE.md](docs/OPEN_SOURCE.md)
+- 외부 구성 요소와 에셋 출처 및 라이선스 고지: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
