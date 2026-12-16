@@ -588,3 +588,84 @@ body:has(#game-guide.tilt-briefing:not([hidden])) > .remote-connection-compact {
 @keyframes ch-guide-capture{0%,45%,65%,100%{opacity:1}55%{opacity:.2}}
 @keyframes ch-guide-confirm{0%,55%{opacity:0}65%,100%{opacity:1}}
 @media(prefers-reduced-motion:reduce){#game-guide.tilt-briefing[data-game="color_hunt"] .guide-motion-art::after,#game-guide.tilt-briefing[data-game="color_hunt"] .guide-motion-device span{animation:none!important;}}
+
+/* Finger Shoot: shared practice briefing, with a bent-index demonstration. */
+@media (min-width:701px) and (orientation:landscape){
+#game-guide.tilt-briefing[data-game="finger_shoot"] .guide-card{background:linear-gradient(to right,transparent 66%,#fff4dc 66%);}
+#game-guide.tilt-briefing[data-game="finger_shoot"] .tilt-brief-aside{background:#fff4dc;gap:clamp(5px,1vh,12px);}
+#game-guide.tilt-briefing[data-game="finger_shoot"] .guide-button:not(:disabled){background:#80551d;}
+#game-guide.tilt-briefing[data-game="finger_shoot"] .guide-motion-art{background:#f4dfb5;height:clamp(65px,12vh,115px);}
+#game-guide.tilt-briefing[data-game="finger_shoot"] .guide-motion-device{position:relative;width:64px;height:66px;animation:none;}
+#game-guide.tilt-briefing[data-game="finger_shoot"] .guide-motion-device span{font-size:0;animation:none;}
+#game-guide.tilt-briefing[data-game="finger_shoot"] .guide-motion-device::before{content:'';position:absolute;left:19px;top:30px;width:36px;height:30px;border:2px solid #96623c;border-radius:10px;background:#e9ae7b;}
+#game-guide.tilt-briefing[data-game="finger_shoot"] .guide-motion-device::after{content:'';position:absolute;left:19px;top:5px;width:12px;height:35px;border:2px solid #96623c;border-radius:9px;background:#e9ae7b;transform-origin:50% 90%;}
+#game-guide.tilt-briefing[data-game="finger_shoot"] [data-motion="aim"] .guide-motion-device{animation:fs-guide-aim 2.4s ease-in-out infinite;}
+#game-guide.tilt-briefing[data-game="finger_shoot"] [data-motion="fire"] .guide-motion-device::after{animation:fs-guide-fire 2.4s ease-in-out infinite;}
+#game-guide.tilt-briefing[data-game="finger_shoot"] .guide-motion-art::after{content:'';width:34px;height:34px;border-radius:50%;background:radial-gradient(circle,#b64c3d 0 22%,#fff 24% 42%,#b64c3d 44% 63%,#fff 65% 80%,#b64c3d 82%);flex:none;}
+#game-guide.tilt-briefing[data-game="finger_shoot"] [data-motion="fire"] .guide-motion-art::after{animation:fs-guide-hit 2.4s infinite;}
+}
+@keyframes fs-guide-aim{0%,100%{transform:rotate(-22deg)}50%{transform:rotate(22deg)}}
+@keyframes fs-guide-fire{0%,30%,75%,100%{transform:rotate(0)}45%,60%{transform:rotate(75deg)}}
+@keyframes fs-guide-hit{0%,45%,75%,100%{opacity:1;transform:scale(1)}55%,65%{opacity:.35;transform:scale(.8)}}
+@media(prefers-reduced-motion:reduce){#game-guide.tilt-briefing[data-game="finger_shoot"] :is(.guide-motion-device,.guide-motion-device::after,.guide-motion-art::after){animation:none!important;}}
+
+/* Finger Shoot V2: articulated hand and score legend. */
+#game-guide.tilt-briefing[data-game="finger_shoot"] .guide-motion-art::after{display:none;}
+#game-guide.tilt-briefing[data-game="finger_shoot"] .guide-motion-art{height:clamp(78px,14vh,132px);}
+.fs-guide-hand{width:100%;height:100%;max-width:240px;overflow:visible;}
+.fs-demo-hand{transform-origin:65px 85px;}
+.fs-demo-closed{opacity:0;}
+.fs-demo-shot,.fs-demo-flash{opacity:0;}
+[data-motion="aim"] .fs-demo-hand{animation:fs-v2-aim 2.6s ease-in-out infinite;}
+[data-motion="aim"] .fs-demo-ray{animation:fs-v2-ray 2.6s ease-in-out infinite;transform-origin:139px 32px;}
+[data-motion="fire"] .fs-demo-open,[data-motion="fire"] .fs-demo-ray{animation:fs-v3-open 2.6s step-end infinite;}
+[data-motion="fire"] .fs-demo-closed{animation:fs-v3-closed 2.6s step-end infinite;}
+[data-motion="fire"] .fs-demo-shot,[data-motion="fire"] .fs-demo-flash{animation:fs-v2-shot 2.6s linear infinite;}
+@keyframes fs-v2-aim{0%,100%{transform:rotate(-8deg)}50%{transform:rotate(8deg)}}
+@keyframes fs-v2-ray{0%,100%{transform:translate(-2px,-10px) rotate(12deg)}50%{transform:translate(2px,10px) rotate(-12deg)}}
+@keyframes fs-v3-open{0%,75%,100%{opacity:1}45%{opacity:0}}
+@keyframes fs-v3-closed{0%,75%,100%{opacity:0}45%{opacity:1}}
+@keyframes fs-v2-shot{0%,43%,65%,100%{opacity:0}48%,57%{opacity:1}}
+#game-guide.tilt-briefing[data-game="finger_shoot"] .fs-guide-score{display:flex;align-items:center;gap:10px;}
+.fs-guide-score b{margin-left:auto;color:#80551d;}
+.fs-score-icon{width:30px;height:30px;flex:none;border-radius:50%;background:radial-gradient(circle,#e5484d 0 22%,#fff 24% 42%,#e5484d 44% 64%,#fff 66% 82%,#e5484d 84%);}
+.fs-score-icon.gold{background:radial-gradient(circle,#ff9100 0 22%,#fff2a8 24% 42%,#ffc400 44% 64%,#fff2a8 66% 82%,#ffc400 84%);}
+.fs-score-icon.skull{background:#30283d;color:white;text-align:center;line-height:30px;font-size:24px;}
+@media(prefers-reduced-motion:reduce){.fs-guide-hand *{animation:none!important;}}
+
+/* Finger Shoot V4: match the arena; only the index tip bends. */
+#game-guide.tilt-briefing[data-game="finger_shoot"] .guide-motion-art{background:#192536;}
+.fs-v4-index-tip{transform-origin:108px 45px;transform-box:view-box;}
+[data-motion="fire"] .fs-v4-index-tip{animation:fs-v4-bend 2.6s ease-in-out infinite;}
+@keyframes fs-v4-bend{0%,30%,75%,100%{transform:rotate(0deg)}45%,60%{transform:rotate(48deg)}}
+@media(prefers-reduced-motion:reduce){[data-motion="fire"] .fs-v4-index-tip{animation:none;transform:rotate(48deg);}}
+
+/* Finger Shoot V5: webcam-facing upright index and synchronized cannon. */
+.fs-v5-hand{transform-origin:51px 96px;transform-box:view-box;}
+.fs-v5-tip{transform-origin:51px 37px;transform-box:view-box;}
+.fs-v5-cannon{transform-origin:168px 98px;transform-box:view-box;}
+[data-motion="aim"] .fs-v5-hand,[data-motion="aim"] .fs-v5-cannon{animation:fs-v5-aim 2.8s ease-in-out infinite;}
+[data-motion="fire"] .fs-v5-tip{animation:fs-v5-bend 2.8s ease-in-out infinite;}
+.fs-v5-shot,.fs-v5-hit{opacity:0;}
+[data-motion="fire"] .fs-v5-shot{animation:fs-v5-shot 2.8s linear infinite;}
+[data-motion="fire"] .fs-v5-hit{animation:fs-v5-hit 2.8s linear infinite;}
+@keyframes fs-v5-aim{0%,100%{transform:rotate(-18deg)}50%{transform:rotate(18deg)}}
+@keyframes fs-v5-bend{0%,30%,75%,100%{transform:scaleY(1)}45%,60%{transform:scaleY(.42)}}
+@keyframes fs-v5-shot{0%,44%{opacity:0;transform:translateY(0)}45%{opacity:1;transform:translateY(0)}57%{opacity:1;transform:translateY(-35px)}58%,100%{opacity:0;transform:translateY(-35px)}}
+@keyframes fs-v5-hit{0%,57%,76%,100%{opacity:0}59%,69%{opacity:1}}
+@media(prefers-reduced-motion:reduce){[data-motion="fire"] .fs-v5-tip{transform:scaleY(.42);}}
+.fs-v5-center,[data-motion="fire"] .fs-v5-side{display:none;}
+[data-motion="fire"] .fs-v5-center{display:inline;}
+
+/* V6: right hand, radial (thumb-side) profile; articulated index only. */
+.fs-v6-proximal,.fs-v6-middle,.fs-v6-distal{transform-box:view-box;}
+.fs-v6-proximal{transform-origin:49px 55px;}
+.fs-v6-middle{transform-origin:48px 38px;}
+.fs-v6-distal{transform-origin:47px 24px;}
+[data-motion="fire"] .fs-v6-proximal{animation:fs-v6-base 2.8s ease-in-out infinite;}
+[data-motion="fire"] .fs-v6-middle{animation:fs-v6-middle 2.8s ease-in-out infinite;}
+[data-motion="fire"] .fs-v6-distal{animation:fs-v6-tip 2.8s ease-in-out infinite;}
+@keyframes fs-v6-base{0%,30%,75%,100%{transform:rotate(0deg)}45%,60%{transform:rotate(12deg)}}
+@keyframes fs-v6-middle{0%,30%,75%,100%{transform:rotate(0deg)}45%,60%{transform:rotate(45deg)}}
+@keyframes fs-v6-tip{0%,30%,75%,100%{transform:rotate(0deg)}45%,60%{transform:rotate(32deg)}}
+@media(prefers-reduced-motion:reduce){[data-motion="fire"] .fs-v6-proximal{animation:none;transform:rotate(12deg)}[data-motion="fire"] .fs-v6-middle{animation:none;transform:rotate(45deg)}[data-motion="fire"] .fs-v6-distal{animation:none;transform:rotate(32deg)}}

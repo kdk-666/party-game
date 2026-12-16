@@ -119,7 +119,7 @@ function setupGameGuide(ws, getName) {
     tilt_ball: [['tilt-roll','좌우 기울이기'],['tilt-pitch','앞뒤 기울이기']],
     red_light: [['shake','초록불 · 제자리 달리기'],['stop','빨간불 · 몸과 폰 멈추기']],
     color_hunt: [['color','색 찾기'],['photo','사진 촬영']],
-    finger_shoot: [['aim','검지로 조준'],['fire','검지 구부리기']],
+    finger_shoot: [['aim','검지를 세워 좌우 조준'],['fire','검지만 살짝 구부려 발사']],
     ring_flight: [['bank','좌우 기울이기'],['pitch','당기기 / 밀기']],
   };
   const goals = {
@@ -144,6 +144,21 @@ function setupGameGuide(ws, getName) {
       const device = document.createElement('div'); device.className = 'guide-motion-device';
       const symbol = document.createElement('span'); symbol.textContent = symbols[kind];
       device.append(symbol); art.append(device);
+      if (gameId === 'finger_shoot') {
+        art.innerHTML = `<svg class="fs-guide-hand fs-v5" viewBox="0 0 220 120" aria-hidden="true">
+<rect x="8" y="5" width="98" height="110" rx="8" fill="#23354a" stroke="#52677e"/><circle cx="57" cy="10" r="2" fill="#8bdcb5"/>
+<g class="fs-v5-hand" stroke="#f5e5c5" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">
+<path d="M44 108 L44 96 Q35 86 35 73 L36 59 Q36 52 43 51 L55 53 Q62 49 69 54 L78 60 Q84 66 80 74 Q86 81 78 89 L65 98 L65 108Z" fill="#34465b"/>
+<g class="fs-v6-proximal"><path d="M43 56 L42 38 Q42 32 48 32 Q54 32 54 38 L55 56" fill="#34465b"/><g class="fs-v6-middle"><path d="M42 38 L41 24 Q41 19 47 19 Q53 19 53 24 L54 38" fill="#e8bd63"/><g class="fs-v6-distal"><path d="M41 24 L40 13 Q40 7 46 7 Q52 7 52 13 L53 24" fill="#e8bd63"/><path d="M42 13 Q46 10 50 13" fill="none" stroke="#9e793a" stroke-width="1"/></g></g></g>
+<path d="M55 53 Q65 56 68 63 L72 72 Q73 78 67 80 Q62 81 59 74 L54 65 Q50 62 46 66 L43 74 Q40 80 45 84" fill="#34465b"/>
+<path d="M72 60 Q79 64 77 70 M76 77 Q80 82 74 86 M58 94 L65 89" fill="none" stroke-width="1.4"/>
+</g><path d="M110 60 H120 M116 56 L120 60 L116 64" stroke="#e8bd63" stroke-width="2" fill="none"/>
+<rect x="124" y="5" width="88" height="110" rx="8" fill="#23354a" stroke="#52677e"/>
+<g class="fs-v5-side" fill="#e5484d" stroke="#fff" stroke-width="2"><circle cx="146" cy="27" r="10"/><circle cx="190" cy="27" r="10"/></g><g class="fs-v5-side" fill="#fff"><circle cx="146" cy="27" r="4"/><circle cx="190" cy="27" r="4"/></g>
+<g class="fs-v5-center"><circle cx="168" cy="31" r="11" fill="#e5484d" stroke="#fff" stroke-width="2"/><circle cx="168" cy="31" r="4" fill="#fff"/></g><g class="fs-v5-cannon"><path d="M168 94 V27" stroke="#e8bd63" stroke-dasharray="4 4" stroke-width="1.5"/><rect x="162" y="68" width="12" height="29" rx="3" fill="#dce5ef"/><rect x="160" y="68" width="16" height="7" rx="2" fill="#e5484d"/></g><circle cx="168" cy="98" r="12" fill="#52677e"/><circle cx="168" cy="98" r="5" fill="#e5484d"/>
+<circle class="fs-v5-shot" cx="168" cy="66" r="3" fill="#ffdb77"/><g class="fs-v5-hit" stroke="#ffdb77" stroke-width="3" stroke-linecap="round"><path d="M168 15 V23 M168 39 V47 M152 31 H160 M176 31 H184 M157 20 L162 25 M174 37 L179 42"/></g>
+</svg>`;
+      }
       if (gameId === 'tilt_ball') {
         const result = document.createElement('span'); result.className = 'tilt-motion-result';
         art.append(result);
@@ -257,7 +272,7 @@ function setupGameGuide(ws, getName) {
       round.textContent = `ROUND ${data.round} / ${data.total_rounds}`;
       title.textContent = data.game_name || '게임 설명';
       renderRules(guide, data.instructions); renderExtra(guide, data.game_data); renderMotion();
-      arrangeTiltBriefing(['tilt_ball', 'bomb_friend', 'monster_escape', 'ring_flight', 'red_light', 'color_hunt'].includes(gameId) && data.practice === true && overlay.dataset.practicePlayer === 'false');
+      arrangeTiltBriefing(['tilt_ball', 'bomb_friend', 'monster_escape', 'ring_flight', 'red_light', 'color_hunt', 'finger_shoot'].includes(gameId) && data.practice === true && overlay.dataset.practicePlayer === 'false');
       overlay.hidden = false; setTimer(data.remaining); renderPlayers(data);
       prepActive = true; playPrepMusic();
     } else if (msg.type === 'preparation_update' && token && data.token === token) {
