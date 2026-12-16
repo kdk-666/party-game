@@ -22,6 +22,12 @@ function setupColorHunt(ws, role, getName) {
   }
   if (remotePlayer) root.className = 'ch-screen ch-remote';
   const phone = role === "player" && !remotePlayer;
+  // 배경 음악 (공통 PartyAudio, Howler 기반). 플레이어 화면에서만 낸다.
+  // BGM: "Happy Clappy Loop" (OwlishMedia, CC0).
+  const audio = role === "player" && typeof PartyAudio === "function" ? PartyAudio("/game-assets/color_hunt/audio/", {
+    bgm: {file: "bgm.mp3", group: "music", volume: .25, loop: true},
+  }) : null;
+  if (audio) for (const ev of ["touchend", "pointerup", "click"]) document.addEventListener(ev, () => audio.enable(), {capture: true});
   const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
   const rgbCss = (c) => c ? "rgb(" + c[0] + "," + c[1] + "," + c[2] + ")" : "#eee";
   let timerId = null, deadline = 0, submitted = false, photoData = null, round = null, lastPhoneConnected = null;
@@ -44,7 +50,7 @@ function setupColorHunt(ws, role, getName) {
   }
 
   function hide() {
-    stopCamera(); clearInterval(timerId); round = null; pendingToken = null; photoData = null;
+    stopCamera(); if (audio) audio.stopAll(); clearInterval(timerId); round = null; pendingToken = null; photoData = null;
     root.classList?.remove?.("ch-practice", "ch-phone-round");
     root.hidden = true; root.innerHTML = ""; root.style.background = "";
   }
@@ -235,7 +241,8 @@ function setupColorHunt(ws, role, getName) {
 
   function showRound(d, reveal = false) {
     stopCamera();
-    round = {...d, reveal}; submitted = false; pendingToken = null; photoData = null; lastPhoneConnected = null;
+    round = {...d, reveal};
+    if (audio && !d.practice) audio.play("bgm"); submitted = false; pendingToken = null; photoData = null; lastPhoneConnected = null;
     root.hidden = false;
     root.classList?.toggle?.("ch-phone-round", phone && !reveal);
     root.classList?.toggle?.("ch-practice", !!d.practice && (remotePlayer || role === "host"));
@@ -300,6 +307,7 @@ function setupColorHunt(ws, role, getName) {
   }
 
   function showOver(d) {
+    if (audio) audio.fadeOut("bgm", 1200);
     stopCamera();
     clearInterval(timerId);
     round = null; pendingToken = null; photoData = null;

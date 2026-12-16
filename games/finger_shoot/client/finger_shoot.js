@@ -131,6 +131,13 @@ if (typeof module !== "undefined") module.exports = {FsShooter, fsBlendedAim, fs
 function setupFingerShoot(ws, role, getName, preparationGuide) {
   const isHost = role === "host";
   const remote = !isHost && window.REMOTE_CONTROLLER_MODE === true;
+  // 배경 음악과 발사 효과음 (공통 PartyAudio, Howler 기반). 내 화면에서만 낸다.
+  // BGM: NES Shooter Music "Mercury" (SketchyLogic, CC0). 발사음: 512 Sound Effects sfx_wpn_laser7 (SubspaceAudio, CC0).
+  const audio = !isHost && typeof PartyAudio === "function" ? PartyAudio("/game-assets/finger_shoot/audio/", {
+    bgm: {file: "bgm.mp3", group: "music", volume: .3, loop: true},
+    shoot: {file: "shoot.mp3", group: "effects", volume: .5},
+  }) : null;
+  if (audio) for (const ev of ["touchend", "pointerup", "click"]) document.addEventListener(ev, () => audio.enable(), {capture: true});
   let root = document.getElementById("fs-screen");
   if (!root) {
     root = document.createElement("div");
@@ -340,6 +347,7 @@ function setupFingerShoot(ws, role, getName, preparationGuide) {
   function hide() {
     practice = false; root.classList.remove("fs-practice", "fs-practice-shared");
     root.hidden = true; running = false; phase = "idle"; snap = null;
+    if (audio) audio.stopAll();
     if (cameraButton) cameraButton.hidden = true;
     stopTracking(); card.hidden = true; countEl.hidden = true; hud.hidden = true;
   }
@@ -360,6 +368,7 @@ function setupFingerShoot(ws, role, getName, preparationGuide) {
     card.hidden = true; if (isHost) buildPanels();
     countEl.hidden = false; countEl.textContent = d.n;
     countEl.style.animation = "none"; void countEl.offsetWidth; countEl.style.animation = "";
+    if (audio) audio.play("bgm");
     show();
     if (!isHost && hand.video && hand.video.parentNode !== camBox) { hand.video.classList.add("live"); camBox.prepend(hand.video); }   // 카메라 화면은 인식 속도와 상관없이 부드러운 실시간 영상으로 보여 준다
   }
@@ -369,6 +378,7 @@ function setupFingerShoot(ws, role, getName, preparationGuide) {
     const now = performance.now(), me = isHost ? null : getName();
     for (const e of d.events || []) {
       lastShot[e.name] = {angle: e.angle, t: now, hit: e.type === "hit"};
+      if (audio && e.name === me) audio.play("shoot");   // 내 발사음만
       const hitDist = e.type === "hit" ? Math.max(0, Math.hypot(e.x - 0.5, e.y - FS_FIELD_H) - 0.2) : 1.6;
       bullets.push({name: e.name, angle: e.angle, t: now, dist: hitDist, hit: e.type === "hit"});
       if (e.type === "hit") {
@@ -387,6 +397,7 @@ function setupFingerShoot(ws, role, getName, preparationGuide) {
     }
   }
   function onOver(d) {
+    if (audio) audio.fadeOut("bgm", 1200);
     phase = "over"; stopTracking(); hud.hidden = true; countEl.hidden = true;
     const me = isHost ? null : getName();
     const rows = d.ranking.map((n, i) => '<div class="fs-row' + (n === me ? ' me' : '') + '"><b>' + (i + 1) + '등</b><span><i style="background:' + colorOf(n) + '"></i>' +
