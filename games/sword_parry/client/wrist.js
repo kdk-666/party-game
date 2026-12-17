@@ -21,7 +21,7 @@ function spWristSample(lm, hand, aspect, minVis) {
 }
 function spWristOffset(sample, base) {
   const c = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-  return {x: c((sample.x - base.x) * 1.7, -2.2, 2.2), y: c((sample.y - base.y) * 1.7, -1.6, 1.6)};       // 어깨 너비 1.2~1.5배쯤 움직이면 화면 끝까지 닿게 크게 키운다
+  return {x: c((sample.x - base.x) * 1.7, -2.2, 2.2), y: c((sample.y - base.y) * 1.4, -1.2, 1.2)};       // 위아래는 영점 기준. 좌우는 화면이 몸통 기준(ax)을 따로 쓴다
 }
 // 약 1초간 거의 움직이지 않은 손목 위치의 평균을 기준 자세로 삼는다
 function spWristBaseline(samples, t) {
@@ -111,6 +111,48 @@ function spCreateHandTracker(initial) {
   };
 }
 
+// ---- 제자리 달리기 인식 ----
+// 친구가 만든 '무궁화 꽃이 피었습니다'(games/red_light/client/motion.mjs, Motion 클래스)의 달리기 계산을 일반 스크립트로 옮겼다.
+// 머리·어깨(코 0, 어깨 11·12)가 함께 위아래로 반복해서 움직이면 달리는 것으로 본다. 손목만 흔드는 것(칼 휘두름)은 세지 않는다.
+// update(lm, t): 자세 인식 결과(없으면 null)와 시각(ms)을 넣는다. level(t): 달리기 세기 0(안 달림) ~ 1(전속력).
+const SP_FRAME_MS = 120;           // 자세 인식 최소 간격. 줄이면 달리기를 더 잘 알아보지만 3D 화면이 끊길 수 있다
+const SP_RUN_MAX = 4, SP_RUN_THRESHOLD = .24;
+const SP_RUN_REQUIRED = .55, SP_RUN_MAINTAIN = .4, SP_RUN_MIN = .3;      // 위아래 흔들림 세기(어깨 너비/초): 이 값 넘으면 전속력 / 이미 달리는 중이면 유지 / 이보다 작으면 안 달리는 걸로 본다 (예전: .85 / .65 / 없음. 잘 인식 안 돼서 낮췄다)
+function spCreateRunDetector() {
+  let prev = null, time = 0, lastSeen = -Infinity, fresh = false, vertical = [], fullSpeed = false, last = {rms: 0, flips: 0};
+  const reset = () => { prev = null; time = 0; fresh = false; vertical = []; fullSpeed = false; };
+  function update(p, t) {
+    const ok = (i) => p && p[i] && (p[i].visibility === undefined ? 1 : p[i].visibility) >= .5 && p[i].x >= 0 && p[i].x <= 1 && p[i].y >= 0 && p[i].y <= 1;
+    const core = [0, 11, 12].filter(ok), wasFresh = fresh; fresh = false;
+    if (core.length < 2) { if (t - lastSeen > 400) reset(); return; }          // 잠깐 놓친 것은 봐주고, 오래 안 보이면 처음부터
+    lastSeen = t; fresh = true;
+    const ids = [0, 11, 12].filter(ok);
+    const scale = ok(11) && ok(12) ? Math.max(.06, Math.hypot(p[11].x - p[12].x, p[11].y - p[12].y)) : (prev ? prev.scale : Math.max(.06, Math.hypot(p[core[0]].x - p[core[1]].x, p[core[0]].y - p[core[1]].y) * 1.4));
+    const old = prev, dt = (t - time) / 1000; prev = {p, ids, scale}; time = t;
+    if (!old || !wasFresh || dt <= 0 || dt > .5) return;
+    const dy = (i) => (p[i].y - old.p[i].y) / ((scale + old.scale) / 2) / dt;           // 어깨 너비를 1로 잰 위아래 속도
+    const shared = core.filter((i) => old.ids.includes(i)).map(dy);
+    const v = shared.length >= 2 && (shared.every((x) => x > 0) || shared.every((x) => x < 0)) ? shared.reduce((a, b) => a + b, 0) / shared.length : 0;
+    vertical.push({t, v, dt}); vertical = vertical.filter((x) => t - x.t <= 1000);
+  }
+  function level(t) {
+    const recent = vertical.filter((x) => t - x.t <= 1000), duration = recent.reduce((a, x) => a + x.dt, 0);
+    const rms = Math.sqrt(recent.reduce((a, x) => a + x.v * x.v * x.dt, 0) / Math.max(.001, duration));
+    const floor = Math.max(.12, SP_RUN_THRESHOLD * .35), strength = Math.max(0, rms - floor);
+    const positive = recent.some((x) => x.v > floor), negative = recent.some((x) => x.v < -floor);
+    let flips = 0, sign = 0;                                                      // 위→아래→위처럼 방향이 두 번 이상 바뀌어야 달리기 (천천히 끄덕이거나 숙이는 것은 제외)
+    for (const x of recent) { const sg = x.v > floor ? 1 : x.v < -floor ? -1 : 0; if (sg && sg !== sign) { if (sign) flips++; sign = sg; } }
+    const valid = t - lastSeen <= 400 && recent.length > 0, repeat = positive && negative && duration >= .3 && flips >= 2;
+    const required = Math.max(SP_RUN_REQUIRED, floor + .15), maintain = Math.max(SP_RUN_MAINTAIN, floor + .10);
+    last = {rms, flips};
+    fullSpeed = valid && repeat && rms >= (fullSpeed ? maintain : required);
+    if (!valid || !repeat || rms < SP_RUN_MIN) return 0;
+    const cap = fullSpeed ? SP_RUN_MAX : .75 + (SP_RUN_MAX - .75) * Math.min(1, strength / (required - floor));
+    return Math.max(0, Math.min(1, cap / SP_RUN_MAX));
+  }
+  return {update, level, reset, info: () => last};
+}
+
 // ---- 웹캠 + 모델 ----
 // spCreateWrist({video, onStatus(text), onHand(hand)}) -> {start(), stop(), isOn(), noteSwing(), recalibrate(), setMode(m), getMode(), hand(), offset()}
 // 자세 인식 라이브러리와 모델 파일을 미리 내려받아 둔다 (웹캠 권한 창이 떠 있는 동안, 또는 준비 화면이 뜨자마자 시작해 기다리는 시간을 줄인다)
@@ -125,11 +167,12 @@ function spPreloadVision() {
 function spCreateWrist(opt) {
   const video = opt.video, say = (s) => { if (opt.onStatus) opt.onStatus(s); };
   const tracker = spCreateHandTracker("right"); tracker.setMode("right");       // 기본은 오른손 고정. 자동 구분은 버튼으로 켠다 (틀리면 좌우가 뒤집히므로)
-  let handModel = null, lastHandAt = -Infinity, grip = {left: null, right: null};
-  let stream = null, model = null, starting = false, gen = 0, raf = 0, base = null, samples = [], latest = null, lastSeen = -Infinity, lastFrame = -Infinity, lastVideo = -1, noBaseSince = 0, dbg = "", usingGpu = false, poseMaker = null, nextAt = 0, handOn = true, frameNo = 0;
+  const runDet = spCreateRunDetector(); let runLevel = 0;
+  let runShown = 0, lastDrift = 0, handModel = null, lastHandAt = -Infinity, grip = {left: null, right: null};
+  let stream = null, model = null, starting = false, gen = 0, raf = 0, base = null, samples = [], latest = null, lastSeen = -Infinity, lastFrame = -Infinity, lastVideo = -1, noBaseSince = 0, dbg = "", usingGpu = false, poseMaker = null, nextAt = 0, handOn = false, frameNo = 0;
   tracker.onChange((h) => { base = null; samples = []; latest = null; if (opt.onHand) opt.onHand(h); });
   function stop() {
-    gen++; starting = false; cancelAnimationFrame(raf);
+    runDet.reset(); runLevel = 0; gen++; starting = false; cancelAnimationFrame(raf);
     if (stream) stream.getTracks().forEach((t) => t.stop());
     stream = null; if (model) { try { model.close(); } catch (e) {} } model = null;
     if (handModel) { try { handModel.close(); } catch (e) {} } handModel = null; grip = {left: null, right: null};
@@ -152,9 +195,7 @@ function spCreateWrist(opt) {
       try { loaded = await mk("GPU"); usingGpu = true; }                            // 그래픽카드로 계산하면 3D 화면이 덜 끊긴다. 안 되면 CPU
       catch (e) { usingGpu = false; loaded = await mk("CPU"); }
       if (token !== gen) { loaded.close(); return; }
-      HandLandmarker.createFromOptions(files, {baseOptions: {modelAssetPath: SP_HAND_MODEL, delegate: "CPU"}, runningMode: "VIDEO", numHands: 2})      // 손 모양 모델은 기다리지 않고 뒤에서 준비한다 (자세 인식이 먼저 시작된다)
-        .then((m) => { if (token === gen && stream) handModel = m; else m.close(); })
-        .catch(() => {});                                          // 손 모양 모델이 없어도 자세 인식만으로 계속 동작
+      // 손 모양 분석(쥔 손 자동 인식)은 정확도가 낮아 쓰지 않는다. 쥔 손은 화면 버튼으로 고른다.
       model = loaded; starting = false; say("어깨와 양 손목이 보이게 서 주세요.");
       raf = requestAnimationFrame(loop);
     } catch (e) {
@@ -179,6 +220,8 @@ function spCreateWrist(opt) {
       }
       stop(); say("인식 오류: " + e.message); return;
     }
+    runDet.update(lm, t); { const lv = runDet.level(t); runLevel = lv >= runLevel ? lv : Math.max(lv, runLevel * .8); }       // 오르는 건 바로, 내려가는 건 한 프레임에 20%씩만 (프레임이 한두 번 놓쳐도 끊기지 않게)
+    if (opt.onRun) opt.onRun(runLevel);       // 제자리 달리기 세기를 알린다
     const aspect = video.videoWidth / video.videoHeight || 4 / 3;
     const L = spWristSample(lm, "left", aspect, .3), R = spWristSample(lm, "right", aspect, .3);     // 폰에 가려진 손목도 놓치지 않게 기준을 낮춘다
     if (handModel && handOn && t - lastHandAt >= 400 && ++frameNo % 3 === 0) {      // 손 모양은 쥔 손을 정하는 동안(연습·카운트다운)만, 3프레임에 한 번씩 (노트북 부담을 줄인다)
@@ -190,17 +233,25 @@ function spCreateWrist(opt) {
     dbg = (L ? "왼높이 " + L.y.toFixed(1) : "왼 안보임") + " · " + (R ? "오른높이 " + R.y.toFixed(1) : "오른 안보임") + (handModel ? " · 손모양 왼 " + (grip.left === null ? "-" : grip.left.toFixed(1)) + " 오른 " + (grip.right === null ? "-" : grip.right.toFixed(1)) : "");
     if (p) {
       latest = p; lastSeen = t; samples.push({t, p}); samples = samples.filter((v) => t - v.t <= 1200); if (!base) base = spWristBaseline(samples, t);
+      else {                                                                         // 손목을 1초쯤 가만히 두고 있으면 기준 위치를 천천히 그쪽으로 옮긴다 (칼이 한쪽으로 밀려 있는 것을 자동으로 바로잡는다)
+        const rs = samples.filter((v) => t - v.t <= 1000);
+        if (rs.length >= 4 && rs[rs.length - 1].t - rs[0].t >= 800) {
+          const xs = rs.map((v) => v.p.x), ys = rs.map((v) => v.p.y);
+          if (Math.max(...xs) - Math.min(...xs) < .08 && Math.max(...ys) - Math.min(...ys) < .08) { const k = Math.min(.3, (t - (lastDrift || t)) / 1000) * .4; base.x += (p.x - base.x) * k; base.y += (p.y - base.y) * k; }
+        }
+        lastDrift = t;   // (드리프트 보정 시간 간격은 0.3초까지만 센다)
+      }
       if (!base) { if (!noBaseSince) noBaseSince = t; else if (t - noBaseSince > 2500) base = {x: p.x, y: p.y, z: p.z}; } else noBaseSince = 0;   // 가만히 있지 못해도 2.5초 뒤에는 지금 위치를 기준으로 삼는다
     }
     else samples = [];
-    nextAt = performance.now() + Math.max(160, (performance.now() - c0) * 4);       // 기본 약 10프레임/초, 느린 PC면 더 줄인다
-    say(!lm ? "사람이 보이지 않아요" : (tracker.getMode() === "auto" ? "자동 · " : "") + (h === "right" ? "오른손" : "왼손") + (p ? (base ? " 손목 추적 중" : " · 가만히 서 있으면 위치를 잡아요") : " · 손목이 가려졌어요") + "\n" + dbg);
+    nextAt = performance.now() + Math.max(SP_FRAME_MS, (performance.now() - c0) * 3);       // 기본 약 8프레임/초(달리기 인식에는 이 정도는 필요), 느린 PC면 더 줄인다
+    say(!lm ? "사람이 보이지 않아요" : (tracker.getMode() === "auto" ? "자동 · " : "") + (h === "right" ? "오른손" : "왼손") + (runLevel > .05 ? " · 달리기 " + Math.round(runLevel * 100) + "%" : "") + " (흔들림 " + runDet.info().rms.toFixed(2) + "/" + SP_RUN_MIN + ")" + (p ? (base ? " 손목 추적 중" : " · 가만히 서 있으면 위치를 잡아요") : " · 손목이 가려졌어요") + "\n" + dbg);
   }
   return {
-    start, stop, isOn: () => !!stream, isReady: () => !!model, isLoading: () => !!starting, setHandDetect(on) { handOn = !!on; if (!on) grip = {left: null, right: null}; }, notePhone: (lat, fwd) => tracker.pushPhone(performance.now(), lat, fwd), noteSwing: () => tracker.noteSwing(performance.now()),
+    start, stop, isOn: () => !!stream, isReady: () => !!model, isLoading: () => !!starting, runLevel: () => runLevel, setHandDetect(on) { handOn = !!on; if (!on) grip = {left: null, right: null}; }, notePhone: (lat, fwd) => tracker.pushPhone(performance.now(), lat, fwd), noteSwing: () => tracker.noteSwing(performance.now()),
     recalibrate() { base = null; samples = []; noBaseSince = 0; },                                 // 지금 자세를 손목 기준으로 다시 잡는다
     setMode(m) { tracker.setMode(m); }, getMode: () => tracker.getMode(), hand: () => tracker.hand(),
-    offset() { return base && latest && performance.now() - lastSeen < 450 ? spWristOffset(latest, base) : null; },
+    offset() { return base && latest && performance.now() - lastSeen < 450 ? Object.assign(spWristOffset(latest, base), {ax: latest.x}) : null; },     // ax: 어깨 중심에서 잰 손목의 좌우 위치(몸통 기준, 영점과 무관)
   };
 }
-if (typeof module !== "undefined") module.exports = {spGripRatio, spGripBySide, spWristSample, spWristOffset, spWristBaseline, spCreateHandTracker};
+if (typeof module !== "undefined") module.exports = {spCreateRunDetector, spGripRatio, spGripBySide, spWristSample, spWristOffset, spWristBaseline, spCreateHandTracker};

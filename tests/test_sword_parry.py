@@ -413,15 +413,6 @@ def test_boss_appears_at_the_end_and_attack_angles_are_shared():
     assert any(e["type"] == "boss_start" for e in g.events)
 
 
-def test_pose_and_swing_block_any_angle():
-    assert sp.pose_blocks(180, [-0.6, 0, 0.8]) and not sp.pose_blocks(180, [0.6, 0, 0.8])
-    assert sp.pose_blocks(0, [0.6, 0, 0.8]) and not sp.pose_blocks(0, [0, 0, 1])
-    assert sp.pose_blocks(90, [0, 0.7, 0.7]) and sp.pose_blocks(270, [0, -0.7, 0.7]) and not sp.pose_blocks(270, [0, 0.7, 0.7])
-    assert sp.pose_blocks(45, [0.5, 0.5, 0.7]) and not sp.pose_blocks(225, [0.5, 0.5, 0.7])
-    assert sp.swing_blocks(135, -1, 1) and sp.swing_blocks(135, -1, .6) and not sp.swing_blocks(135, 1, 1)
-    assert sp.swing_blocks(0, 1, 0) and not sp.swing_blocks(0, 0, 1) and not sp.swing_blocks(0, 0, 0)
-
-
 def to_wind(g, name="가"):
     b = g.prog[name]["boss"]
     g.t = b["pt"] + sp.BOSS_IDLE + .01; g.step()
@@ -432,33 +423,6 @@ def to_wind(g, name="가"):
 def toward(angle):
     import math as m
     return m.cos(m.radians(angle)), m.sin(m.radians(angle))
-
-
-def test_boss_block_staggers_and_unblocked_attack_hurts():
-    g, _ = make(("가",))
-    boss_ready(g)
-    b = to_wind(g)
-    g.t = b["pt"] + g.wind_time(b) - .3
-    g.poses["가"] = [toward(b["ang"])[0], toward(b["ang"])[1], .3]
-    g.step(); g.poses["가"] = [0, 0, 1]
-    g.t = b["pt"] + g.wind_time(b) + .01; g.step()
-    assert b["phase"] == "stagger" and g.hits["가"] == 0 and any(e["type"] == "boss_block" for e in g.events)
-    g.t = b["pt"] + sp.BOSS_STAGGER + .1; g.step()
-    assert b["phase"] == "idle"
-    b = to_wind(g)
-    g.t = b["pt"] + g.wind_time(b) + .01; g.step()                            # 아무것도 안 함
-    assert b["phase"] == "recover" and g.hits["가"] == 1 and g.points["가"] == -sp.BOSS_HIT_PENALTY
-
-
-def test_boss_attack_is_also_blocked_by_swinging_toward_it():
-    g, _ = make(("가",))
-    boss_ready(g)
-    b = to_wind(g)
-    h, v = toward(b["ang"])
-    g.t += .5
-    asyncio.run(g.on_message("가", "sp_swing", {"h": h, "v": v}))
-    g.t = b["pt"] + g.wind_time(b) + .01; g.step()
-    assert b["phase"] == "stagger"
 
 
 def test_boss_takes_full_damage_when_staggered_and_chip_damage_otherwise():
@@ -524,21 +488,6 @@ def test_boss_throws_bone_while_walking_and_it_must_be_blocked_upward():
     assert g.prog["가"]["bone"] is None                                         # 곧바로 또 던지지 않는다 (다음 간격까지)
 
 
-def test_bone_is_blocked_by_tilting_or_swinging_up():
-    for how in ("pose", "swing"):
-        g = walking_player()
-        g.t = .1; g.step()
-        bone = g.prog["가"]["bone"]
-        g.t = bone["pt"] + sp.BONE_WIND - .4
-        if how == "pose":
-            g.poses["가"] = [0, .8, .6]
-        else:
-            asyncio.run(g.on_message("가", "sp_swing", {"h": 0, "v": 1}))
-        g.step(); g.poses["가"] = [0, 0, 1]
-        g.t = bone["pt"] + sp.BONE_WIND + .01; g.step()
-        assert g.hits["가"] == 0 and g.points["가"] == sp.BONE_BLOCK_POINTS and any(e["type"] == "bone_block" for e in g.events)
-
-
 def test_no_bone_in_practice_or_right_before_a_fight():
     g = walking_player()
     g.boss_on = False
@@ -550,6 +499,308 @@ def test_no_bone_in_practice_or_right_before_a_fight():
     assert g.prog["가"]["bone"] is None
 
 
-def test_horizontal_hold_blocks_upward_attacks_and_bones():
-    assert sp.pose_blocks(90, [0.7, 0, .7]) and sp.pose_blocks(75, [-0.7, 0, .7]) and not sp.pose_blocks(0, [0.7, 0, .7]) is False
-    assert not sp.pose_blocks(90, [0.2, 0, 1])
+# ----- 제자리 달리기 (웹캠이 알려 준 세기에 따라 빨리 걷고, 싸울 때 적에게 다가간다) -----
+def run_msg(g, name, v):
+    asyncio.run(g.on_message(name, "sp_run", {"v": v}))
+
+
+def test_running_speeds_up_walk_and_stale_signal_stops_it():
+    g, _ = make(("가", "나"))
+    g.encounters = [{"s": 150.0, "mobs": [mob(0)]}]
+    g.t = 0.9; run_msg(g, "가", 1.0)
+    g.t = 1.0; g.step()
+    assert abs(g.prog["가"]["spd"] - 6.0) < 1e-6 and g.prog["가"]["s"] > sp.WALK_SPEED * 1.0
+    assert abs(g.prog["나"]["s"] - sp.WALK_SPEED) < 1e-6                      # 안 달리는 사람은 그대로
+    g.t = 2.5; g.step()                                                      # 신호가 끊긴 지 RUN_STALE 넘음 -> 기본 걷기
+    assert abs(g.prog["가"]["spd"] - sp.WALK_SPEED) < 1e-6
+    g.t = 3.4; run_msg(g, "가", 0.5)
+    g.t = 3.5; g.step()
+    assert abs(g.prog["가"]["spd"] - (sp.WALK_SPEED + 0.5 * sp.RUN_BONUS)) < 1e-6
+
+
+def test_run_message_is_clamped_and_bad_values_ignored():
+    g, _ = make(("가",))
+    run_msg(g, "가", 9); assert g.runs["가"][0] == 1.0
+    run_msg(g, "가", -3); assert g.runs["가"][0] == 0.0
+    run_msg(g, "가", 0.4)
+    for bad in ("x", None, True, float("nan"), float("inf")):
+        run_msg(g, "가", bad)
+    assert g.runs["가"][0] == 0.4
+    g.phase = "count"; run_msg(g, "가", 1.0); assert g.runs["가"][0] == 0.4      # 게임 중이 아니면 무시
+
+
+def test_blade_reach_counts_the_steps_taken():
+    g, _ = make(("가",))
+    start_fight(g, [mob(0, 0.0, d0=6.0, speed=0.0001)])
+    g.t = 1.0
+    pr = g.prog["가"]
+    assert g.blade_hit("가", {"ids": [0], "h": 1, "v": 0}) == []              # 6m 앞은 멀다 (3.3 + 1.2 = 4.5m까지)
+    pr["adv"] = 1.5
+    g.t = 2.0
+    assert g.blade_hit("가", {"ids": [0], "h": 1, "v": 0}) == [0]             # 1.5m 다가가면 닿는다
+
+
+def feed_pose(g, pose, secs, name="가"):
+    """secs초 동안 같은 자세를 0.05초 간격으로 폰이 보낸다(sp_pose)."""
+    for _ in range(int(round(secs / 0.05))):
+        g.t += 0.05
+        asyncio.run(g.on_message(name, "sp_pose", {"x": pose[0], "y": pose[1], "z": pose[2]}))
+        g.step()
+
+
+
+
+# ----- 막기: 화면 칼날이 공격 방향과 수직일 때만 막힌다 -----
+UP, FLAT = [0.0, 0.0, 1.0], [1.0, 0.0, 0.0]      # 칼끝이 위를 향함(칼을 세움) / 오른쪽을 향함(칼을 눕힘)
+
+
+def test_blade_must_be_perpendicular_to_the_attack():
+    assert sp.blade_blocks(0, UP) and sp.blade_blocks(180, UP)                  # 좌우 공격: 칼을 세우면 막는다
+    assert not sp.blade_blocks(0, FLAT) and not sp.blade_blocks(180, [-1, 0, 0])      # 눕히면 못 막는다
+    assert sp.blade_blocks(90, FLAT) and sp.blade_blocks(90, [-1, 0, 0])        # 위에서 오는 공격: 칼을 눕혀야 막는다 (칼끝이 왼쪽이든 오른쪽이든)
+    assert not sp.blade_blocks(90, UP)                                           # 세우면 못 막는다 (뼈도 마찬가지)
+    assert sp.blade_blocks(45, [-0.7, 0, 0.7]) and sp.blade_blocks(45, [0.7, 0, -0.7])   # 오른쪽 위 공격은 반대 대각선
+    assert not sp.blade_blocks(45, [0.7, 0, 0.7])
+    assert sp.blade_blocks(90, [0.9, 0, 0.35]) and sp.blade_blocks(90, [0.6, 0, 0.8]) and not sp.blade_blocks(90, [0.4, 0, 0.9])   # 위쪽 공격은 수평에서 55도까지 봐준다
+    assert sp.blade_blocks(0, [0.5, 0, 0.8]) and not sp.blade_blocks(0, [0.9, 0, 0.4])   # 옆 공격은 수직에서 40도까지
+    assert not sp.blade_blocks(90, [0.0, 1.0, 0.0]) and not sp.blade_blocks(0, [0.1, 0.9, 0.1])   # 칼끝이 화면 쪽을 향하면 방향을 몰라 막지 못한다
+
+
+def feed_pose(g, pose, secs, name="가"):
+    """secs초 동안 같은 자세를 0.05초 간격으로 폰이 보낸다(sp_pose)."""
+    for _ in range(int(round(secs / 0.05))):
+        g.t += 0.05
+        asyncio.run(g.on_message(name, "sp_pose", {"x": pose[0], "y": pose[1], "z": pose[2]}))
+        g.step()
+
+
+def slide_pose(g, a, b, secs, name="가"):
+    """자세를 a에서 b로 천천히(secs초) 옮긴다."""
+    n = max(1, int(round(secs / 0.05)))
+    for i in range(1, n + 1):
+        k = i / n
+        feed_pose(g, [a[j] + (b[j] - a[j]) * k for j in range(3)], .05, name)
+
+
+def test_boss_blocked_by_holding_blade_across_and_hurts_when_idle():
+    g, _ = make(("가",))
+    boss_ready(g)
+    g.t = 0.0; feed_pose(g, UP, 1.6)
+    b = to_wind(g)
+    b["ang"] = 90                                                               # 위에서 오는 공격
+    slide_pose(g, UP, FLAT, .3)                                                  # 칼을 눕혀서
+    feed_pose(g, FLAT, .5)                                                       # 버틴다
+    g.t = b["pt"] + g.wind_time(b) + .01; g.step()
+    assert b["phase"] == "stagger" and g.hits["가"] == 0 and any(e["type"] == "boss_block" for e in g.events)
+    g.t = b["pt"] + sp.BOSS_STAGGER + .1; g.step()
+    b = to_wind(g)
+    b["ang"] = 90
+    g.t = b["pt"] + g.wind_time(b) + .01; g.step()                               # 세운 채로 가만히 (위 공격은 세우면 못 막는다)
+    assert b["phase"] == "recover" and g.hits["가"] == 1 and g.points["가"] == -sp.BOSS_HIT_PENALTY
+
+
+def test_side_attack_is_blocked_by_upright_blade_not_by_flat_blade():
+    for pose, blocked in ((UP, True), (FLAT, False)):
+        g, _ = make(("가",))
+        boss_ready(g)
+        g.t = 0.0; feed_pose(g, pose, 1.6)
+        b = to_wind(g)
+        b["ang"] = 0
+        feed_pose(g, pose, g.wind_time(b) + .1)
+        assert (b["phase"] == "stagger") == blocked, pose
+
+
+def test_swinging_or_brief_touch_is_not_a_block():
+    g, _ = make(("가",))
+    boss_ready(g)
+    g.t = 0.0; feed_pose(g, FLAT, 1.6)
+    b = to_wind(g)
+    b["ang"] = 0                                                                 # 옆에서 오는 공격인데 칼은 눕혀 둠
+    g.t = b["pt"] + g.wind_time(b) - .6
+    feed_pose(g, FLAT, .1)
+    feed_pose(g, UP, .05)                                                        # 번쩍 세웠다가 (빠른 움직임)
+    feed_pose(g, UP, .1)                                                         # 0.1초 스침
+    feed_pose(g, FLAT, .05)
+    g.t = b["pt"] + g.wind_time(b) + .01; g.step()
+    assert b["phase"] == "recover" and g.hits["가"] == 1
+    g, _ = make(("가",))
+    boss_ready(g)
+    g.t = 0.0; feed_pose(g, FLAT, 1.6)
+    b = to_wind(g)
+    b["ang"] = 0
+    g.t = b["pt"] + g.wind_time(b) - .7
+    asyncio.run(g.on_message("가", "sp_swing", {"h": 1, "v": 0}))                # 그쪽으로 휘두르기만 해도 막히지 않는다
+    feed_pose(g, FLAT, .6)
+    assert not b["blocked"]
+
+
+def test_bone_needs_a_flat_blade_and_idle_upright_blade_gets_hit():
+    g = walking_player()
+    g.prog["가"]["next_bone"] = 999.0
+    g.t = 0.0; feed_pose(g, UP, 1.6)                                             # 칼을 세운 평소 자세 (아무것도 안 함)
+    g.prog["가"]["next_bone"] = 0.0
+    g.step()
+    bone = g.prog["가"]["bone"]
+    assert bone is not None
+    feed_pose(g, UP, sp.BONE_WIND - (g.t - bone["pt"]) + .15)
+    assert g.hits["가"] == 1 and g.points["가"] == -sp.BONE_PENALTY and not any(e["type"] == "bone_block" for e in g.events)
+    g = walking_player()
+    g.prog["가"]["next_bone"] = 999.0
+    g.t = 0.0; feed_pose(g, UP, 1.6)
+    g.prog["가"]["next_bone"] = 0.0
+    g.step()
+    bone = g.prog["가"]["bone"]
+    slide_pose(g, UP, FLAT, .3)                                                  # 칼을 눕혀 위를 가로막는다
+    feed_pose(g, FLAT, sp.BONE_WIND - (g.t - bone["pt"]) + .15)
+    assert g.hits["가"] == 0 and g.points["가"] == sp.BONE_BLOCK_POINTS and any(e["type"] == "bone_block" for e in g.events)
+
+
+# ----- 잡몹: 약점 방향과 차례로 오는 적 -----
+def test_weak_direction_is_on_and_off_switch_lets_any_swing_cut(monkeypatch):
+    assert sp.WEAK_ON is True and all("weak" in m for e in make_encounters(3) for m in e["mobs"])
+    monkeypatch.setattr(sp, "WEAK_ON", False)
+    assert all("weak" not in m for e in make_encounters(3) for m in e["mobs"])
+    g, _ = make(("가",))
+    start_fight(g, [mob(0, 0.0, d0=sp.HIT_Z, speed=1.0)])
+    g.t = 5.0
+    assert g.blade_hit("가", {"ids": [0], "h": -1, "v": 0}) == [0] and not any(e["type"] == "deflect" for e in g.events)
+
+
+def test_every_mob_has_a_weak_direction_and_arrivals_are_spread_out():
+    for seed in (1, 2, 3, 9):
+        for e in make_encounters(seed):
+            assert all(m["weak"] in sp.WEAK_DIRS for m in e["mobs"])
+            a = sorted(sp.arrive_time(m) for m in e["mobs"])
+            assert all(y - x >= sp.ARRIVE_GAP[0] - 0.02 for x, y in zip(a, a[1:])), (seed, a)      # 한 마리씩 차례로 온다
+            assert a[-1] < sp.FIGHT_TIMEOUT - 5                                                    # 시간 안에 모두 도착한다
+    assert "up" not in {m["weak"] for seed in (1, 2, 3, 4) for e in make_encounters(seed) for m in e["mobs"]}      # 올려베기는 약점 방향에 나오지 않는다
+    assert len({m["weak"] for e in make_encounters(4) for m in e["mobs"]}) == 3                  # 방향이 골고루 섞인다
+
+
+def test_weak_matches_by_direction_with_diagonals_counting_for_both():
+    assert sp.weak_matches("right", 1, 0) and not sp.weak_matches("right", -1, 0) and not sp.weak_matches("right", 0, 1)
+    assert sp.weak_matches("up", 0, 1) and sp.weak_matches("down", 0, -1) and not sp.weak_matches("down", 0, 1)
+    assert sp.weak_matches("right", .7, .7) and sp.weak_matches("up", .7, .7)            # 대각선은 두 방향 모두에 맞는다
+    assert not sp.weak_matches("left", 0, 0) and sp.weak_matches(None, 0, 0)               # 약점이 없는 적은 어느 방향이든
+
+
+def fight_with_weak(g, weak):
+    m = mob(0, 0.0, d0=sp.HIT_Z, speed=1.0); m["weak"] = weak                   # 이미 코앞에 선 적
+    start_fight(g, [m])
+    g.t = 5.0
+    return m
+
+
+def test_cutting_against_the_weak_direction_does_nothing_but_keeps_combo():
+    g, _ = make(("가",))
+    fight_with_weak(g, "right")
+    g.combo["가"] = 3
+    assert g.blade_hit("가", {"ids": [0], "h": -1, "v": 0}) == []                # 반대 방향: 튕겨 나간다
+    assert g.combo["가"] == 3 and g.kills["가"] == 0 and 0 not in g.gone["가"] and g.points["가"] == 0      # 튕기지도, 콤보가 끊기지도, 감점도 없다
+    ev = [e for e in g.events if e["type"] == "deflect"]
+    assert ev and ev[-1]["ids"] == [0] and ev[-1]["name"] == "가"
+    g.t += 0.5
+    assert g.blade_hit("가", {"ids": [0], "h": 1, "v": 0.2}) == [0]              # 약점 방향으로는 벤다
+    assert g.kills["가"] == 1 and g.points["가"] == sp.KILL_POINTS
+
+
+def test_mixed_swing_cuts_matching_mobs_and_deflects_others_without_breaking_combo():
+    g, _ = make(("가",))
+    a, b = mob(0, -1.2, d0=sp.HIT_Z, speed=1.0), mob(1, 1.2, d0=sp.HIT_Z, speed=1.0)
+    a["weak"], b["weak"] = "right", "up"
+    start_fight(g, [a, b])
+    g.t = 5.0
+    g.combo["가"] = 2
+    assert g.blade_hit("가", {"ids": [0, 1], "h": 1, "v": 0}) == [0]
+    assert g.combo["가"] == 3 and any(e["type"] == "deflect" and e["ids"] == [1] for e in g.events)
+
+
+def test_pose_message_during_countdown_does_not_crash_before_game_clock_exists():
+    """카운트다운 중에는 게임 시계(t0)가 아직 없다. 여기서 오류가 나면 폰 연결이 끊긴다 (실제로 겪은 문제)."""
+    sent = []
+
+    async def broadcast(msg):
+        sent.append(msg)
+
+    g = SwordParry(["가"], broadcast, seed=1)
+    g.phase = "count"
+    assert g.t0 is None
+    asyncio.run(g.on_message("가", "sp_pose", {"x": .1, "y": .2, "z": .9}))
+    assert g.poses["가"] == [.1, .2, .9]
+    asyncio.run(g.on_message("가", "sp_swing", {"h": 1, "v": 0}))
+    asyncio.run(g.on_remote_message("가", {"type": "sp_pose", "x": .3, "y": 0, "z": .9}))
+    assert g.poses["가"][0] == .3
+
+
+def test_message_handler_errors_are_logged_not_raised(monkeypatch):
+    g, _ = make(("가",))
+
+    def boom(*a, **k):
+        raise RuntimeError("시험용 오류")
+
+    monkeypatch.setattr(g, "set_pose", boom)
+    asyncio.run(g.on_message("가", "sp_pose", {"x": 0, "y": 0, "z": 1}))               # 오류가 밖으로 나가면 연결이 끊긴다
+
+
+def run_fight(g, secs, run=1.0, step=0.05):
+    for _ in range(int(round(secs / step))):
+        g.t += step
+        if run is not None:
+            run_msg(g, "가", run)
+        g.step()
+
+
+def test_running_in_a_fight_closes_in_until_nearest_enemy_is_inside_sword_range(monkeypatch):
+    monkeypatch.setattr(sp, "ATTACK_WINDUP", 99.0)                              # 적이 공격하지 않고 서 있는 동안
+    g, _ = make(("가",))
+    start_fight(g, [mob(0, 0.0, d0=12.0, speed=0.0001), mob(1, 1.2, d0=15.5, speed=0.0001)])   # 12m와 15.5m 앞에 서 있는 적
+    g.last_t = 0.0
+    run_fight(g, 4.0)
+    pr = g.prog["가"]
+    assert abs((12.0 - pr["adv"]) - sp.ADV_CLOSE) < 0.01                       # 가장 가까운 적이 사거리 안(2.8m)에 들어올 때까지만 나아간다
+    assert abs(pr["s"] - (10.0 + pr["adv"])) < 1e-6 and pr["adv"] < sp.ADV_MAX
+    assert sp.ADV_CLOSE < sp.REACH + 0.75 and sp.ADV_CLOSE <= sp.REACH_VERTICAL + sp.HIT_SLACK      # 칼날이 닿는 거리(칼 길이 + 적 몸 반지름) 안이다
+    assert sp.HIT_Z < sp.ADV_CLOSE                                              # 적이 서는 거리보다 멀리서 멈춘다
+    before = pr["adv"]
+    run_fight(g, 1.0)
+    assert g.prog["가"]["adv"] == before                                        # 계속 달려도 더 가까이 가지 않는다
+
+
+def test_running_speed_in_a_fight_matches_walking_run_speed_and_stopping_does_not_retreat(monkeypatch):
+    monkeypatch.setattr(sp, "ATTACK_WINDUP", 99.0)
+    g, _ = make(("가",))
+    start_fight(g, [mob(0, 0.0, d0=14.0, speed=0.0001)])
+    g.last_t = 0.0
+    run_fight(g, 1.0)
+    assert abs(g.prog["가"]["adv"] - (sp.WALK_SPEED + sp.RUN_BONUS)) < 0.4 and g.prog["가"]["spd"] > sp.WALK_SPEED   # 1초에 약 6m
+    got = g.prog["가"]["adv"]
+    run_fight(g, 1.0, run=0.0)                                                      # 달리기를 멈춤
+    assert g.prog["가"]["adv"] == got                                             # 물러나지 않는다
+
+
+def test_not_running_does_not_move_and_enemy_already_in_range_needs_no_move(monkeypatch):
+    monkeypatch.setattr(sp, "ATTACK_WINDUP", 99.0)
+    g, _ = make(("가",))
+    start_fight(g, [mob(0, 0.0, d0=12.0, speed=0.0001)])
+    g.last_t = 0.0
+    run_fight(g, 2.0, run=0.0)
+    assert g.prog["가"]["adv"] == 0.0
+    g, _ = make(("가",))
+    start_fight(g, [mob(0, 0.0, d0=sp.HIT_Z, speed=1.0)])                        # 이미 사거리 안에 선 적
+    g.last_t = 0.0
+    run_fight(g, 2.0)
+    assert g.prog["가"]["adv"] == 0.0
+
+
+def test_recent_phone_swing_direction_also_counts_for_the_weak_direction():
+    g, _ = make(("가",))
+    fight_with_weak(g, "right")                                                  # g.t = 5.0
+    assert g.blade_hit("가", {"ids": [0], "h": -1, "v": 0}) == []                # 칼날이 닿는 순간의 방향이 어긋남
+    g.t += 0.2
+    asyncio.run(g.on_message("가", "sp_swing", {"h": 1, "v": 0}))                # 폰은 오른쪽 휘두름으로 알아봄
+    assert g.blade_hit("가", {"ids": [0], "h": -1, "v": 0}) == [0]              # 같이 본다
+    g, _ = make(("가",))
+    fight_with_weak(g, "right")
+    asyncio.run(g.on_message("가", "sp_swing", {"h": 1, "v": 0}))
+    g.t += sp.SWING_MATCH + 0.5                                                  # 오래된 휘두름은 쓰지 않는다
+    assert g.blade_hit("가", {"ids": [0], "h": -1, "v": 0}) == []

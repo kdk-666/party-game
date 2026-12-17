@@ -20,11 +20,11 @@ function setupSwordParry(ws, role, getName, preparationGuide) {
     '<div class="sp-board" hidden></div><div class="sp-pop"></div>' +
     '<div class="sp-count" hidden></div><div class="sp-detect"></div>' +
     '<button class="sp-flip" hidden>🎯 지금 자세를 기준으로 (영점)</button>' +
-    '<div class="sp-banner" hidden></div><div class="sp-card" hidden></div>';
+    '<div class="sp-speed"><b>🏃 달리는 중!</b></div><div class="sp-banner" hidden></div><div class="sp-card" hidden></div>';
   const cv = root.querySelector("canvas"), aimEl = root.querySelector(".sp-aim"), flashEl = root.querySelector(".sp-flash"), pop = root.querySelector(".sp-pop");
   const hud = root.querySelector(".sp-hud"), hudA = hud.children[0], hudB = hud.children[1], hudC = hud.children[2], board = root.querySelector(".sp-board");
   const countEl = root.querySelector(".sp-count"), detectEl = root.querySelector(".sp-detect");
-  const zeroBtn = root.querySelector(".sp-flip"), banner = root.querySelector(".sp-banner"), card = root.querySelector(".sp-card");
+  const speedEl = root.querySelector(".sp-speed"), zeroBtn = root.querySelector(".sp-flip"), banner = root.querySelector(".sp-banner"), card = root.querySelector(".sp-card");
 
   // 효과음 (Howler 기반 공통 모듈 PartyAudio). 내 화면에서만 내 소리를 낸다
   const audio = !isHost && typeof PartyAudio === "function" ? PartyAudio("/game-assets/sword_parry/audio/", {
@@ -36,12 +36,12 @@ function setupSwordParry(ws, role, getName, preparationGuide) {
   if (audio) for (const ev of ["touchend", "pointerup", "click"]) document.addEventListener(ev, () => audio.enable(), {capture: true});
 
   // 웹캠 손목 추적(원격 모드의 노트북 화면에서만): 손목 위치로 칼자루를 옮기고, 쥔 손(왼/오른)을 자동으로 구분해 폰에 알린다
-  let wrist = null, camBox = null, handPref = null, camOff = false;     // handPref: 직접 고른 손(없으면 카운트다운 동안 자동 인식)
-  const autoHandOn = () => { if (wrist) wrist.setHandDetect(!handPref || handPref === "auto"); if (wrist && !handPref) wrist.setMode("auto"); };                // 카운트다운·연습 동안 쥔 손을 자동으로 알아본다
-  const autoHandLock = () => { if (wrist && !handPref) { wrist.setMode(wrist.hand()); wrist.setHandDetect(false); } };    // 시작하면 손 모양 분석(무거운 계산)을 끈다        // 시작하면 그 손으로 고정 (도중에 뒤집히지 않게)
+  let wrist = null, camBox = null, handPref = "right", camOff = false;     // handPref: 직접 고른 쥔 손
+  // 쥔 손은 직접 고른다(기본 오른손). 자동 인식은 정확도가 낮아 뺐다. 아래 두 함수는 호출하는 곳을 그대로 두려고 남겨 둔 빈 함수다.
+  const autoHandOn = () => {}, autoHandLock = () => {};
   if (!isHost && REMOTE && typeof spCreateWrist === "function") {
     camBox = document.createElement("div"); camBox.className = "sp-cam";
-    camBox.innerHTML = '<video autoplay playsinline muted hidden></video><div class="sp-cam-state"></div><button class="sp-cam-on">📷 웹캠 켜기 (손목 추적)</button><div class="sp-cam-btns"><button data-m="auto">자동</button><button data-m="left">왼손</button><button data-m="right">오른손</button></div>';
+    camBox.innerHTML = '<video autoplay playsinline muted hidden></video><div class="sp-cam-state"></div><button class="sp-cam-on">📷 웹캠 켜기 (손목 추적)</button><div class="sp-cam-btns"><button data-m="left">왼손</button><button data-m="right">오른손</button></div>';
     root.appendChild(camBox);
     const stateEl = camBox.querySelector(".sp-cam-state"), btns = [...camBox.querySelectorAll("button")];
     const mark = () => btns.forEach((b) => b.classList.toggle("on", b.dataset.m === wrist.getMode()));
@@ -49,11 +49,20 @@ function setupSwordParry(ws, role, getName, preparationGuide) {
       video: camBox.querySelector("video"),
       onStatus: (t) => { stateEl.textContent = t; },
       onHand: (h) => { sendHand(h); mark(); if (world) world.setHandSide(h); },
+      onRun: sendRun,
     });
-    btns.forEach((b) => { b.onclick = () => { handPref = b.dataset.m; wrist.setHandDetect(handPref === "auto"); wrist.setMode(b.dataset.m); sendHand(wrist.hand()); if (world) world.setHandSide(wrist.hand()); mark(); }; });
+    btns.forEach((b) => { b.onclick = () => { handPref = b.dataset.m; wrist.setMode(b.dataset.m); sendHand(wrist.hand()); if (world) world.setHandSide(wrist.hand()); mark(); }; });
     const onBtn = camBox.querySelector(".sp-cam-on");
     onBtn.onclick = () => { if (wrist.isOn()) { camOff = true; wrist.stop(); onBtn.textContent = "📷 웹캠 켜기 (손목 추적)"; } else { camOff = false; startCam(); onBtn.textContent = "📷 웹캠 끄기 (렉이 심하면)"; } };
     mark();
+  }
+  // 제자리 달리기 세기(0~1)를 서버에 알린다. 값이 바뀌면 바로, 안 바뀌어도 0.3초마다 (서버는 0.8초 넘게 못 받으면 멈춘 것으로 본다)
+  let lastRun = 0, lastRunAt = 0;
+  function sendRun(v) {
+    if (phase !== "play") return;
+    const r = Math.round(v * 20) / 20, now = performance.now();
+    if (r === lastRun && now - lastRunAt < 300) return;
+    lastRun = r; lastRunAt = now; send({type: "sp_run", data: {v: r}});
   }
   function sendHand(h) { send({type: "sp_hand", data: {hand: h}}); }          // 서버가 폰 컨트롤러에 전해, 다음 기준 맞추기부터 그 손 기준으로 읽는다
   function startCam() { if (wrist && !camOff && !wrist.isOn()) wrist.start(); }
@@ -78,7 +87,7 @@ function setupSwordParry(ws, role, getName, preparationGuide) {
   window.addEventListener("resize", resize);
   function loop() {
     if (!running) return;
-    if (world) { const o = wrist && wrist.offset(); world.setHand(o ? o.x : 0, o ? o.y : 0); world.render(performance.now()); }
+    if (world) { const o = wrist && wrist.offset(); world.setHand(o ? o.x : 0, o ? o.y : 0, o ? o.ax : null); world.setRun(phase === "play" && wrist ? wrist.runLevel() : 0); guardHint(); world.render(performance.now()); const r = world.getRun(); speedEl.style.opacity = r < .05 ? 0 : Math.min(1, r * 1.2); speedEl.classList.toggle("fast", r > .5); }
     requestAnimationFrame(loop);
   }
   function show() {
@@ -96,6 +105,7 @@ function setupSwordParry(ws, role, getName, preparationGuide) {
   function onPose(lat, fwd, up) {                                      // 내 칼은 서버 답을 기다리지 않고 센서 값 그대로 그린다
     if (up === undefined) up = Math.sqrt(Math.max(0, 1 - lat * lat - fwd * fwd));
     if (world) world.setPose(lat, fwd, up);
+    blade = {lat, up};
     const now = performance.now();
     if ((phase === "count" || phase === "play") && now - lastPoseSent >= 50 &&
         (Math.abs(lat - lastPoseVal[0]) > .015 || Math.abs(fwd - lastPoseVal[1]) > .015 || now - lastPoseSent > 400)) {
@@ -187,10 +197,22 @@ function setupSwordParry(ws, role, getName, preparationGuide) {
   bossBox.innerHTML = '<div class="sp-boss-name">해골 기사</div><div class="sp-boss-bar"><i></i></div><div class="sp-boss-hint"></div>';
   root.appendChild(bossBox);
   const bossFill = bossBox.querySelector("i"), bossHintEl = bossBox.querySelector(".sp-boss-hint");
-  const BOSS_HINT = "붉게 빛나는 쪽으로 칼을 기울이거나 휘둘러 막아요!";
-  let bossHpMax = 5, bossActive = false;
+  const BOSS_HINT = "공격 방향과 칼날이 수직이 되게 들고 버텨요! 옆에서 오면 칼을 세우고, 위에서 오면 눕혀요";
+  let lastDeflect = 0, bossHpMax = 5, bossActive = false, windAng = null, blade = {lat: 0, up: 1};
+  // 막기 안내: 막으려면 칼날을 공격 방향과 수직으로 (game.py의 blade_blocks와 같은 계산). 필요한 칼 모양과 지금 칼 모양을 보여 준다.
+  const GUARD_TOL = 40, GUARD_TOL_UP = 55, GUARD_MIN = .45;        // game.py의 GUARD_TOL, GUARD_TOL_UP, GUARD_MIN과 같아야 한다
+  const shapeOf = (phi) => { phi = ((phi % 180) + 180) % 180; return phi < 22.5 || phi >= 157.5 ? "─ (눕힘)" : phi < 67.5 ? "╱" : phi < 112.5 ? "│ (세움)" : "╲"; };
+  function guardHint() {
+    if (windAng === null || isHost) return;
+    const need = windAng + 90, m = Math.hypot(blade.lat, blade.up), phi = Math.atan2(blade.up, blade.lat) * 180 / Math.PI;
+    let diff = (((phi - need) % 180) + 180) % 180; diff = Math.min(diff, 180 - diff);
+    const ok = m >= GUARD_MIN && diff <= (windAng >= 60 && windAng <= 120 ? GUARD_TOL_UP : GUARD_TOL);
+    bossHintEl.textContent = (ok ? "✔ 막는 중! 그대로 버텨요" : "칼을 " + shapeOf(need) + " 모양으로!") + "  (지금 " + (m < GUARD_MIN ? "앞으로 뻗음" : shapeOf(phi)) + ")";
+    bossHintEl.style.color = ok ? "#7dffb0" : "#ff8a8a";
+  }
   const warnEl = document.createElement("div"); warnEl.className = "sp-warn"; warnEl.hidden = true; root.appendChild(warnEl);   // 화면 가장자리에 붉게 뜨는 공격 방향 표시
   function warn(ang) {                                                 // ang: 공격이 오는 방향(도). 그쪽 화면 가장자리가 붉게 빛나고 화살표가 안쪽을 가리킨다
+    windAng = ang === null || ang === undefined ? null : ang;
     if (ang === null || ang === undefined) { warnEl.hidden = true; return; }
     const r = ang * Math.PI / 180, c = Math.cos(r), s = Math.sin(r);
     warnEl.style.background = "radial-gradient(ellipse at " + (50 + 62 * c) + "% " + (50 - 62 * s) + "%, rgba(255,30,30,.9), rgba(255,30,30,0) 52%)";
@@ -260,8 +282,11 @@ function setupSwordParry(ws, role, getName, preparationGuide) {
         if (world) for (const id of ev.ids) world.kill(id, ev.h, ev.v);
         if (audio) audio.play("slash");
         popup("+" + ev.gain + (ev.ids.length > 1 ? "  " + ev.ids.length + "명 쓸어베기!" : ""), ev.ids.length > 1 ? "#ffd166" : "#fff");
+      } else if (ev.type === "deflect") {
+        const nowD = performance.now();
+        if (nowD - lastDeflect > 1500) { lastDeflect = nowD; popup("머리 위 화살표 방향으로 베야 쓰러져요", "#ffb454"); }
       } else if (ev.type === "bone_throw") {
-        if (world) world.throwBone(ev.wind); warn(90); popup("보스가 뼈를 던졌다!", "#ffd166"); bossUi(true, undefined, "위에서 뼈가 떨어져요! 칼을 위로 세우거나 위로 휘둘러 막아요", "#ff8a8a");
+        if (world) world.throwBone(ev.wind); warn(90); popup("보스가 뼈를 던졌다!", "#ffd166"); bossUi(true, undefined, "위에서 뼈가 떨어져요! 칼을 가로로 눕히고 버텨서 막아요", "#ff8a8a");
       } else if (ev.type === "bone_block") {
         if (world) world.boneEnd(true); warn(null); if (!bossActive) bossUi(false); popup("뼈를 막았다! +5", "#7dffb0"); if (audio) audio.play("clash");
       } else if (ev.type === "bone_hit") {

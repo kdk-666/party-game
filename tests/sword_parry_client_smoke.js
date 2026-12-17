@@ -44,6 +44,7 @@ async function run(role, remote) {
   const base = (o) => Object.assign({t: 5, points: {"우니": 10, "가": 0}, kills: {"우니": 1, "가": 0}, hits: {"우니": 0, "가": 0}, combo: {"우니": 2, "가": 0}, poses: {"우니": [.2, -.1, .97], "가": [0, 0, 1]}, prog: {"우니": {s: 10, mode: "fight", enc: 0, fs: 1.2}, "가": {s: 4, mode: "walk", enc: 0, fs: null}}, events: []}, o);
   emit("sp_state", base({events: [{type: "swing", name: "우니", h: -.7, v: .7}, {type: "cut", name: "우니", h: -.7, v: .7, ids: [0, 1], gain: 25, points: 35, combo: 2}]})); frames(2);
   emit("sp_state", base({events: [{type: "hurt", name: "우니", id: 1, points: 20}]})); frames(2);
+  emit("sp_state", base({events: [{type: "deflect", name: "우니", ids: [0, 2], combo: 0}]})); frames(2);          // 약점이 아닌 방향으로 베면 안내만 뜬다
   for (const ev of [{type: "bone_throw", wind: 2}, {type: "bone_block", points: 5}, {type: "bone_throw", wind: 2}, {type: "bone_hit", points: -5}, {type: "boss_start"}, {type: "boss_wind", ang: 135, wind: 1.5}, {type: "boss_block"}, {type: "boss_dmg", hp: 4, points: 20}, {type: "boss_hurt", points: 0}, {type: "boss_recover"}, {type: "boss_dead", points: 120}]) {
     emit("sp_state", base({events: [Object.assign({name: "우니"}, ev)]})); frames(1);
   }

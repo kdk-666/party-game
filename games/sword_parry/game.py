@@ -11,6 +11,7 @@
 무리의 적은 '그 사람이 무리를 만난 시각(fs)'과 일정표(encounters)로 위치가 정해지므로, 화면은 일정표와 진행 상태(prog)만 받아 스스로 그린다.
 """
 import asyncio
+import logging
 import math
 import random
 import time
@@ -21,13 +22,17 @@ COUNT_FROM = 8             # 카운트다운. 앞 4초는 폰을 쥐고 기준 �
 TICK = 1 / 20              # 초당 20번 상태를 보낸다
 PLAY_SECONDS = 150         # 게임 시간 제한(모두 끝까지 가면 그 전에 끝난다)
 WALK_SPEED = 3.2           # 자동 전진 속도(길 위 m/s). 나중에 직접 전진으로 더 빨라질 수 있다
+RUN_BONUS = 2.8            # 제자리 달리기를 최대로 하면 걷는 속도에 이만큼 더한다 (최대 3.2 + 2.8 = 6.0 m/s)
+RUN_STALE = 0.8            # 달리기 신호가 이 시간(초) 넘게 안 오면 멈춘 것으로 본다 (웹캠이 꺼지거나 사람이 안 보일 때)
+ADV_MAX = 16.0             # 무리와 싸울 때 달려서 앞으로 나아갈 수 있는 최대 거리(m)
+ADV_CLOSE = 3.5            # 싸울 때 달리면 가장 가까운 적이 이 거리(칼 길이 REACH 3.2 + 몸 반지름 정도) 안에 들어올 때까지만 다가간다. 너무 붙으면 칼 휘두르기 어려워 2.8에서 늘렸다
 PATH_LEN = 170.0           # 맵의 길 전체 길이(m). 화면이 길 곡선을 이 길이에 맞춰 그린다
 # 길을 지나는 점 (x, 높이, z). 화면이 부드러운 곡선으로 이어 그리고 PATH_LEN에 맞춰 크기를 조절한다
 PATH_POINTS = [(0, 0, 0), (2, 0, -20), (12, 1, -40), (28, 2.5, -55), (34, 4, -78), (24, 5, -98), (6, 5, -108),
                (-14, 4, -120), (-30, 3, -140), (-28, 1.5, -165), (-10, 1, -182), (8, 1.5, -200), (10, 2, -225)]
 ENCOUNTER_S = [26.0, 52.0, 80.0, 108.0, 138.0]      # 적 무리를 만나는 길 위 위치(m)
-HIT_Z = 1.0                # 적이 이 거리까지 다가와 멈추고 공격 동작을 시작한다 (아직 베어 낼 수 있다)
-ATTACK_WINDUP = 0.5        # 적이 멈춘 뒤 이 시간이 지나야 실제로 맞는다. 그 안에 베면 맞지 않는다
+HIT_Z = 2.2                # 적이 이 거리까지 다가와 멈추고 공격 동작을 시작한다 (아직 베어 낼 수 있다). 너무 붙으면 칼을 휘두르기 어려워 1.0 -> 1.6 -> 2.2로 늘렸다
+ATTACK_WINDUP = 0.8        # 적이 멈춘 뒤 이 시간이 지나야 실제로 맞는다. 그 안에 베면 맞지 않는다
 FIGHT_TIMEOUT = 22.0       # 무리와 이 시간 넘게 싸우면 남은 적은 물러나고 다시 걷는다
 CLEAR_DELAY = 1.2          # 무리를 다 처리하고 이 시간 뒤에 다시 걷는다
 REACH = 3.2                # 좌/우 베기가 닿는 거리. 화면 칼(몸에서 칼끝까지)의 길이와 같다 (클라이언트가 이 값으로 칼 길이를 맞춘다)
@@ -70,6 +75,13 @@ BONE_BLOCK_WINDOW = 1.0    # 뼈가 닿기 직전 이 시간 안에 위로 칼�
 BONE_CLEAR = 13.0          # 다음 적 무리나 보스까지 이만큼은 남아 있어야 뼈를 던진다
 BONE_PENALTY = 10
 BONE_BLOCK_POINTS = 5
+BLOCK_HOLD = 0.25          # 막기는 칼을 그 자세로 이만큼(초) 계속 들고 있어야 한다 (지나가다 스친 자세는 막기가 아니다)
+BLOCK_QUIET = 0.15         # 휘두른 직후 이만큼은 막기로 세지 않는다
+STEADY_SPEED = 2.0         # 칼 자세가 이 속도(1/초)보다 빨리 바뀌는 동안은 휘두르는 중이라 막기로 세지 않는다
+STEADY_PAUSE = 0.12        # 빠르게 움직인 뒤 이 시간은 계속 움직이는 중으로 본다
+GUARD_TOL = 40             # 칼날이 공격 방향과 수직(90도)에서 이만큼(도) 안쪽으로 어긋나 있으면 막은 것이다 (화면 client의 GUARD_TOL과 같아야 한다)
+GUARD_TOL_UP = 55          # 위에서 오는 공격(60~120도)과 뼈는 칼을 가로로 눕혀야 해서 손목이 불편하다. 눕힌 정도(수평에서 이만큼 안쪽)를 더 넉넉히 봐준다
+GUARD_MIN = 0.45           # 칼이 화면 쪽으로(앞으로) 뻗어 화면에서 거의 점으로 보일 때는 방향을 알 수 없어 막기로 세지 않는다 (칼끝의 좌우·위아래 성분 크기)
 BONE_ANGLE = 90            # 뼈는 늘 위에서 온다
 
 
@@ -77,13 +89,15 @@ def unit(angle):
     return math.cos(math.radians(angle)), math.sin(math.radians(angle))
 
 
-def pose_blocks(angle, pose):
-    """폰을 기울인 자세(pose = [좌우, 앞뒤, 위아래], -1~1)로 보스의 공격을 막고 있는가.
-    angle은 공격이 오는 방향(도, 0 = 오른쪽, 90 = 위, 180 = 왼쪽, 270 = 아래). 그 쪽으로 칼끝을 기울이면 된다. 위쪽이면 칼끝을 앞으로, 아래쪽이면 뒤로."""
-    sx, sy = unit(angle)
-    if 60 <= angle <= 120 and abs(pose[0]) > 0.5:
-        return True                                      # 위쪽 공격은 칼을 가로로 들어 막아도 된다
-    return pose[0] * sx + pose[1] * sy > 0.35
+def blade_blocks(angle, pose):
+    """화면에 보이는 칼날이 공격을 막고 있는가. 칼날이 공격 방향과 수직으로 놓여야 한다 (칼날의 위쪽·아래쪽 끝은 구분하지 않는다).
+    angle은 공격이 오는 방향(도, 0 = 오른쪽, 90 = 위, 180 = 왼쪽). pose = [좌우, 앞뒤, 위아래]: 칼끝이 화면에서 가리키는 방향은 (좌우, 위아래)다.
+    예) 좌우에서 오는 공격은 칼을 세우면 막고 눕히면 못 막는다. 위에서 오는 공격은 칼을 눕혀야 막는다. 대각선 공격은 반대 대각선으로 놓아야 한다."""
+    x, up = pose[0], pose[2]
+    if math.hypot(x, up) < GUARD_MIN:
+        return False
+    diff = (math.degrees(math.atan2(up, x)) - (angle + 90)) % 180
+    return min(diff, 180 - diff) <= (GUARD_TOL_UP if 60 <= angle <= 120 else GUARD_TOL)
 
 
 def swing_blocks(angle, h, v, need=0.7):
@@ -113,6 +127,12 @@ def boss_attacks(seed):
     return out
 
 
+WEAK_ON = True                 # 약점 방향 규칙: 적 머리 위 화살표 방향으로 베야 쓰러진다. False로 바꾸면 끈다
+WEAK_DIRS = ("left", "right", "down")   # 아래에서 위로 올려베기("up")는 잘 인식되지 않아 약점 방향에서 뺐다 (weak_matches는 up도 알고 있다)
+WEAK_WEIGHTS = (3, 3, 2)       # 약점 방향이 나올 비율 (좌우는 휘두르기 쉬워 조금 더 자주)
+SWING_MATCH = 0.6              # 칼날이 닿은 시각 이 시간(초) 안에 폰이 알린 휘두름 방향도 약점 방향 확인에 쓴다
+WEAK_COS = 0.64                # 휘두른 방향이 약점 방향과 이 값(cos 50도) 넘게 맞아야 벤다. 대각선은 두 방향 모두에 걸린다
+ARRIVE_GAP = (1.0, 1.5)        # 적들이 내 앞에 도착해 공격 동작을 시작하는 시각 사이의 최소 간격(초). 한꺼번에 오지 않고 한 마리씩 차례로 온다
 LANES = [-2.4, -1.2, 0.0, 1.2, 2.4]      # 적이 서는 가로 줄. 정면 가까이 모아 휘두르기 쉽게 한다
 
 
@@ -131,6 +151,18 @@ def make_encounters(seed):
                          "d0": round(11 + row * 3.5, 1), "delay": round(rng.uniform(0, 1.2) + row * 1.4, 2),
                          "speed": round(rng.uniform(1.5, 2.1) + progress * 0.4, 2), "kind": rng.choice(KINDS)})
             eid += 1
+        # 약점 방향과 도착 순서는 따로 만든 난수로 정한다 (적의 위치·속도는 예전과 같은 값을 유지한다)
+        rng2 = random.Random(seed * 7919 + k)
+        for m in mobs:
+            w = rng2.choices(WEAK_DIRS, WEAK_WEIGHTS)[0]          # 켜든 끄든 같은 난수를 써서 적의 도착 순서가 바뀌지 않게 한다
+            if WEAK_ON:
+                m["weak"] = w
+        prev = None
+        for m in sorted(mobs, key=arrive_time):                        # 도착 시각이 너무 붙은 적은 늦춘다
+            need = None if prev is None else prev + rng2.uniform(*ARRIVE_GAP)
+            if need is not None and arrive_time(m) < need:
+                m["delay"] = round(m["delay"] + need - arrive_time(m), 2)
+            prev = arrive_time(m)
         out.append({"s": s, "mobs": mobs})
     return out
 
@@ -156,6 +188,17 @@ def sweep_window(h, v):
 def enemy_z(mob, tf):
     """무리를 만난 지 tf초 뒤, 적이 나에게서 앞쪽으로 떨어진 거리. 나타나기 전(tf < delay)에도 시작 거리로 돌려주고, HIT_Z에서 멈춘다."""
     return max(HIT_Z, mob["d0"] - mob["speed"] * max(0.0, tf - mob["delay"]))
+
+
+def weak_matches(weak, h, v):
+    """휘두른 방향 (h, v)이 적의 약점 방향(left/right/up/down)과 맞는가. 약점이 없는 적(None)은 어느 방향으로든 벤다."""
+    if weak not in DIR_VECTOR:
+        return True
+    n = math.hypot(h, v)
+    if n < 1e-6:
+        return False
+    wx, wy = DIR_VECTOR[weak]
+    return (h * wx + v * wy) / n >= WEAK_COS
 
 
 def arrive_time(mob):
@@ -186,7 +229,10 @@ class SwordParry:
         self.best_combo = {n: 0 for n in self.names}
         self.gone = {n: set() for n in self.names}      # 이름 -> 이미 처리된(쓰러졌거나 몸에 닿은) 적 id
         self.last_swing = {n: -9.0 for n in self.names}
+        self.moving_until = {n: -9.0 for n in self.names}      # 이 시각까지는 칼을 빠르게 움직이는 중
+        self.pose_at = {}                                      # 이름 -> 마지막 자세를 받은 시각
         self.poses = {n: [0.0, 0.0, 1.0] for n in self.names}   # 폰을 기울인 정도 (좌우, 앞뒤, 위아래: -1~1). 칼의 움직임에 쓴다
+        self.runs = {n: (0.0, -9.0) for n in self.names}          # 이름 -> (제자리 달리기 세기 0~1, 받은 시각). 웹캠이 알려 준다
         self.reset_progress()
         self.events = []
         self.clock = time.monotonic      # 시험에서 바꿔 끼울 수 있다
@@ -198,7 +244,7 @@ class SwordParry:
 
     def reset_progress(self, t=0.0):
         """모두 길의 시작점에서 걷기 시작한 상태로 되돌린다. mode: walk(걷는 중) / fight(무리와 싸우는 중) / clear(무리를 처리한 뒤 잠깐) / done(끝까지 감)."""
-        self.prog = {n: {"s": 0.0, "mode": "walk", "enc": 0, "fs": None, "cleared_at": None, "done_at": None, "boss": None, "bone": None, "bone_i": 0, "next_bone": BONE_FIRST_S} for n in self.names}
+        self.prog = {n: {"s": 0.0, "mode": "walk", "enc": 0, "fs": None, "cleared_at": None, "done_at": None, "boss": None, "bone": None, "bone_i": 0, "next_bone": BONE_FIRST_S, "adv": 0.0, "spd": 0.0} for n in self.names}
         self.last_t = t
 
     def now(self):
@@ -281,8 +327,13 @@ class SwordParry:
             self.phase = "over"
 
     def play_info(self):
-        return {"encounters": self.encounters, "path": [list(p) for p in PATH_POINTS], "path_len": PATH_LEN, "walk_speed": WALK_SPEED,
+        return {"encounters": self.encounters, "path": [list(p) for p in PATH_POINTS], "path_len": PATH_LEN, "walk_speed": WALK_SPEED, "run_bonus": RUN_BONUS,
                 "boss": {"s": BOSS_S, "dist": BOSS_DIST, "hp": BOSS_HP, "id": BOSS_ID} if self.boss_on else None, "duration": PLAY_SECONDS, "hit_z": HIT_Z, "reach": REACH, "reach_vertical": REACH_VERTICAL, "names": self.names}
+
+    def run_of(self, name, t):
+        """지금 제자리 달리기 세기(0~1). 신호가 끊긴 지 RUN_STALE초가 지났으면 0."""
+        v, at = self.runs.get(name, (0.0, -9.0))
+        return v if t - at <= RUN_STALE else 0.0
 
     def mobs_of(self, name):
         """지금 이 사람이 싸우는 무리의 적 목록과 무리를 만난 뒤 지난 시간. 싸우는 중이 아니면 ([], 0)."""
@@ -299,11 +350,14 @@ class SwordParry:
         for n in self.names:
             pr = self.prog[n]
             self.step_bone(n, pr, t)
+            pr["spd"] = 0.0
             if pr["mode"] == "walk":
                 end = BOSS_S if self.boss_on else PATH_LEN
-                pr["s"] = min(end, pr["s"] + WALK_SPEED * dt)
+                pr["spd"] = WALK_SPEED + RUN_BONUS * self.run_of(n, t)        # 기본 걷기 + 제자리 달리기만큼 빠르게
+                pr["s"] = min(end, pr["s"] + pr["spd"] * dt)
                 if pr["enc"] < len(self.encounters) and pr["s"] >= self.encounters[pr["enc"]]["s"]:
                     pr["s"] = self.encounters[pr["enc"]]["s"]
+                    pr["adv"] = 0.0
                     pr["mode"], pr["fs"] = "fight", t                         # 무리를 만나 멈춘다
                     self.events.append({"type": "encounter", "name": n, "enc": pr["enc"], "fs": round(t, 2)})
                 elif pr["enc"] >= len(self.encounters) and pr["s"] >= end:
@@ -317,6 +371,7 @@ class SwordParry:
                 self.step_boss(n, pr, t)
             elif pr["mode"] == "fight":
                 mobs, tf = self.mobs_of(n)
+                self.step_advance(n, pr, mobs, tf, dt, t)
                 for m in mobs:
                     if m["id"] in self.gone[n] or tf < hit_time(m):
                         continue
@@ -335,6 +390,22 @@ class SwordParry:
                 if pr["enc"] >= len(self.encounters) and pr["s"] >= PATH_LEN and not self.boss_on:
                     pr["mode"], pr["done_at"] = "done", t
 
+    def step_advance(self, n, pr, mobs, tf, dt, t):
+        """싸우는 중에 제자리 달리기를 하면 가장 가까운 적이 칼 사거리(ADV_CLOSE) 안에 들어올 때까지 앞으로 나아간다(adv).
+        달리는 속도는 걸을 때 달리는 속도와 같다. 멈춰도 뒤로 물러나지 않는다(나아간 자리 그대로).
+        적의 위치는 무리를 만난 자리 기준이라 내 위치(s)가 그만큼 앞으로 간다. 적이 내 몸을 뚫지 않게 하는 일은 화면이 맡는다(적이 내 앞 0.9m를 지킨다)."""
+        run = self.run_of(n, t)
+        alive = [enemy_z(m, tf) for m in mobs if m["id"] not in self.gone[n] and tf >= m["delay"]]
+        pr["spd"] = 0.0
+        if run > 0.05 and alive:
+            gap = min(alive) - pr["adv"] - ADV_CLOSE                  # 가장 가까운 적을 사거리 안에 넣으려면 더 가야 하는 거리
+            if gap > 0 and pr["adv"] < ADV_MAX:
+                spd = WALK_SPEED + RUN_BONUS * run
+                step = min(gap, spd * dt, ADV_MAX - pr["adv"])
+                pr["adv"] += step
+                pr["spd"] = spd if step > 0 else 0.0
+        pr["s"] = self.encounters[pr["enc"]]["s"] + pr["adv"]
+
     def step_bone(self, n, pr, t):
         """걸어가는 동안 보스가 던지는 뼈: 날아오는 동안(BONE_WIND) 위쪽으로 칼을 세우거나 휘둘러 막아야 한다."""
         bone = pr["bone"]
@@ -342,15 +413,13 @@ class SwordParry:
             if self.boss_on and pr["mode"] == "walk" and pr["s"] >= pr["next_bone"]:
                 stop = self.encounters[pr["enc"]]["s"] if pr["enc"] < len(self.encounters) else BOSS_S
                 if stop - pr["s"] >= BONE_CLEAR:
-                    pr["bone"] = {"pt": t, "blocked": False}
+                    pr["bone"] = {"pt": t, "blocked": False, "hold": None}
                     pr["next_bone"] = pr["s"] + self.gaps[pr["bone_i"] % len(self.gaps)]
                     pr["bone_i"] += 1
                     self.events.append({"type": "bone_throw", "name": n, "wind": BONE_WIND})
             return
         el = t - bone["pt"]
-        sw = self.swung.get(n)
-        pz = self.poses.get(n, [0, 0, 1])
-        if pz[1] > 0.2 or abs(pz[0]) > 0.5 or (sw and sw[0] >= bone["pt"] - 0.3 and swing_blocks(BONE_ANGLE, sw[1], sw[2], 0.45)):       # 뼈는 넉넉하게: 칼을 앞/위로 세우거나 위쪽으로 휘두르면 막는다
+        if self.guard_held(bone, blade_blocks(BONE_ANGLE, self.poses.get(n, [0, 0, 1])), n, t):       # 칼을 앞/위로 세워(또는 가로로 들어) 버티면 막는다. 휘두르는 것만으로는 막지 못한다
             bone["blocked"] = True
         if el >= BONE_WIND:
             pr["bone"] = None
@@ -363,6 +432,29 @@ class SwordParry:
                 self.points[n] -= BONE_PENALTY
                 self.events.append({"type": "bone_hit", "name": n, "points": self.points[n]})
 
+    def set_pose(self, name, x, y, z, t=None):
+        """폰 자세를 저장하고, 칼을 빠르게 움직이는 중인지 표시한다 (휘두르는 동안은 막기로 세지 않으려고)."""
+        if t is None and self.t0 is None:                              # 카운트다운 중에는 게임 시계가 아직 없다 (예전에 여기서 오류가 나 폰 연결이 끊겼다)
+            self.poses[name] = [x, y, z]
+            return
+        t = self.now() if t is None else t
+        prev, pt = self.poses.get(name), self.pose_at.get(name)
+        if prev is not None and pt is not None and t > pt and math.dist((x, y, z), prev) / (t - pt) > STEADY_SPEED:
+            self.moving_until[name] = t + STEADY_PAUSE
+        self.poses[name] = [x, y, z]
+        self.pose_at[name] = t
+
+    def guard_held(self, holder, ok, name, t):
+        """칼을 막는 자세로 BLOCK_HOLD초 넘게 들고 있었나. 휘두른 직후(BLOCK_QUIET)나 자세가 풀리면 처음부터 다시 센다.
+        휘두름 자체로는 막지 못한다: 칼날(폰 자세)을 막는 방향으로 세우고 버텨야 한다."""
+        sw = self.swung.get(name)
+        if ok and t >= self.moving_until.get(name, -9.0) and not (sw and t - sw[0] < BLOCK_QUIET):
+            if holder.get("hold") is None:
+                holder["hold"] = t
+            return t - holder["hold"] >= BLOCK_HOLD
+        holder["hold"] = None
+        return False
+
     def step_boss(self, n, pr, t):
         """보스 한 판의 진행: 쉬다가(idle) 공격을 예고하고(wind), 때마침 막으면 휘청(stagger), 못 막으면 맞는다."""
         b = pr["boss"]
@@ -371,14 +463,13 @@ class SwordParry:
             return
         el = t - b["pt"]
         if b["phase"] == "idle" and el >= BOSS_IDLE:
-            b.update(phase="wind", pt=t, ang=self.attacks[b["idx"] % len(self.attacks)], blocked=False)
+            b.update(phase="wind", pt=t, ang=self.attacks[b["idx"] % len(self.attacks)], blocked=False, hold=None)
             b["idx"] += 1
             self.events.append({"type": "boss_wind", "name": n, "ang": b["ang"], "wind": self.wind_time(b)})
         elif b["phase"] == "wind":
             wind = self.wind_time(b)
-            sw = self.swung.get(n)
-            if el >= wind - BOSS_BLOCK_WINDOW and (pose_blocks(b["ang"], self.poses.get(n, [0, 0, 1]))
-                                                   or (sw and sw[0] >= b["pt"] and swing_blocks(b["ang"], sw[1], sw[2]))):
+            held = self.guard_held(b, blade_blocks(b["ang"], self.poses.get(n, [0, 0, 1])), n, t)
+            if el >= wind - BOSS_BLOCK_WINDOW and held:
                 b["blocked"] = True
             if el >= wind:                                                          # 공격이 닿는 순간
                 if b["blocked"]:
@@ -427,7 +518,7 @@ class SwordParry:
     def snapshot(self):
         return {"t": round(self.now(), 2), "points": dict(self.points), "kills": dict(self.kills), "hits": dict(self.hits),
                 "combo": dict(self.combo), "poses": {k: list(v) for k, v in self.poses.items()}, "events": list(self.events),
-                "prog": {n: {"s": round(p["s"], 2), "mode": p["mode"], "enc": p["enc"], "fs": None if p["fs"] is None else round(p["fs"], 2),
+                "prog": {n: {"s": round(p["s"], 2), "spd": round(p["spd"], 2), "mode": p["mode"], "enc": p["enc"], "fs": None if p["fs"] is None else round(p["fs"], 2),
                                 "boss": None if not p["boss"] else {"phase": p["boss"]["phase"], "ang": p["boss"]["ang"], "hp": round(p["boss"]["u"] / BOSS_CHIP, 2), "since": round(self.now() - p["boss"]["pt"], 2)}} for n, p in self.prog.items()}}
 
     # ----- 베기 -----
@@ -456,7 +547,7 @@ class SwordParry:
             for m in self.encounters[pr["enc"]]["mobs"]:
                 if m["id"] in self.gone[name] or tf < m["delay"]:
                     continue
-                z, x = enemy_z(m, tf), m["x"]
+                z, x = enemy_z(m, tf) - pr["adv"], m["x"]          # 다가간 만큼 적이 가깝다
                 if z > reach:
                     continue                                   # 멈춰서 공격 동작 중인 적(HIT_Z)도 베어 낼 수 있다
                 if lo <= s * x <= hi:
@@ -489,6 +580,13 @@ class SwordParry:
 
     # ----- 폰이 보낸 메시지 (main.py가 모르는 메시지를 그대로 넘겨 준다) -----
     async def on_message(self, name, kind, data):
+        """메시지 하나를 처리한다. 여기서 오류가 나도 폰·노트북 연결이 끊기지 않게, 오류는 기록만 하고 넘어간다."""
+        try:
+            await self.handle_message(name, kind, data)
+        except Exception:
+            logging.getLogger("uvicorn.error").exception("검 쓸어베기 메시지 처리 오류: %s", kind)
+
+    async def handle_message(self, name, kind, data):
         data = data if isinstance(data, dict) else {}
         if name not in self.connected:
             return
@@ -507,6 +605,10 @@ class SwordParry:
         elif kind == "sp_hit" and self.phase == "play":
             if not self.practice or self.now() >= PRACTICE_AIM:
                 self.blade_hit(name, data)
+        elif kind == "sp_run" and self.phase == "play":            # 웹캠이 알아본 제자리 달리기 세기 (0~1). 값이 크면 빨리 걷고, 싸울 때는 적에게 다가간다
+            v = data.get("v")
+            if isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v):
+                self.runs[name] = (max(0.0, min(1.0, float(v))), self.now())
         elif kind == "sp_pose" and self.phase in ("count", "play"):
             x, y = data.get("x"), data.get("y")
             if all(isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) for v in (x, y)):
@@ -514,7 +616,7 @@ class SwordParry:
                 up = data.get("z")                                    # 칼끝의 위/아래 (1 = 위, -1 = 바닥을 향함). 없으면 (x, y)로 계산해 위쪽으로 본다
                 if not (isinstance(up, (int, float)) and not isinstance(up, bool) and math.isfinite(up)):
                     up = math.sqrt(max(0.0, 1.0 - x * x - y * y))
-                self.poses[name] = [c(x), c(y), c(up)]
+                self.set_pose(name, c(x), c(y), c(up))
 
     def blade_hit(self, name, data):
         """화면이 '내 칼날이 이 적들의 몸에 닿았다'고 보낸 것(sp_hit {ids, h, v})을 확인하고 베어 낸 것으로 처리한다.
@@ -531,16 +633,22 @@ class SwordParry:
         if t - self.last_swing[name] < HIT_GAP:
             return []
         tf = t - pr["fs"]
-        cut = []
+        touched = []
         for m in self.encounters[pr["enc"]]["mobs"]:
-            if m["id"] in ids and m["id"] not in self.gone[name] and tf >= m["delay"] and enemy_z(m, tf) <= REACH_VERTICAL + HIT_SLACK and m["id"] not in cut:
-                cut.append(m["id"])
-        if not cut:
+            if m["id"] in ids and m["id"] not in self.gone[name] and tf >= m["delay"] and enemy_z(m, tf) - pr["adv"] <= REACH_VERTICAL + HIT_SLACK and m["id"] not in touched:
+                touched.append(m)
+        if not touched:
             return []
         self.last_swing[name] = t
         h, v = data.get("h"), data.get("v")
         h = round(max(-1.0, min(1.0, h)), 2) if isinstance(h, (int, float)) and not isinstance(h, bool) and math.isfinite(h) else 0.0
         v = round(max(-1.0, min(1.0, v)), 2) if isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) else 0.0
+        sw = self.swung.get(name)                                      # 폰이 알아본 휘두름 방향도 함께 본다 (칼날이 닿는 순간의 방향은 가까이 붙으면 흔들리기 쉽다)
+        dirs = [(h, v)] + ([(sw[1], sw[2])] if sw and t - sw[0] <= SWING_MATCH else [])
+        cut = [m["id"] for m in touched if any(weak_matches(m.get("weak"), dh, dv) for dh, dv in dirs)]
+        bounced = [m["id"] for m in touched if m["id"] not in cut]
+        if bounced:                                                    # 약점이 아닌 방향으로 베면 그 적은 쓰러지지 않는다 (튕겨 나가지도, 콤보가 끊기지도 않는다. 안내만 한다)
+            self.events.append({"type": "deflect", "name": name, "ids": bounced})
         return self.apply_cut(name, cut, h, v)
 
     @staticmethod

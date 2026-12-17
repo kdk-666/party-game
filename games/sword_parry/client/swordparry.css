@@ -74,3 +74,11 @@
 .sp-warn[hidden] { display: none; }
 .sp-warn b { position: absolute; font-size: 84px; line-height: 1; color: #fff; text-shadow: 0 0 18px #f00, 0 0 40px #f00; }
 @keyframes sp-warn { from { opacity: .45; } to { opacity: 1; } }
+
+/* 제자리 달리기: 화면 가장자리에 속도선과 안내 글씨 */
+.sp-speed { position: absolute; inset: 0; z-index: 1; pointer-events: none; opacity: 0; transition: opacity .15s; }
+.sp-speed::before { content: ""; position: absolute; inset: 0;
+  background: repeating-conic-gradient(from 0deg at 50% 50%, rgba(255,255,255,.22) 0deg 1.2deg, transparent 1.2deg 9deg);
+  -webkit-mask-image: radial-gradient(ellipse at center, transparent 42%, #000 92%); mask-image: radial-gradient(ellipse at center, transparent 42%, #000 92%); }
+.sp-speed b { position: absolute; left: 50%; bottom: 18%; transform: translateX(-50%); font-size: 30px; color: #fff; text-shadow: 0 0 14px #ffb300, 0 2px 6px #000; }
+.sp-speed.fast b { color: #ffe082; }

@@ -134,6 +134,7 @@ export async function createWave(canvas, onProgress) {
   const grip = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, .22, 10), leather); grip.position.y = -.04; rig.add(grip);
   const pommel = new THREE.Mesh(new THREE.SphereGeometry(.05, 10, 8), gold); pommel.position.y = -.17; rig.add(pommel);
   const RIG = {x: .8, y: 1.1, z: -.55};
+  const TORSO_GAIN = 1.35;                                           // 몸통 기준 손목 좌우 위치(어깨 너비 1) -> 캐릭터 기준 칼 위치(m). 손을 몸 옆에 두는 자세(약 0.6)가 기본 자리(0.8)가 되도록
   rig.position.set(RIG.x, RIG.y, RIG.z); rig.scale.setScalar(1.9);
 
   // 베는 궤적(빛줄기): 칼끝과 칼 중간이 실제로 지나간 자리를 띠로 이어 그린다. 칼이 빠르게 움직일 때만 보이고 곧 사라진다.
@@ -207,7 +208,7 @@ export async function createWave(canvas, onProgress) {
   function burst(pos, h, v, f) {
     for (let i = 0; i < 9; i++) {
       const s = shards[shardNext++ % shards.length];
-      s.m.position.copy(pos); s.m.position.y += .5 + Math.random() * 1; s.m.visible = true; s.life = .8;
+      s.m.position.copy(pos); s.m.position.y += .5 + Math.random() * 1; s.m.visible = true; s.life = .8; s.m.scale.setScalar(1);
       s.m.material.color.setHex(Math.random() < .5 ? 0xeadfc6 : 0x9fd08a);
       const hx = h * (2 + Math.random() * 3) + (Math.random() - .5) * 2, fz = 1.5 - Math.random() * 3;
       s.v.set(f.R.x * hx + f.T.x * fz, 1 + Math.max(0, v) * 3 + Math.random() * 3, f.R.z * hx + f.T.z * fz);
@@ -226,8 +227,36 @@ export async function createWave(canvas, onProgress) {
   hero.add(heroBody);
   const heroMixer = new THREE.AnimationMixer(heroBody);
   const heroActs = {};
-  for (const n of ['walk', 'idle']) { const c = keeper.animations.find((a) => a.name === n); if (c) { heroActs[n] = heroMixer.clipAction(c); heroActs[n].play(); heroActs[n].setEffectiveWeight(n === 'idle' ? 1 : 0); } }
+  for (const n of ['walk', 'idle', 'sprint']) { const c = keeper.animations.find((a) => a.name === n); if (c) { heroActs[n] = heroMixer.clipAction(c); heroActs[n].play(); heroActs[n].setEffectiveWeight(n === 'idle' ? 1 : 0); } }
   let heroMoving = false;
+  // 보스를 쓰러뜨리면 춤을 춘다: 모델에 춤 동작이 없어서 달리기 동작(팔다리를 크게 흔듦)을 제자리에서 빠르게 돌리고, 몸을 튀기고 흔들고 가끔 한 바퀴 돈다. 꽃가루도 뿌린다.
+  const HERO_BASE_Y = heroBody.position.y, HERO_BASE_ROT = heroBody.rotation.y;
+  let dancing = false, danceAt = 0, danceConf = 0;
+  const CONFETTI = [0xff5c8a, 0xffd23f, 0x4ee0a1, 0x5cc8ff, 0xc77dff];
+  function heroDance(nowMs) {
+    if (!dancing) { dancing = true; danceAt = nowMs; heroMoving = null; }
+    for (const n of ['walk', 'idle']) if (heroActs[n]) heroActs[n].setEffectiveWeight(0);
+    if (heroActs.sprint) { heroActs.sprint.setEffectiveWeight(1); heroActs.sprint.timeScale = 1.6; }
+    const t = (nowMs - danceAt) / 1000, ph = (t % 5) / 5, k = ph > .6 ? (ph - .6) / .4 : 0;
+    const spin = k > 0 ? Math.PI * 2 * (k * k * (3 - 2 * k)) : 0;                         // 5초마다 한 바퀴 돈다
+    heroBody.position.y = HERO_BASE_Y + Math.abs(Math.sin(t * 7)) * .3;                  // 통통 튄다
+    heroBody.rotation.y = HERO_BASE_ROT + Math.sin(t * 3.5) * .7 + spin;                 // 좌우로 흔든다
+    if (nowMs - danceConf > 120) {                                                       // 꽃가루
+      danceConf = nowMs;
+      for (let i = 0; i < 3; i++) {
+        const s = shards[shardNext++ % shards.length];
+        s.m.position.set(hero.position.x + (Math.random() - .5) * 1.6, hero.position.y + 2.6, hero.position.z + (Math.random() - .5) * 1.6);
+        s.m.material.color.setHex(CONFETTI[(Math.random() * CONFETTI.length) | 0]); s.m.visible = true; s.life = 1.6; s.m.scale.setScalar(2.4);
+        s.v.set((Math.random() - .5) * 2.5, 2 + Math.random() * 2.5, (Math.random() - .5) * 2.5);
+      }
+    }
+  }
+  function heroDanceEnd() {
+    if (!dancing) return; dancing = false; heroMoving = null;
+    heroBody.position.y = HERO_BASE_Y; heroBody.rotation.y = HERO_BASE_ROT;
+    if (heroActs.sprint) heroActs.sprint.setEffectiveWeight(0);
+  }
+  let runWant = 0, runCur = 0;                                       // 제자리 달리기 세기(0~1): 화면에서 몸이 빨리 뛰고 시야가 넓어진다
   function heroAnim(moving) {                                        // 걷는 중에는 걷는 동작, 무리와 싸울 때는 선 자세
     if (moving === heroMoving) return; heroMoving = moving;
     if (heroActs.walk) heroActs.walk.setEffectiveWeight(moving ? 1 : 0);
@@ -246,16 +275,37 @@ export async function createWave(canvas, onProgress) {
     pathAt(info.encounters[enc].s, P, T);
     return (frameCache[enc] = {P, T, R: new THREE.Vector3(-T.z, 0, T.x)});
   }
+  // 약점 방향 화살표: 적 머리 위에 떠서 "이 방향으로 베라"고 알려 준다 (화면 기준 위/아래/왼/오른쪽)
+  const arrowTex = {};
+  function arrowTexture(dir, armed) {                                   // armed: 칼이 닿는 거리 안이면 화살표 안에 칼 모양을 넣는다
+    const key = dir + (armed ? '+' : '');
+    if (arrowTex[key]) return arrowTex[key];
+    const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
+    g.translate(64, 64); g.rotate({right: 0, down: Math.PI / 2, left: Math.PI, up: -Math.PI / 2}[dir] || 0);
+    g.beginPath(); g.moveTo(-46, -15); g.lineTo(6, -15); g.lineTo(6, -38); g.lineTo(50, 0); g.lineTo(6, 38); g.lineTo(6, 15); g.lineTo(-46, 15); g.closePath();
+    g.lineWidth = 9; g.strokeStyle = 'rgba(0,0,0,.85)'; g.lineJoin = 'round'; g.stroke(); g.fillStyle = '#fff'; g.fill();
+    if (armed) {                                                          // 칼 모양: 칼날, 손잡이 가드, 손잡이 (비스듬히)
+      g.setTransform(1, 0, 0, 1, 64, 64); g.rotate(Math.PI / 4); g.fillStyle = '#1b2430'; g.strokeStyle = '#fff'; g.lineWidth = 3;
+      g.beginPath(); g.moveTo(0, -34); g.lineTo(7, -22); g.lineTo(7, 10); g.lineTo(-7, 10); g.lineTo(-7, -22); g.closePath(); g.fill(); g.stroke();
+      g.fillRect(-17, 10, 34, 7); g.strokeRect(-17, 10, 34, 7); g.fillRect(-4, 17, 8, 15); g.strokeRect(-4, 17, 8, 15);
+    }
+    return arrowTex[key] = new THREE.CanvasTexture(c);
+  }
   function spawn(m, encIdx) {
     const k = kinds[m.kind] || kinds.skeleton;
     const root = new THREE.Group(), body = k.gltf.scene.clone(true);
     body.scale.setScalar(k.scale); body.position.y = k.lift; root.add(body);
     const sh = new THREE.Mesh(shadowGeo, shadowMat); sh.rotation.x = -Math.PI / 2; sh.position.y = .02; root.add(sh);
+    let arrow = null;
+    if (m.weak) {
+      arrow = new THREE.Sprite(new THREE.SpriteMaterial({map: arrowTexture(m.weak), color: 0xffd24d, transparent: true, depthTest: false}));
+      arrow.scale.set(1.15, 1.15, 1); arrow.position.y = 2.7; arrow.renderOrder = 20; root.add(arrow);
+    }
     scene.add(root);
     const mixer = new THREE.AnimationMixer(body), acts = {};
     for (const n of ['walk', 'die', 'attack-melee-right']) { const c = clip(k.gltf, n); if (c) acts[n] = mixer.clipAction(c); }
     if (acts.walk) { acts.walk.timeScale = Math.max(.6, m.speed / 1.8); acts.walk.time = Math.random() * 1.5; acts.walk.play(); }
-    const en = {m, encIdx, root, body, mixer, acts, state: 'walk', at: 0, born: performance.now(), vel: new THREE.Vector3(), base: new THREE.Vector3(), dy: 0};
+    const en = {m, encIdx, root, body, mixer, acts, arrow, state: 'walk', at: 0, born: performance.now(), vel: new THREE.Vector3(), base: new THREE.Vector3(), dy: 0};
     enemies.set(m.id, en); return en;
   }
   function ensure(id) {
@@ -264,7 +314,7 @@ export async function createWave(canvas, onProgress) {
   }
   function kill(id, h, v) {
     const en = ensure(id); if (!en || en.state !== 'walk') return;
-    en.state = 'dying'; en.at = performance.now();
+    en.state = 'dying'; en.at = performance.now(); if (en.arrow) en.arrow.visible = false;
     if (en.acts.walk) en.acts.walk.stop();
     if (en.acts.die) { en.acts.die.setLoop(THREE.LoopOnce, 1); en.acts.die.clampWhenFinished = true; en.acts.die.reset().play(); }
     const f = frameOf(en.encIdx);                                      // 베어낸 방향으로 날아간다 (무리 기준 오른쪽/앞)
@@ -273,14 +323,14 @@ export async function createWave(canvas, onProgress) {
   }
   function hurt(id) {
     const en = ensure(id); if (!en || en.state !== 'walk') return;
-    en.state = 'attack'; en.at = performance.now();
+    en.state = 'attack'; en.at = performance.now(); if (en.arrow) en.arrow.visible = false;
     if (en.acts.walk) en.acts.walk.stop();
     if (en.acts['attack-melee-right']) en.acts['attack-melee-right'].reset().play();
     shake = {at: performance.now(), mag: .09, dur: .35};
   }
 
   // 칼 움직임
-  let pose = {lat: 0, fwd: 0, up: 1}, cur = {lat: 0, fwd: 0, up: 1}, sw = null, shake = null, handTarget = {x: 0, y: 0}, hand = {x: 0, y: 0}, side = 1, sideCur = 1;
+  let pose = {lat: 0, fwd: 0, up: 1}, cur = {lat: 0, fwd: 0, up: 1}, sw = null, shake = null, handTarget = {x: 0, y: 0, ax: null}, hand = {x: 0, y: 0, hx: null}, side = 1, sideCur = 1;
   function swing(h, v) {                                          // (h, v): 휘두른 방향. h는 오른쪽이 +, v는 위쪽이 +
     const n = Math.hypot(h, v) || 1;
     sw = {h: h / n, v: v / n, at: performance.now()};
@@ -291,7 +341,11 @@ export async function createWave(canvas, onProgress) {
     cur.lat += (pose.lat - cur.lat) * k; cur.fwd += (pose.fwd - cur.fwd) * k; cur.up += (pose.up - cur.up) * k;
     hand.x += (handTarget.x - hand.x) * Math.min(1, dt * 14); hand.y += (handTarget.y - hand.y) * Math.min(1, dt * 14);
     sideCur += (side - sideCur) * Math.min(1, dt * 8);                           // 왼손이면 칼이 몸 왼쪽에 선다
-    const HX = RIG.x * sideCur + hand.x * .8, HY = RIG.y + hand.y * .6;                    // 웹캠이 알려 준 손목 위치만큼 칼자루를 옮긴다
+    // 좌우는 몸통 기준: 내 손목이 몸통(어깨 중심)에서 떨어진 만큼 칼이 캐릭터 중심에서 떨어진다. 손이 몸통 가운데면 칼은 캐릭터 정면, 몸통 왼쪽이면 캐릭터 왼쪽이다.
+    // 웹캠이 없거나 손목을 놓치면 기본 자리(RIG.x, 쥔 손 쪽)로 천천히 돌아온다.
+    const wantHX = handTarget.ax === null || handTarget.ax === undefined ? RIG.x * sideCur : Math.max(-1.9, Math.min(2.0, handTarget.ax * TORSO_GAIN));
+    hand.hx = hand.hx === null ? wantHX : hand.hx + (wantHX - hand.hx) * Math.min(1, dt * 10);
+    const HX = hand.hx, HY = RIG.y + hand.y * .6;                    // 웹캠이 알려 준 손목 위치만큼 칼자루를 옮긴다
     // 칼 방향 = 폰 칼끝 방향 그대로 (친구 연습장 방식). 칼끝 x=오른쪽, y=위, z=앞(화면 안쪽). 휘두르는 움직임도 이 방향 변화로 그대로 보인다.
     const tx = cur.lat / SP_POSE_GAIN, tz = cur.fwd / SP_POSE_GAIN, ty = cur.up;                    // 칼끝이 위(+)인지 바닥(-)인지도 그대로
     tipV.set(tx, ty, -tz).normalize();
@@ -394,6 +448,7 @@ export async function createWave(canvas, onProgress) {
     const k = (nowMs - boneAt) / 1000 / boneWind;
     if (k >= 1.05) { boneOn = false; boneMesh.visible = false; return; }
     const e = Math.min(1, k);
+    boneTo.copy(hero.position); boneTo.y += 1.7;                                  // 캐릭터는 걸어가는 중이라 목표를 매 프레임 따라간다 (안 그러면 던질 때 자리로 날아가 캐릭터 뒤로 지나친다)
     boneMesh.position.lerpVectors(boneFrom, boneTo, e * e * .55 + e * .45);       // 점점 빨라지며 날아온다
     boneMesh.position.y += Math.sin(Math.PI * e) * 3.2;                          // 위로 솟았다 떨어지는 포물선
     boneMesh.rotation.z += dt * 11; boneMesh.rotation.y += dt * 4;
@@ -410,7 +465,8 @@ export async function createWave(canvas, onProgress) {
   }
 
   // ---------- 진행 상태 (서버가 알려 준 값을 부드럽게 따라간다) ----------
-  let srv = {s: 0, mode: 'walk', enc: 0, fs: null, at: 0}, sCur = 0, yaw = 0, yawInit = false;
+  let srv = {s: 0, mode: 'walk', enc: 0, fs: null, at: 0}, sCur = 0, yaw = 0, yawInit = false, aimCur = 0, aimTarget = 0, viewYaw = 0;   // aim: 싸울 때 가장 가까운 적 쪽으로 몸을 돌린 정도(라디안)
+  const ePos = new THREE.Vector3(), eTan = new THREE.Vector3();
   const heroP = new THREE.Vector3(), heroT = new THREE.Vector3(0, 0, -1), fwdV = new THREE.Vector3(), tmpV = new THREE.Vector3();
   const camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), CAM_BACK = 4.2, CAM_UP = 3.1, LOOK_AHEAD = 5.5;
   let camInit = false, lightTick = 0, frameEma = .016, lastQ = 0, lastW = 0, lastH = 0;
@@ -420,8 +476,9 @@ export async function createWave(canvas, onProgress) {
     const t = info ? (nowMs - t0) / 1000 : 0, dt = Math.min(.05, (nowMs - (render.last || nowMs)) / 1000); render.last = nowMs;
     if (map && info) {
       // 걷는 중에는 걷는 만큼 앞으로, 서버가 알려 준 위치와는 조금씩 맞춘다 (서버 응답을 기다리지 않아도 끊기지 않게)
-      const walking = srv.mode === 'walk', srvS = srv.s + (walking ? info.walk_speed * (nowMs - srv.at) / 1000 : 0);
-      if (walking) sCur += info.walk_speed * dt;
+      const walking = srv.mode === 'walk', spd = srv.spd || info.walk_speed;           // 서버가 알려 준 지금 속도 (달리면 빨라진다)
+      const srvS = srv.s + (walking ? spd * (nowMs - srv.at) / 1000 : 0);
+      if (walking) sCur += spd * dt;
       if (Math.abs(srvS - sCur) > 8) sCur = srvS;                                        // 크게 어긋나면(처음 시작 등) 바로 맞춘다
       sCur += (srvS - sCur) * Math.min(1, dt * (walking ? 3 : 8));
       if (srv.mode !== 'walk' && Math.abs(sCur - srv.s) < .02) sCur = srv.s;
@@ -429,22 +486,45 @@ export async function createWave(canvas, onProgress) {
       pathAt(sCur, heroP, heroT);
       const target = Math.atan2(-heroT.x, -heroT.z);
       if (!yawInit) { yaw = target; yawInit = true; } else { let d = target - yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); yaw += d * Math.min(1, dt * 6); }
-      hero.position.copy(heroP); hero.rotation.y = yaw;
-      heroAnim(walking);
+      aimCur += (aimTarget - aimCur) * Math.min(1, dt * 5);
+      viewYaw = yaw + aimCur;                                                           // 싸울 때는 가장 가까운 적을 정면으로 바라본다 (옆줄의 적도 칼이 닿게)
+      hero.position.copy(heroP); hero.rotation.y = viewYaw;
+      const stepping = walking || Math.abs(srv.s - sCur) > .05;                          // 걷거나, 싸우다 적 쪽으로 다가가는 중
+      const srvRun = srv.spd > 0 && info.walk_speed ? Math.max(0, Math.min(1, (srv.spd - info.walk_speed) / (info.run_bonus || 2.8))) : 0;
+      runCur += (Math.max(runWant, srvRun) - runCur) * Math.min(1, dt * 6);
+      if (bossDead && nowMs - bossDeadAt > 900) heroDance(nowMs);                          // 보스가 쓰러진 뒤 춤
+      else {
+        heroDanceEnd();
+        heroAnim(stepping);
+        if (heroActs.walk) heroActs.walk.timeScale = 1 + 1.4 * runCur;                    // 달릴수록 다리가 빨리 움직인다
+      }
       for (const o of map.objs) o.visible = o.position.distanceToSquared(heroP) < 56 * 56;            // 안개 너머 소품은 그리지 않는다
       // 무리의 적: 무리를 만난 시각(fs)부터 나타나 다가온다
       if (srv.fs !== null && (srv.mode === 'fight' || srv.mode === 'clear') && info.encounters[srv.enc]) {
         const tf = t - srv.fs;
         for (const m of info.encounters[srv.enc].mobs) if (tf >= m.delay - .05 && !enemies.has(m.id) && !spawned.has(m.id)) { spawned.add(m.id); spawn(m, srv.enc); }
       }
+      let nearD = 1e9, nearYaw = 0;
       for (const [id, en] of enemies) {
         en.mixer.update(dt);
         const f = frameOf(en.encIdx);
         if (en.state === 'walk') {
-          const tf = t - (srv.enc === en.encIdx && srv.fs !== null ? srv.fs : t), d = Math.max(info.hit_z || 1.2, en.m.d0 - en.m.speed * Math.max(0, tf - en.m.delay));
-          en.base.set(f.P.x + f.T.x * d + f.R.x * en.m.x, 0, f.P.z + f.T.z * d + f.R.z * en.m.x);
+          const tf = t - (srv.enc === en.encIdx && srv.fs !== null ? srv.fs : t);
+          let d = Math.max(info.hit_z || 1.2, en.m.d0 - en.m.speed * Math.max(0, tf - en.m.delay));
+          if (srv.enc === en.encIdx && srv.mode === 'fight') { const adv = Math.max(0, sCur - info.encounters[srv.enc].s), hz = info.hit_z || 1.2; if (d - adv < hz) d = adv + hz; }    // 달려서 앞으로 나아가면 적은 내 앞 0.9m를 지키며 뒤로 물러난다 (몸을 뚫지 않게)
+          pathAt(info.encounters[en.encIdx].s + d, ePos, eTan);                          // 적은 무리를 만난 자리에서 길을 따라 d만큼 앞에 선다 (직선이 아니라 길의 곡선을 따라, 길이 휘어도 길 위에 있다)
+          en.base.set(ePos.x - eTan.z * en.m.x, 0, ePos.z + eTan.x * en.m.x);
+          if (en.arrow) {
+            const inRange = Math.hypot(en.base.x - heroP.x, en.base.z - heroP.z) <= (info.reach || 3.2) + .5;       // 칼이 닿는 거리 안인가
+            if (en.armed !== inRange) { en.armed = inRange; en.arrow.material.map = arrowTexture(en.m.weak, inRange); en.arrow.material.color.setHex(inRange ? 0x7dffb0 : 0xffd24d); }
+          }
+          if (en.arrow) { en.arrow.position.y = 2.7 + Math.sin(nowMs / 220 + en.m.id) * .06; if (en.winding) { en.arrow.material.color.setHex(0xff4040); const k = 1.25 + .2 * Math.sin(nowMs / 60); en.arrow.scale.set(k, k, 1); } }   // 공격 준비에 들어가면 화살표가 붉게 깜빡인다
           if (!en.winding && d <= (info.hit_z || 1.2) + .01) {                    // 내 앞에 멈춰 서서 공격 동작을 시작한다 (이때 베면 맞지 않는다)
             en.winding = true; if (en.acts.walk) en.acts.walk.stop(); if (en.acts['attack-melee-right']) en.acts['attack-melee-right'].reset().play();
+          }
+          if (srv.mode === 'fight' && nowMs - en.born > 300) {                   // 가장 가까운 살아 있는 적의 방향을 잰다
+            const ex = en.base.x - heroP.x, ez = en.base.z - heroP.z, dd = Math.hypot(ex, ez);
+            if (dd < nearD && dd > .8) { nearD = dd; nearYaw = Math.atan2(-ex, -ez); }
           }
           const rise = Math.min(1, (nowMs - en.born) / 700);                     // 땅에서 솟아오르며 나타난다
           en.root.position.set(en.base.x, map.heightAt(en.base.x, en.base.z) - (1 - rise) * 1.9, en.base.z);
@@ -460,6 +540,8 @@ export async function createWave(canvas, onProgress) {
           if ((nowMs - en.at) / 1000 > .45) { scene.remove(en.root); enemies.delete(id); }
         }
       }
+      if (nearD < 1e8 && srv.mode === 'fight') { let a = nearYaw - yaw; a = Math.atan2(Math.sin(a), Math.cos(a)); aimTarget = Math.max(-.95, Math.min(.95, a)); }   // 최대 약 55도까지 돈다
+      else aimTarget = 0;                                                               // 걸을 때는 길을 따라 정면
     }
     for (const s of shards) {
       if (!s.m.visible) continue;
@@ -473,11 +555,16 @@ export async function createWave(canvas, onProgress) {
     for (const l of warm) l.intensity = 8 + Math.sin(nowMs / 120 + l.position.x) * 1.5;
     applySword(nowMs, dt); updateBoss(nowMs, dt); updateBone(nowMs, dt); updateTrail(nowMs, dt); bladeHits(nowMs);
     // 카메라: 내 뒤쪽 위에서 길 앞쪽을 바라본다 (방향은 부드럽게 따라 돈다)
-    fwdV.set(-Math.sin(yaw), 0, -Math.cos(yaw));
+    fwdV.set(-Math.sin(viewYaw), 0, -Math.cos(viewYaw));
     camPos.copy(hero.position).addScaledVector(fwdV, -CAM_BACK); camPos.y += CAM_UP;
     camLook.copy(hero.position).addScaledVector(fwdV, LOOK_AHEAD); camLook.y += 1.1;
     camera.position.copy(camPos); camera.lookAt(camLook);
     camera.translateX(cur.lat * .25);
+    if (runCur > .01 || camera.fov !== 62) {                                            // 달리면 시야가 넓어지고 화면이 위아래로 흔들린다
+      const fov = 62 + 12 * runCur;
+      if (Math.abs(camera.fov - fov) > .05) { camera.fov = fov; camera.updateProjectionMatrix(); }
+      camera.position.y += Math.sin(nowMs / 1000 * 14) * .09 * runCur;
+    }
     heroMixer.update(dt);
     if (shake) {
       const el = (nowMs - shake.at) / 1000;
@@ -506,14 +593,17 @@ export async function createWave(canvas, onProgress) {
     },
     setHitHandler(fn) { onHit = fn; },
     throwBone, boneEnd,
-    setProgress(p) { if (p) { srv = {s: p.s, mode: p.mode, enc: p.enc, fs: p.fs, at: performance.now()}; bossSet(p.boss); } },
+    setRun(v) { runWant = Math.max(0, Math.min(1, v || 0)); },
+    getRun() { return runCur; },
+    setProgress(p) { if (p) { srv = {s: p.s, spd: p.spd, mode: p.mode, enc: p.enc, fs: p.fs, at: performance.now()}; bossSet(p.boss); } },
     bossHit(hp) { bossHitAt = performance.now(); },
     bossDie() { if (!bossDead) { bossDead = true; bossDeadAt = performance.now(); } },     // 서버가 알려 준 내 진행 상태
     stop() { for (const en of enemies.values()) scene.remove(en.root); enemies.clear(); spawned.clear(); info = null; },
     setPose(lat, fwd, up) { pose = {lat, fwd, up: up === undefined ? Math.sqrt(Math.max(0, 1 - lat * lat - fwd * fwd)) : up}; },
     setHandSide(h) { side = h === "left" ? -1 : 1; },     // 쥔 손: 칼이 서 있는 쪽 (오른손 = 오른쪽)
-    setHand(x, y) { handTarget = {x, y}; },               // 손목 위치(어깨 너비 기준, x 오른쪽 +, y 위 +). 웹캠이 없으면 (0, 0)
-    swing, kill, hurt, render, stats: () => render.stats,
+    setHand(x, y, ax) { handTarget = {x, y, ax: ax === undefined ? null : ax}; },               // 손목 위치(어깨 너비 기준, x 오른쪽 +, y 위 +). 웹캠이 없으면 (0, 0)
+    swing, kill, hurt,
+     render, stats: () => render.stats,
     shakeNow(mag = .06) { shake = {at: performance.now(), mag, dur: .25}; },
     dispose() { renderer.dispose(); },
   };
