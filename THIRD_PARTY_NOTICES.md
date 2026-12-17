@@ -1,10 +1,10 @@
 # THIRD PARTY NOTICES — 릴레이 미니 (Motion Party)
 
-조사 기준일: 2026-12-16. 제공된 소스 아카이브와 개발자가 실행한 Docker/Git Bash 명령 결과를 기준으로 작성한 고지 목록이다. 이 문서는 기존 라이선스 전문을 대체하지 않으며 배포 적합성에 대한 법적 보증이 아니다. 프로젝트 자체 소프트웨어 코드 및 관련 자체 작성 문서는 프로젝트 기여자가 권리를 보유한 범위에서 [MIT License](LICENSE)를 적용한다. 이 고지에 기록된 외부 구성 요소와 에셋의 기존 라이선스는 그대로 유지하고, ChatGPT 활용 제작 에셋은 일괄 MIT로 재라이선스하지 않는다.
+조사 기준일: 2026-12-17. 제출 검토용 소스 아카이브(커밋 `3fa1f5e`)와 2026-12-16 개발자가 실행한 Docker/Git Bash 명령 결과를 기준으로 작성한 고지 목록이다. 검 게임은 이 커밋의 개발 중 구현을 기준으로 한다. 이 문서는 기존 라이선스 전문을 대체하지 않으며 배포 적합성에 대한 법적 보증이 아니다. 프로젝트 자체 소프트웨어 코드 및 관련 자체 작성 문서는 프로젝트 기여자가 권리를 보유한 범위에서 [MIT License](LICENSE)를 적용한다. 이 고지에 기록된 외부 구성 요소와 에셋의 기존 라이선스는 그대로 유지하고, ChatGPT 활용 제작 에셋은 일괄 MIT로 재라이선스하지 않는다.
 
 ## 1. 주요 구성 요소
 
-| 구성 요소 | 관측 버전 | 라이선스 | 출처 / 고지 위치 |
+| 구성 요소 | 사용 버전 | 라이선스 | 출처 / 고지 위치 |
 |---|---|---|---|
 | FastAPI | 0.165.0 | MIT | https://github.com/fastapi/fastapi ; 설치 dist-info/licenses/LICENSE |
 | Uvicorn | 0.54.0 | BSD-3-Clause | https://github.com/encode/uvicorn ; 설치 LICENSE.md |
@@ -34,6 +34,10 @@ Three.js, Howler.js 및 quarks 버전은 로컬 코드 헤더/REVISION 기준. q
 - [games/ring_flight/client/vendor/quarks/LICENSE-quarks.core](games/ring_flight/client/vendor/quarks/LICENSE-quarks.core)
 - [games/ring_flight/client/vendor/quarks/LICENSE-three.quarks](games/ring_flight/client/vendor/quarks/LICENSE-three.quarks)
 - [games/sword_parry/client/audio/LICENSE.md](games/sword_parry/client/audio/LICENSE.md)
+- [games/sword_parry/client/models/LICENSE.md](games/sword_parry/client/models/LICENSE.md)
+- [games/sword_parry/client/vendor/THREE-LICENSE.txt](games/sword_parry/client/vendor/THREE-LICENSE.txt)
+- [games/sword_parry/client/vendor/mediapipe/LICENSE-Apache-2.0.txt](games/sword_parry/client/vendor/mediapipe/LICENSE-Apache-2.0.txt)
+- [games/tilt_ball/client/audio/LICENSE.md](games/tilt_ball/client/audio/LICENSE.md)
 - [web/audio/PREPARATION-LICENSE.md](web/audio/PREPARATION-LICENSE.md)
 - [web/audio/zombie/LICENSE.md](web/audio/zombie/LICENSE.md)
 - [web/vendor/howler/LICENSE.md](web/vendor/howler/LICENSE.md)
@@ -44,18 +48,23 @@ Three.js, Howler.js 및 quarks 버전은 로컬 코드 헤더/REVISION 기준. q
 
 | 파일 | SHA-256 | 결과 |
 |---|---|---|
-| vision_bundle.mjs (두 게임) | `fb0c02c296f44ce0cc324ba16bd646d8773eb4a7847db4019cc4d0430db7a9b5` | CRLF 정규화 후 공식 일치 |
+| vision_bundle.mjs (세 게임) | `fb0c02c296f44ce0cc324ba16bd646d8773eb4a7847db4019cc4d0430db7a9b5` | 기존 두 게임과 공식 파일 대조, 검 게임은 기존 파일과 CRLF 정규화 후 동일 |
 | vision_bundle.js (손가락 사격) | `9c2d4373d0f50dfcc91b07b6a884a74c42e163e067757b40fcf24b0edf800f3d` | CRLF 정규화 후 공식 일치 |
-| vision_wasm_internal.wasm (두 게임) | `225bc06c0f51a9cf31fea0e9e0b0243e9e01fb5ef332cc1a7fa6656dbdfdaabf` | 바이너리 일치 |
-| hand_landmarker.task | `fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1` | 공식 모델 바이너리 일치 |
+| vision_wasm_internal.wasm (세 게임) | `225bc06c0f51a9cf31fea0e9e0b0243e9e01fb5ef332cc1a7fa6656dbdfdaabf` | 기존 두 게임과 공식 파일 대조, 검 게임도 동일 해시 |
+| hand_landmarker.task (손가락 사격·검 게임) | `fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1` | 손가락 사격 기존 공식 파일 대조, 검 게임도 동일 해시 |
+| pose_landmarker_lite.task (검 게임) | `59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a` | 로컬 SHA-256과 Pose Lite 모델 카드 기재값 일치 |
 
-- 로컬 경로: `games/finger_shoot/client/vendor/`, `games/red_light/client/`. WASM 로더 JS는 별도 해시 검증 미완료. npm tarball의 라이선스 이름 검색에서는 package.json만 확인되었다.
+- 로컬 경로: `games/finger_shoot/client/vendor/`, `games/red_light/client/`, `games/sword_parry/client/vendor/mediapipe/`. 세 게임의 WASM 로더 JS는 CRLF 정규화 후 동일 SHA-256(`2aa5fd3fdd3d8208cd7587df0bb19fb6925c4ea16a76dd025aedc1f64d6a6309`)이지만 공식 npm 로더 원본과의 해시 대조는 미완료다. npm tarball의 라이선스 이름 검색에서는 package.json만 확인되었다.
 - Hand 모델: https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task ; https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker . 공식 안내 페이지가 연결한 Hand Full 모델 카드(https://huggingface.co/litert-community/MediaPipe-HandLandmarker-Full)에서 Apache-2.0 표기와 동일한 /1/ 다운로드 원본 출처를 확인했다. 코드와 모델 라이선스를 구분한다.
-- Pose 모델: `games/red_light/client/pose-client.mjs`에서 https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task 를 실행 중 로드한다. 공식 안내 페이지(https://developers.google.com/edge/mediapipe/solutions/vision/pose_landmarker)가 연결한 Pose Lite 모델 카드(https://huggingface.co/litert-community/MediaPipe-PoseLandmarker-Lite)에서 Apache-2.0 표기 및 /1/ 다운로드 원본 출처를 확인했다. 카드에 기재된 SHA-256은 59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a이다. 실제 로드 파일과의 독립 해시 대조는 미완료다. 전체 오프라인 동작을 보장하지 않는다.
+- Pose 모델: `games/red_light/client/pose-client.mjs`에서 https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task 를 실행 중 로드한다. 공식 안내 페이지(https://developers.google.com/edge/mediapipe/solutions/vision/pose_landmarker)가 연결한 Pose Lite 모델 카드(https://huggingface.co/litert-community/MediaPipe-PoseLandmarker-Lite)에서 Apache-2.0 표기 및 /1/ 다운로드 원본 출처를 확인했다. 카드에 기재된 SHA-256은 59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a이다. 무궁화의 실행 중 다운로드 파일과의 독립 해시 대조는 미완료다. 검 게임에 포함된 로컬 Pose Lite 모델의 SHA-256은 모델 카드 값과 일치한다(2026-12-17). 전체 오프라인 동작을 보장하지 않는다.
+
+### 검 게임의 Three.js 애드온
+
+`games/sword_parry/client/wave3d.js`는 폭탄 친구의 Three.js r187 파일을 재사용한다. `client/vendor/`에 포함된 GLTFLoader.js, BufferGeometryUtils.js, SkeletonUtils.js는 Three.js 애드온으로 분류하며 [MIT 라이선스 고지](games/sword_parry/client/vendor/THREE-LICENSE.txt)를 유지한다. 로컬 애드온의 공식 r187 원본 전수 비교는 하지 않았다.
 
 ## 4. Python 설치 패키지 27개
 
-개발자 Docker 출력 기준. 아래는 설치 메타데이터이며 모두 라이선스 파일 경로가 보고되었다. 전문 전체를 읽거나 실제 파일 존재 여부를 독립 검증한 것은 아니다. 6개 직접 요구 패키지, pip 1개, 나머지 20개 설치 의존 패키지를 포함한다.
+개발자 Docker 출력 기준. 현재 `requirements.txt`는 직접 요구 사항 6개의 버전을, `requirements-lock.txt`는 실행 패키지 26개의 버전을 고정한다. pip는 별도의 기본 설치 패키지다. Dockerfile은 Python 3.12.16 이미지 digest와 잠금 파일을 사용하고 `pip check`를 실행한다. `compose.yaml`의 cloudflared 이미지도 digest로 고정되어 있다. 아래는 설치 메타데이터이며 모두 라이선스 파일 경로가 보고되었다. 전문 전체를 읽거나 실제 파일 존재 여부를 독립 검증한 것은 아니다. 6개 직접 요구 패키지, pip 1개, 나머지 20개 설치 의존 패키지를 포함한다.
 
 | 패키지 | 버전 | 메타데이터 라이선스 |
 |---|---|---|
@@ -89,7 +98,7 @@ Three.js, Howler.js 및 quarks 버전은 로컬 코드 헤더/REVISION 기준. q
 
 추가 고지: httptools의 vendor/http-parser/LICENSE-MIT 및 vendor/llhttp/LICENSE; uvloop의 LICENSE-APACHE 및 LICENSE-MIT; Pillow 내장 라이브러리와 pip vendored 구성 요소는 별도 검토 대상이다. Docker 기반 OS 및 cloudflared 이미지 전체의 SBOM은 조사하지 않았다.
 
-## 5. 외부 에셋 (기존 크레딧 기준)
+## 5. 외부 에셋 (기존 및 추가 크레딧)
 
 2026-12-16 기준 아래 14개 원본 게시 페이지의 라이선스 표기를 대조했다. 12개는 CC0, 1개는 CC BY 4.0, 1개는 OGA-BY 3.0이다. 피격음은 다운로드 원본과 파형 대조를 완료했다. 나머지 에셋의 실제 배포 파일과 다운로드 원본 간 전수 대조는 미완료다.
 
@@ -111,6 +120,19 @@ Three.js, Howler.js 및 quarks 버전은 로컬 코드 헤더/REVISION 기준. q
 | web/audio/preparation.ogg | Carefree / Kevin MacLeod | CC BY 4.0 | https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1400037 ; MP3→Ogg Vorbis, 재생 음량·페이드 |
 
 게임 경로의 bomb_friend, monster_escape, sword_parry 앞에는 `games/`가 붙는다.
+
+### 2026-12-17 추가 확인
+
+| 로컬 파일 / 위치 | 원본 / 제작자 | 라이선스 | 출처 및 변경 |
+|---|---|---|---|
+| games/tilt_ball/client/audio/bgm.mp3 | Frets / Pro Sensory (Alex McCulloch) | CC0 1.0 (프로젝트 기록 기준) | https://opengameart.org/content/frets ; MP3 재인코딩 및 음량 조절. 원본 페이지 접근 제한으로 직접 재확인하지 못했다. |
+| games/tilt_ball/client/audio/roll.mp3 | Bowling Ball Rolling / qubodup | CC0 1.0 | https://opengameart.org/content/bowling-ball-rolling ; 원본 OGG를 1.5배 속도로 변경, 2.7초 편집, MP3 변환 및 음량 조절 |
+| games/tilt_ball/client/audio/firework.mp3 | 25 CC0 bang / firework SFX / rubberduck | CC0 1.0 | https://opengameart.org/content/25-cc0-bang-firework-sfx ; fw_01, fw_03, fw_06, fw_02, fw_04, bang_01을 시차를 두어 혼합하고 MP3 변환 |
+| games/sword_parry/client/models/의 GLB 17개 및 Textures/colormap.png | Graveyard Kit / Kenney | CC0 1.0 | https://kenney.nl/assets/graveyard-kit ; 게임 내 [모델 출처 기록](games/sword_parry/client/models/LICENSE.md) 및 원본 키트 페이지의 CC0 표기 확인 |
+
+구르는 소리·폭죽 효과음의 OpenGameArt 게시 기록과 Kenney 원본 키트의 라이선스 표기를 확인했다. Frets는 게임별 LICENSE.md 및 작가의 공개 도메인 음악 안내(https://opengameart.org/forumtopic/public-domain-music)에 근거한다. 네 출처의 개별 다운로드 파일과 로컬 변환본 전수 대조는 하지 않았다. 검 게임의 모델은 팀원 기록상 CC0 모음 저장소 `Touhid-HZ/shooter-asset-library`에서 내려받았으며, `character-zombie.glb`는 팀원이 Kenney 원본 미러와 대조한 기록이 있다. 이번 아카이브의 해당 파일 SHA-256은 `1a49bedce8647de542bfaaa796a3b533ab2a0d2567122bd08b16b2741fa62693`이다. 다른 모델 및 색 팔레트는 개별 원본과 대조하지 않았다.
+
+공굴리기의 `chime.mp3`는 직접 합성으로 기록되어 있다(외부 음원 목록 제외). 신규 파일 중 `games/tilt_ball/client/audio/fanfare.mp3`는 재생 코드에서 파일 참조를 찾지 못했으며 출처 고지가 없다. `web/roulette-art/sword_parry.svg`도 기존 AI 제작 24개 확인 목록에 없고 현재 룰렛 로직에서 이 SVG를 로드하지 않는다. 두 파일은 사용 여부와 별개로 아카이브에 포함되어 있으므로 출처 확인 또는 제출본 제외 여부를 팀원과 결정한다. 아직 삭제하거나 라이선스를 임의 지정하지 않았다.
 
 ### 필수 출처 표기
 
@@ -144,9 +166,9 @@ Three.js, Howler.js 및 quarks 버전은 로컬 코드 헤더/REVISION 기준. q
 ## 7. 배포 전 남은 점검
 
 - MIT/BSD/PSF 등 해당 원문 및 저작권 고지를 배포물에 유지한다. Apache-2.0의 라이선스 전문, 기존 NOTICE(있는 경우), 수정 파일 고지를 유지한다. 링크만으로 모든 의무를 대체하지 않는다.
-- Hand Full 및 Pose Lite의 모델 카드 라이선스 표기를 확인했다. Pose 실제 로드 바이너리 해시, WASM 로더 및 내장 구성 요소 고지를 별도로 확인한다.
-- 14개 원본 게시 페이지 라이선스를 대조했다. 피격음을 제외한 에셋의 실제 다운로드 파일과 프로젝트 파일 간 대조를 추가로 진행한다.
+- Hand Full 및 Pose Lite의 모델 카드 라이선스 표기를 확인했다. 무궁화의 실행 중 다운로드 Pose 바이너리 해시, 공식 WASM 로더 원본 및 내장 구성 요소 고지를 별도로 확인한다. 검 게임의 로컬 Pose 모델은 모델 카드 해시와 일치하고 Hand 모델은 기존 손가락 사격 모델과 동일하다.
+- 기존 14개 게시 페이지와 추가 3개 출처의 라이선스 표기를 확인했다. Frets 원본 페이지 직접 확인, 피격음을 제외한 에셋의 다운로드 원본과 프로젝트 파일 대조, 미확인 `fanfare.mp3`·`sword_parry.svg` 처리 및 검 게임 최종 에셋 고지 검토를 진행한다.
 - 개발자의 확인에 따라 AI 활용 제작 파일 24개를 분류했다. 개별 생성 기록 및 입력 샘플·외부 참조에 대한 독립 검증은 미완료이며, 추후 이력을 보존한다.
-- Docker 이미지 재배포 시 기반 OS, 네이티브 라이브러리, cloudflared 이미지 및 Python 패키지의 실제 고지 전문을 수집한다. 버전 고정 또는 이미지 digest 기록은 별도 변경으로 검토한다.
+- Docker 이미지 재배포 시 기반 OS, 네이티브 라이브러리, cloudflared 이미지 및 Python 패키지의 실제 고지 전문을 수집한다. Python 의존성 버전과 Python·cloudflared 이미지 digest 고정은 완료했다. 현재 제출용 소스 ZIP과 컨테이너 이미지 자체의 재배포는 구분한다. 이미지 자체를 배포할 경우 루트 LICENSE·고지 파일 및 설치된 전체 구성 요소 고지의 포함 여부를 별도로 확인한다.
 - `games/finger_shoot/client/vendor/LICENSES.txt`에 Hand 모델 카드 출처와 일반 Random 모드의 노트북 카메라 사용을 반영했다. 기존 Apache-2.0 라이선스 전문과 고지는 유지한다.
 - 프로젝트 자체 MIT 라이선스의 저작권자 표기는 2026 Relay Mini Contributors이다. 향후 기여·외부 파일 추가 시 권한과 개별 라이선스를 확인한다.
