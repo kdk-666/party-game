@@ -29,6 +29,7 @@ function setupScoreboard(ws, role, getName) {
 
   // Create/resume audio only in a real user gesture, before a later server event.
   function unlockScoreAudio() {
+    if (role === 'host') return;
     try {
       const Context = window.AudioContext || window.webkitAudioContext;
       if (!Context) return;
@@ -39,7 +40,7 @@ function setupScoreboard(ws, role, getName) {
       }
     } catch (_) { /* Sound is optional; scoring must still work. */ }
   }
-  if (typeof document.addEventListener === 'function') {
+  if (role !== 'host' && typeof document.addEventListener === 'function') {
     document.addEventListener('pointerdown', unlockScoreAudio, true);
     document.addEventListener('touchend', unlockScoreAudio, true);
     document.addEventListener('keydown', unlockScoreAudio, true);
@@ -57,7 +58,7 @@ function setupScoreboard(ws, role, getName) {
     } catch (_) { /* Already ended or audio device unavailable. */ }
   }
   function playScoreSound() {
-    if (!scoreAudio || scoreAudio.state !== 'running' || document.hidden) return;
+    if (role === 'host' || !scoreAudio || scoreAudio.state !== 'running' || document.hidden) return;
     try { if (window.localStorage && window.localStorage.getItem('party-audio-effects') === '1') return; } catch (_) {}
     let osc, gain;
     try {
@@ -102,7 +103,7 @@ function setupScoreboard(ws, role, getName) {
     }
   }
   function playCelebrationMusic(seconds) {
-    if (!scoreAudio || scoreAudio.state !== 'running' || document.hidden || seconds < 0.25) return;
+    if (role === 'host' || !scoreAudio || scoreAudio.state !== 'running' || document.hidden || seconds < 0.25) return;
     try { if (window.localStorage && window.localStorage.getItem('party-audio-music') === '1') return; } catch (_) {}
     let osc, gain, bass, bassGain;
     try {

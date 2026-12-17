@@ -21,8 +21,11 @@ const context = {document, WebSocket: {OPEN: 1}, Option: function(text, value) {
 context.setupHostLobby(ws);
 function event(type, data = {}) { for (const fn of listeners.message || []) fn({data: JSON.stringify({type, data})}); }
 event('lobby', {players: ['민지', '서연']});
-event('countdown');
+event('game_roulette');
 assert(elements['host-waiting'].hidden && !elements['host-game'].hidden);
+event('round_start');
+assert(!elements['host-game'].hidden);
+event('countdown');
 event('match_over');
 assert(elements['host-back'].hidden, '정상 종료는 자동 복귀를 기다려야 합니다');
 event('return_lobby');

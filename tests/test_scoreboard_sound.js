@@ -4,7 +4,7 @@ const path = require('path');
 const vm = require('vm');
 const source = fs.readFileSync(path.join(__dirname, '..', 'web', 'scoreboard.js'), 'utf8');
 
-function harness({reduced = false, unsupported = false} = {}) {
+function harness({reduced = false, unsupported = false, role = 'player'} = {}) {
   const listeners = {}, documentListeners = {}, oscillators = [], contexts = [], storage = new Map();
   class Element {
     constructor() { this.className=''; this.textContent=''; this.children=[]; this.hidden=false; }
@@ -28,7 +28,7 @@ function harness({reduced = false, unsupported = false} = {}) {
   const window={matchMedia:()=>({matches:reduced}),localStorage:{getItem:key=>storage.get(key) || null},...(unsupported?{}:{AudioContext})};
   const ws={addEventListener(type,fn){(listeners[type] ||= []).push(fn)}};
   const context={document,window,performance:{now:()=>1000},clearInterval(){},setInterval(){return 1},requestAnimationFrame(){return 1},cancelAnimationFrame(){},Math,Number,Array,JSON};
-  vm.createContext(context);vm.runInContext(source,context);context.setupScoreboard(ws,'player',()=> '민지');
+  vm.createContext(context);vm.runInContext(source,context);context.setupScoreboard(ws,role,()=> '민지');
   return {contexts,oscillators,storage,document,root:document.body.root,
     gesture(type='pointerdown'){ for(const fn of documentListeners[type]||[])fn({isTrusted:true}); },
     event(type,data={}){for(const fn of listeners.message||[])fn({data:JSON.stringify({type,data})})},
@@ -75,4 +75,12 @@ c.storage.set('party-audio-music','1');c.event('match_over',final);assert.strict
 c.storage.set('party-audio-music','0');c.event('match_over',{...final,winners:[]});assert.strictEqual(c.oscillators.length,2,'no celebration music without winners');
 c.event('match_over',final);assert.strictEqual(c.oscillators.length,4);
 const nextMusic=c.oscillators[2],nextBass=c.oscillators[3];c.event('return_lobby');assert.strictEqual(nextMusic.stops.length,2,'returning to lobby stops music');assert.strictEqual(nextBass.stops.length,2);
-console.log('scoreboard sound OK');
+const host=harness({role:'host'});
+host.gesture();host.gesture('touchend');host.gesture('keydown');
+host.event('round_result',payload);
+assert.strictEqual(host.root.hidden,false,'host still shows round scores');
+host.event('match_over',final);
+assert.strictEqual(host.root.hidden,false,'host still shows final scores');
+assert.strictEqual(host.contexts.length,0,'host never creates a score audio context');
+assert.strictEqual(host.oscillators.length,0,'host never plays score or celebration sound');
+console.log('scoreboard sound OK (player and silent host)');

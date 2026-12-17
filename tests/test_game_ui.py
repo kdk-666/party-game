@@ -4,27 +4,31 @@ import pytest
 import server.main as main
 
 
-def test_registered_ui_assets_are_in_role_pages():
+def test_registered_player_ui_assets_and_lightweight_host():
     host = main.host_page().body.decode("utf-8")
     player = main.player_page().body.decode("utf-8")
-    assert '/game-assets/red_light/host.js' in host
+    assert '/game-assets/' not in host
+    assert '/static/host-monitor.js' in host
+    assert '/static/host-lobby.js' in host
+    assert 'setupGameRouter(' not in host
+    assert '/static/audio-manager.js' not in host
+    assert '/static/game-roulette.js' not in host
     assert '/game-assets/red_light/player.js' in player
-    assert host.index('/game-assets/red_light/result.js') < host.index('/game-assets/red_light/host.js')
     assert player.index('/game-assets/red_light/result.js') < player.index('/game-assets/red_light/player.js')
-    assert '/game-assets/red_light/result.css' in host and '/game-assets/red_light/result.css' in player
-    assert '/game-assets/red_light/arena.css' in host and '/game-assets/red_light/arena.css' in player
-    assert host.index('/game-assets/red_light/arena.js') < host.index('/game-assets/red_light/host.js')
+    assert '/game-assets/red_light/result.css' in player
+    assert '/game-assets/red_light/arena.css' in player
     assert player.index('/game-assets/red_light/arena.js') < player.index('/game-assets/red_light/player.js')
-    assert '/game-assets/color_hunt/colorhunt.js' in host
     assert '/game-assets/color_hunt/colorhunt.js' in player
     assert '<!-- GAME_ASSETS -->' not in host
     assert '<!-- GAME_ASSETS -->' not in player
 
 
-def test_host_keeps_guide_but_not_stale_preparation_text():
-    host = main.host_page().body.decode('utf-8')
-    assert 'id="game-guide"' in host
-    assert 'status.textContent = "게임 준비 중"' not in host
+def test_host_monitor_keeps_lobby_and_progress():
+    host = main.host_page().body.decode("utf-8")
+    for id_ in ('host-waiting', 'qr', 'start', 'test-toggle', 'host-game',
+                'monitor-game-title', 'monitor-ready-count', 'monitor-rows', 'host-back'):
+        assert f'id="{id_}"' in host
+    assert 'id="game-guide"' not in host
 
 
 def test_new_registered_game_ui_is_added_without_html_edits(tmp_path, monkeypatch):
@@ -32,13 +36,14 @@ def test_new_registered_game_ui_is_added_without_html_edits(tmp_path, monkeypatc
     shutil.copytree(main.GAMES, games)
     client = games / 'example' / 'client'
     client.mkdir(parents=True)
-    (client / 'host.js').write_text('function setupExample() {}', encoding='utf-8')
-    example = {'ui': {'host': {'script': 'host.js', 'setup': 'setupExample'}}}
+    (client / 'player.js').write_text('function setupExample() {}', encoding='utf-8')
+    example = {'ui': {'player': {'script': 'player.js', 'setup': 'setupExample'}}}
     monkeypatch.setattr(main, 'GAMES', games)
     monkeypatch.setattr(main, 'GAME_REGISTRY', {**main.GAME_REGISTRY, 'example': example})
-    html = main.host_page().body.decode('utf-8')
-    assert '/game-assets/example/host.js' in html
+    html = main.player_page().body.decode('utf-8')
+    assert '/game-assets/example/player.js' in html
     assert 'data-game-ui="example"' in html
+    assert '/game-assets/example/' not in main.host_page().body.decode('utf-8')
 
 
 def test_client_mount_does_not_expose_server_file():

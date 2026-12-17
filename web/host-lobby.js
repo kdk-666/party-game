@@ -188,7 +188,7 @@ function setupHostLobby(ws) {
       receiveControllerStates(data);
     } else if (msg.type === 'start_error') {
       connection.textContent = data.message || '게임을 시작하지 못했어요.';
-    } else if (msg.type === 'countdown') {
+    } else if (['tournament_intro', 'game_roulette', 'round_start', 'countdown'].includes(msg.type)) {
       back.hidden = true; showGame();
     } else if (msg.type === 'match_over') {
       showGame(); back.hidden = true;

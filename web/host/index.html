@@ -5,6 +5,7 @@
 <link rel="stylesheet" href="/static/lobby.css">
 <link rel="stylesheet" href="/static/scoreboard.css">
 <link rel="stylesheet" href="/static/game-roulette.css">
+<link rel="stylesheet" href="/static/host-monitor.css">
 
 <title>Relay Mini</title>
 <body id="bg" class="host-page" style="text-align:center;transition:background .2s">
@@ -52,53 +53,35 @@
   </div>
 </main>
 
-<main id="host-game" class="host-game" hidden>
-  <h1 id="status"></h1>
-  <div id="game-content"></div>
-  <button id="host-back" class="lobby-button host-back" hidden>대기실로 돌아가기</button>
-</main>
-<div id="game-guide" class="guide-overlay" hidden>
-  <section class="guide-card" role="dialog" aria-labelledby="guide-title">
-    <p id="guide-round" class="guide-kicker"></p>
-    <h2 id="guide-title"></h2>
-    <p class="guide-timer">시작까지 <strong id="guide-time">60</strong>초</p>
-    <div class="guide-layout">
-      <div><h3 class="guide-section-title">이렇게 해요</h3><ol id="guide-rules" class="guide-rules"></ol></div>
-      <div><div id="guide-extra" class="guide-extra"></div>
-        <p id="guide-summary" class="guide-summary" aria-live="polite"></p>
-        <ul id="guide-players" class="guide-players"></ul>
-        <p id="guide-hint" class="guide-hint">참가자 전원이 준비하면 바로 시작해요.</p>
-      </div>
+<main id="host-game" class="host-game host-monitor" hidden>
+  <section class="monitor-stage" aria-labelledby="monitor-game-title">
+    <div class="monitor-top"><span id="monitor-round">대회 진행</span><span id="monitor-phase" role="status">대회 시작 중</span></div>
+    <h2 id="monitor-game-title">게임 선택 중</h2>
+    <p id="monitor-detail" aria-live="polite">플레이어 화면에서 게임이 진행됩니다.</p>
+    <div id="monitor-preparation" hidden>
+      <div class="monitor-ready-line"><strong id="monitor-ready-count">0 / 0명 준비</strong><span id="monitor-time"></span></div>
+      <progress id="monitor-ready-progress" value="0" max="1" aria-label="준비 완료 비율"></progress>
     </div>
   </section>
-</div>
+  <section class="monitor-scores" aria-labelledby="monitor-score-title">
+    <h3 id="monitor-score-title">누적 점수</h3>
+    <p id="monitor-winners" hidden></p>
+    <table>
+      <thead><tr><th scope="col">순위</th><th scope="col">참가자</th><th scope="col" id="monitor-state-heading">상태</th><th scope="col">누적 점수</th></tr></thead>
+      <tbody id="monitor-rows"></tbody>
+    </table>
+  </section>
+  <button id="host-back" class="lobby-button host-back" hidden>대기실로 돌아가기</button>
+</main>
 <!-- GAME_ASSETS -->
-<script src="/static/guide.js"></script>
-<script src="/static/vendor/howler/howler.min.js"></script>
-<script src="/static/audio-manager.js"></script>
-<script src="/static/game-router.js"></script>
+<script src="/static/host-monitor.js"></script>
 <script src="/static/host-lobby.js"></script>
-<script src="/static/scoreboard.js"></script>
-<script src="/static/game-roulette.js"></script>
 <script>
 const joinUrl = location.origin + "/play";
 document.getElementById("qr").src = "/qr.svg?url=" + encodeURIComponent(joinUrl);
 document.getElementById("url").textContent = joinUrl;
 
 const ws = new WebSocket("wss://" + location.host + "/ws/host");
-const preparationGuide = setupGameGuide(ws, () => null);
-setupGameRoulette(ws, "host");
-setupScoreboard(ws, "host", () => null);
-ws.addEventListener("message", event => {
-  const msg = JSON.parse(event.data), status = document.getElementById("status");
-  if (msg.type === "round_start") status.textContent = "";
-  else if (msg.type === "countdown") status.textContent = "게임이 곧 시작해요";
-  else if (["game_over", "ch_over", "tb_over", "round_result"].includes(msg.type)) status.textContent = "";
-});
-if (setupGameRouter(ws, "host", () => null, preparationGuide)) {
-  setupHostLobby(ws);
-} else {
-  ws.close();
-  document.getElementById("host-connection").textContent = "게임 화면을 불러오지 못했어요. 새로고침해 주세요.";
-}
+setupHostMonitor(ws);
+setupHostLobby(ws);
 </script>

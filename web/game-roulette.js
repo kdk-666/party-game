@@ -25,12 +25,12 @@ function setupGameRoulette(ws, role) {
   }
   function hide() { generation++; cancelAnimationFrame(frame); overlay.hidden = true; stage.hide(); fx.replaceChildren(); fx.className = 'roulette-fx'; }
   function tick(final) {
-    if (role !== 'host' || !audio || audio.state !== 'running') return;
+    if (role !== 'player' || !audio || audio.state !== 'running') return;
     try { const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime;
       o.type = 'triangle'; o.frequency.setValueAtTime(final ? 880 : 420,t); g.gain.setValueAtTime(.045,t); g.gain.exponentialRampToValueAtTime(.001,t+.09); o.connect(g); g.connect(audio.destination); o.start(t); o.stop(t+.1); if(final){ for(const [i,f] of [523.25,659.25,783.99,1046.5].entries()){const n=audio.createOscillator(),v=audio.createGain(),a=t+i*.065;n.type='triangle';n.frequency.value=f;v.gain.setValueAtTime(.0001,a);v.gain.exponentialRampToValueAtTime(.045,a+.015);v.gain.exponentialRampToValueAtTime(.0001,a+.24);n.connect(v);v.connect(audio.destination);n.start(a);n.stop(a+.25);} }
     } catch (_) {}
   }
-  if (role === 'host') document.addEventListener('pointerdown', () => { try { audio ||= new (window.AudioContext || window.webkitAudioContext)(); audio.resume().catch(()=>{}); } catch (_) {} }, {once:true});
+  if (role === 'player') document.addEventListener('pointerdown', () => { try { audio ||= new (window.AudioContext || window.webkitAudioContext)(); audio.resume().catch(()=>{}); } catch (_) {} }, {once:true});
   function show(d) {
     generation++; cancelAnimationFrame(frame); fx.replaceChildren(); fx.className = "roulette-fx"; const run = generation;
     const list = Array.isArray(d.candidates) ? d.candidates : [], winner = list.find(c=>c.id===d.winner);
@@ -121,7 +121,7 @@ function setupTournamentIntro(ws, role, overlay) {
   panel.innerHTML='<div class="v9-band"></div><div class="v9-shape"></div><div class="v9-shape second"></div><div class="v9-mark">RELAY<b>MINI</b><small>LET THE GAMES BEGIN</small></div>';
   overlay.appendChild(panel);
   let timer, motion, audio, voices = [];
-  if (role === 'host') document.addEventListener('pointerdown', () => {
+  if (role === 'player') document.addEventListener('pointerdown', () => {
     try { audio ||= new (window.AudioContext || window.webkitAudioContext)(); audio.resume().catch(()=>{}); } catch (_) {}
   }, {once:true});
   function hide(){clearTimeout(timer);motion?.cancel();motion=null;for(const voice of voices){try{voice.stop();}catch(_){}}voices=[];panel.hidden=true;panel.classList.remove('v9-out','v11-morph');overlay.classList.remove('v9-wait','v10-arrive','v11-arrive');}
@@ -142,7 +142,7 @@ function setupTournamentIntro(ws, role, overlay) {
     timer=setTimeout(hide,ms);return ms;
   }
   function sound(){
-    if(!audio || audio.state !== 'running')return;
+    if(role !== 'player' || !audio || audio.state !== 'running')return;
     try{const start=audio.currentTime;for(const [offset,freq,length] of [[0,65,.65],[.35,98,.65],[.85,196,.45],[1.12,293.66,.45],[1.4,392,.8],[1.4,493.88,.8],[1.4,587.33,.8],[2.85,98,.8],[3.15,196,.55]]){const o=audio.createOscillator(),g=audio.createGain(),t=start+offset;o.type='triangle';o.frequency.setValueAtTime(freq,t);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.055,t+.04);g.gain.exponentialRampToValueAtTime(.0001,t+length);o.connect(g);g.connect(audio.destination);o.start(t);o.stop(t+length+.02);voices.push(o);}}catch(_){}
   }
   ws.addEventListener('message',e=>{const m=JSON.parse(e.data);if(m.type==='tournament_intro')begin(Math.max(1,Number(m.data?.seconds)||4));else if(['round_start','return_lobby','match_cancelled','match_error','game_cancelled','match_over'].includes(m.type))hide();});

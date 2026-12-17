@@ -4,10 +4,12 @@ window.PartyAudio = function (base, tracks) {
   const active = new Map();
   const paused = new Set();
   let enabled = false;
+  // The host is a silent management/display page. Never change player mute preferences.
+  const hostSilent = typeof document !== 'undefined' && document.body?.classList?.contains('host-page');
   const muted = {music: false, effects: false};
   try { for (const k of Object.keys(muted)) muted[k] = localStorage.getItem('party-audio-' + k) === '1'; } catch (_) {}
   function get(name) {
-    if (!tracks[name] || typeof Howl !== 'function') return null;
+    if (hostSilent || !tracks[name] || typeof Howl !== 'function') return null;
     if (!sounds.has(name)) {
       const t = tracks[name];
       sounds.set(name, new Howl({src: [base + t.file], html5: !!t.html5, loop: !!t.loop, volume: t.volume ?? 0.5, mute: muted[t.group]}));
@@ -15,7 +17,7 @@ window.PartyAudio = function (base, tracks) {
     return sounds.get(name);
   }
   function play(name, volume) {
-    if (!enabled || !tracks[name] || muted[tracks[name].group]) return;
+    if (hostSilent || !enabled || !tracks[name] || muted[tracks[name].group]) return;
     const sound = get(name); if (!sound) return;
     if (tracks[name].loop && active.has(name)) {
       const id = active.get(name);
@@ -42,9 +44,10 @@ window.PartyAudio = function (base, tracks) {
     s.fade(s.volume(id), 0, ms, id);
   }
   function setMuted(group, value, persist = true) {
+    if (hostSilent) return;
     muted[group] = value;
     if (persist) try { localStorage.setItem('party-audio-' + group, value ? '1' : '0'); } catch (_) {}
     for (const [name, s] of sounds) if (tracks[name].group === group) s.mute(value);
   }
-  return {enable() { enabled = true; if (typeof Howler !== 'undefined' && Howler.ctx?.state === 'suspended') Howler.ctx.resume().catch(() => {}); }, preload(name) { get(name); }, play, pause, stop, fadeOut, rate(name, value) { const s = sounds.get(name); if (s && active.has(name)) s.rate(value, active.get(name)); }, stopAll() { for (const name of sounds.keys()) stop(name); }, setMuted, isMuted: group => muted[group]};
+  return {enable() { if (hostSilent) return; enabled = true; if (typeof Howler !== 'undefined' && Howler.ctx?.state === 'suspended') Howler.ctx.resume().catch(() => {}); }, preload(name) { get(name); }, play, pause, stop, fadeOut, rate(name, value) { const s = sounds.get(name); if (s && active.has(name)) s.rate(value, active.get(name)); }, stopAll() { for (const name of sounds.keys()) stop(name); }, setMuted, isMuted: group => !!hostSilent || muted[group]};
 };

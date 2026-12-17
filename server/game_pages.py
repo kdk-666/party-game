@@ -41,4 +41,6 @@ def render_game_page(role, registry, games_dir, web_dir):
     source = (web_dir / role / "index.html").read_text(encoding="utf-8-sig")
     if source.count("<!-- GAME_ASSETS -->") != 1:
         raise ValueError(f"게임 화면 위치 표시가 잘못되었습니다: {role}")
-    return HTMLResponse(source.replace("<!-- GAME_ASSETS -->", "\n".join(assets)))
+    # 호스트는 공통 진행 현황만 표시한다. 등록 파일은 그대로 검증하되
+    # 게임별 CSS/JS와 렌더러는 플레이어 페이지만 로드한다.
+    return HTMLResponse(source.replace("<!-- GAME_ASSETS -->", "\n".join(assets) if role == "player" else ""))
