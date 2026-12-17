@@ -1,8 +1,6 @@
-﻿fastapi
-uvicorn[standard]
-qrcode[pil]
-
-pillow
-
+fastapi==0.165.0
+uvicorn[standard]==0.54.0
+qrcode[pil]==8.2
+pillow==13.0.0
 pymunk==7.3.1
 pathfinding==1.0.23

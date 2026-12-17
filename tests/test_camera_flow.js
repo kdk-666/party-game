@@ -52,6 +52,10 @@ function createHarness() {
     addEventListener(type, fn) { (listeners[type] || (listeners[type] = [])).push(fn); },
   };
   const context = {
+    window: {
+      COLOR_REMOTE_PHONE: false,
+      REMOTE_CONTROLLER_MODE: false,
+    },
     document, navigator, console, Date: { now: () => now }, Math, JSON, Promise,
     WebSocket: { OPEN: 1 },
     setInterval(fn) { intervalCallback = fn; return 1; },
