@@ -27,6 +27,8 @@ Three.js, Howler.js 및 quarks 버전은 로컬 코드 헤더/REVISION 기준. q
 - [games/bomb_friend/client/THREE-LICENSE.txt](games/bomb_friend/client/THREE-LICENSE.txt)
 - [games/finger_shoot/client/vendor/LICENSE-Apache-2.0.txt](games/finger_shoot/client/vendor/LICENSE-Apache-2.0.txt)
 - [games/finger_shoot/client/vendor/LICENSES.txt](games/finger_shoot/client/vendor/LICENSES.txt)
+- [games/color_hunt/client/audio/LICENSE.md](games/color_hunt/client/audio/LICENSE.md)
+- [games/finger_shoot/client/audio/LICENSE.md](games/finger_shoot/client/audio/LICENSE.md)
 - [games/monster_escape/client/ASSET-CREDITS.md](games/monster_escape/client/ASSET-CREDITS.md)
 - [games/red_light/client/LICENSE-Apache-2.0.txt](games/red_light/client/LICENSE-Apache-2.0.txt)
 - [games/red_light/client/THREE-LICENSE.txt](games/red_light/client/THREE-LICENSE.txt)
@@ -117,9 +119,12 @@ Three.js, Howler.js 및 quarks 버전은 로컬 코드 헤더/REVISION 기준. q
 | sword_parry/client/audio/bgm.mp3 | Intense Fight / Pro Sensory (Alex McCulloch) | CC0 | https://opengameart.org/content/intense-fight ; MP3 재인코딩, 작가 크레딧 요청 |
 | sword_parry/client/audio/clash.mp3 | 20 Sword Sound Effects (Attacks and Clashes) / StarNinjas | CC0 | https://opengameart.org/content/20-sword-sound-effects-attacks-and-clashes ; sword_clash.2.ogg 혼합 |
 | sword_parry/client/audio/clash.mp3 | RPG Sound Pack / artisticdude | CC0 | https://opengameart.org/content/rpg-sound-pack ; metal-ringing.wav 혼합 |
+| finger_shoot/client/audio/bgm.mp3 | NES Shooter Music (5 tracks, 3 jingles) 중 Mercury / SketchyLogic | CC0 | https://opengameart.org/content/nes-shooter-music-5-tracks-3-jingles ; WAV MP3 변환 |
+| finger_shoot/client/audio/shoot.mp3 | 512 Sound Effects (8-bit style) 중 sfx_wpn_laser7 / SubspaceAudio (Juhani Junkala) | CC0 | https://opengameart.org/content/512-sound-effects-8-bit-style ; WAV MP3 변환 |
+| color_hunt/client/audio/bgm.mp3 | Happy Clappy Loop / OwlishMedia | CC0 | https://opengameart.org/content/happy-clappy-loop ; WAV MP3 변환 |
 | web/audio/preparation.ogg | Carefree / Kevin MacLeod | CC BY 4.0 | https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1400037 ; MP3→Ogg Vorbis, 재생 음량·페이드 |
 
-게임 경로의 bomb_friend, monster_escape, sword_parry 앞에는 `games/`가 붙는다.
+게임 경로의 bomb_friend, monster_escape, sword_parry, finger_shoot, color_hunt 앞에는 `games/`가 붙는다.
 
 ### 2026-12-17 추가 확인
 
