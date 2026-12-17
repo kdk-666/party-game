@@ -25,7 +25,7 @@ function setupColorHunt(ws, role, getName) {
   // 배경 음악 (공통 PartyAudio, Howler 기반). 플레이어 화면에서만 낸다.
   // BGM: "Happy Clappy Loop" (OwlishMedia, CC0).
   const audio = role === "player" && typeof PartyAudio === "function" ? PartyAudio("/game-assets/color_hunt/audio/", {
-    bgm: {file: "bgm.mp3", group: "music", volume: .25, loop: true},
+    bgm: {file: "bgm.mp3", group: "music", volume: .5, loop: true},
   }) : null;
   if (audio) for (const ev of ["touchend", "pointerup", "click"]) document.addEventListener(ev, () => audio.enable(), {capture: true});
   const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
