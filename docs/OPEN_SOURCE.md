@@ -26,7 +26,7 @@ quarks.core를 별도 패키지로 세면 주요 구성 요소는 12개다. WebS
 
 ## 3. 게임별 적용과 외부 파일
 
-- 공굴리기: Pymunk 물리 연산은 서버에서 수행하고 화면에는 상태를 전달한다. `tiltball.js`의 공통 PartyAudio(Howler.js 기반)로 BGM, 구르는 소리, 체크포인트 및 골인 효과음을 재생하며 공의 속도에 따라 구르는 소리의 음량과 재생 속도를 조절한다. 외부 음원 3종은 [음원 출처 기록](../games/tilt_ball/client/audio/LICENSE.md) 및 고지 문서를 참조한다. 미사용 `fanfare.mp3`의 출처는 확인이 필요하다.
+- 공굴리기: Pymunk 물리 연산은 서버에서 수행하고 화면에는 상태를 전달한다. `tiltball.js`의 공통 PartyAudio(Howler.js 기반)로 BGM, 구르는 소리, 체크포인트 및 골인 효과음을 재생하며 공의 속도에 따라 구르는 소리의 음량과 재생 속도를 조절한다. 외부 음원 3종은 [음원 출처 기록](../games/tilt_ball/client/audio/LICENSE.md) 및 고지 문서를 참조한다. 출처를 확인할 수 없던 미사용 `fanfare.mp3`는 삭제했다.
 - 링 플라이트: Three.js와 three.quarks/quarks.core로 3D 및 파티클을 구현하고 Howler.js로 음원을 재생한다.
 - 폭탄 친구: Three.js 렌더링과 공통 오디오. 폭발음은 외부 CC0 기록이 있다.
 - 무궁화: Three.js, 휴대폰 흔들기 센서, MediaPipe PoseLandmarker 웹캠 모듈(`pose-client.mjs`), 공통 오디오. Pose Lite 모델은 외부 URL에서 로드한다. 공식 문서가 연결한 모델 카드에서 Apache-2.0을 확인했으며, 실제 로드 파일의 해시 대조는 남아 있다.

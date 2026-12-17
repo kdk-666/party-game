@@ -137,7 +137,7 @@ Three.js, Howler.js 및 quarks 버전은 로컬 코드 헤더/REVISION 기준. q
 
 구르는 소리·폭죽 효과음의 OpenGameArt 게시 기록과 Kenney 원본 키트의 라이선스 표기를 확인했다. Frets는 게임별 LICENSE.md 및 작가의 공개 도메인 음악 안내(https://opengameart.org/forumtopic/public-domain-music)에 근거한다. 네 출처의 개별 다운로드 파일과 로컬 변환본 전수 대조는 하지 않았다. 검 게임의 모델은 팀원 기록상 CC0 모음 저장소 `Touhid-HZ/shooter-asset-library`에서 내려받았으며, `character-zombie.glb`는 팀원이 Kenney 원본 미러와 대조한 기록이 있다. 이번 아카이브의 해당 파일 SHA-256은 `1a49bedce8647de542bfaaa796a3b533ab2a0d2567122bd08b16b2741fa62693`이다. 다른 모델 및 색 팔레트는 개별 원본과 대조하지 않았다.
 
-공굴리기의 `chime.mp3`는 직접 합성으로 기록되어 있다(외부 음원 목록 제외). 신규 파일 중 `games/tilt_ball/client/audio/fanfare.mp3`는 재생 코드에서 파일 참조를 찾지 못했으며 출처 고지가 없다. `web/roulette-art/sword_parry.svg`도 기존 AI 제작 24개 확인 목록에 없고 현재 룰렛 로직에서 이 SVG를 로드하지 않는다. 두 파일은 사용 여부와 별개로 아카이브에 포함되어 있으므로 출처 확인 또는 제출본 제외 여부를 팀원과 결정한다. 아직 삭제하거나 라이선스를 임의 지정하지 않았다.
+공굴리기의 `chime.mp3`는 직접 합성으로 기록되어 있다(외부 음원 목록 제외). 미사용 `games/tilt_ball/client/audio/fanfare.mp3`는 출처를 확인할 수 없어 삭제했다. `web/roulette-art/sword_parry.svg`도 기존 AI 제작 24개 확인 목록에 없고 현재 룰렛 로직에서 이 SVG를 로드하지 않는다. 두 파일은 사용 여부와 별개로 아카이브에 포함되어 있으므로 출처 확인 또는 제출본 제외 여부를 팀원과 결정한다. 아직 삭제하거나 라이선스를 임의 지정하지 않았다.
 
 ### 필수 출처 표기
 
